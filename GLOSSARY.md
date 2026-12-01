@@ -20,6 +20,12 @@ or licence a robot; write "robot account" for that sense.
 
 **Job**: UiPath's word for one run of a process by a UiPath Robot.
 
+**Stop** and **Kill**: Orchestrator's two ways to end a job early. A Stop only asks: it raises the
+flag UiPath's Should Stop activity reads, and the job shows Stopping until the workflow ends by
+itself. A Kill cancels the workflow, and the UiPath Robot ends the Executor a few seconds later
+whether or not it finished. Either one stops the run before its end; neither is a Failure.
+_Avoid_: abort (the Robot's message that ends a Recovery), cancel (alone)
+
 **Healing Agent**: UiPath's fixer of a UI problem inside one Modern UiPath activity, on the same
 screen. A problem it heals never stops the run, so it is never a Failure and never reaches Reparo.
 Its work is healing; Reparo's is a Recovery.
