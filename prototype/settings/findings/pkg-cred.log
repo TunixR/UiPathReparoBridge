@@ -1,0 +1,17 @@
+### pkg / cred  (2026-12-01T12:00:09, 3 s)
+--- trace
+12:00:07.749 [pid 3564] cred-jobfolder: scheduling Get Credential for 'ReparoProbeKey' in folder ''
+12:00:08.221 [pid 3564] cred-jobfolder: Get Credential done: username length 6, password length 19, starts 'probe-asset' True
+12:00:08.222 [pid 3564] cred-shared: scheduling Get Credential for 'ReparoProbeKey' in folder 'Shared'
+12:00:08.333 [pid 3564] cred-shared: Get Credential done: username length 6, password length 19, starts 'probe-asset' True
+12:00:08.334 [pid 3564] cred-myworkspace: scheduling Get Credential for 'ReparoProbeKey' in folder 'My Workspace'
+12:00:08.564 [pid 3564] cred-myworkspace: Get Credential faulted: UiPath.Core.Activities.OrchestratorHttpException: Status code: 400 (Bad Request). Orchestrator response: 
+Folder does not exist or the user does not have access to the folder. Error code: 1100; Asset name: ReparoProbeKey; Folder path: My Workspace
+12:00:08.565 [pid 3564] cred-myworkspace: Get Credential done: username length -1, password length -1, starts 'probe-asset' False
+12:00:08.566 [pid 3564] cred-missing: scheduling Get Credential for 'ReparoNoSuchAsset' in folder 'Shared'
+12:00:08.665 [pid 3564] cred-missing: Get Credential faulted: UiPath.Core.Activities.OrchestratorHttpException: Status code: 404 (Not Found). Orchestrator response: 
+Could not find the asset 'ReparoNoSuchAsset'. Error code: 1002; Asset name: ReparoNoSuchAsset; Folder path: Shared
+12:00:08.665 [pid 3564] cred-missing: Get Credential done: username length -1, password length -1, starts 'probe-asset' False
+--- uip/robot (errors)
+--- Execution log 2026-12-01_Execution.log: lines since start mentioning the key, the hidden variables or Get Credential
+--- count of lines with the plain key: 0
