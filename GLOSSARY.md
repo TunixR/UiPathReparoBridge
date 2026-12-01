@@ -123,5 +123,14 @@ it expects, not a Failure.
 **UiPath action** and **UiPath task**: Action Center's human work items. Neither is a Recovery
 action or a Recovery task.
 
+**UiPath Project Settings**: The values a UiPath package adds to a Process project's Project
+Settings, kept separately for Debug runs and for Run (a published package's runs). They ship inside
+the published package, in plain text. The Bridge's settings are its own tab there.
+_Avoid_: project.json settings
+
+**Credential asset**: An Orchestrator asset that holds a username and a password, which a UiPath
+Robot reads from the job's Orchestrator folder.
+_Avoid_: credential (alone), secret
+
 **UiPath trigger**: What starts a job or a handler, such as a UI event trigger or an Orchestrator
 event trigger. It is never an Event.
