@@ -1,0 +1,18 @@
+<!-- PROTOTYPE for ReparoHome#82: throwaway, never merged. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <RootNamespace>Reparo.UiPathBridge</RootNamespace>
+    <PackageId>Reparo.UiPathBridge.Activities</PackageId>
+    <Version>0.0.1-proto.82.2</Version>
+    <Nullable>disable</Nullable>
+    <UseWPF>true</UseWPF>
+    <Authors>Reparo prototype</Authors>
+    <Description>PROTOTYPE: an Orchestrator Stop or Kill during a Recovery (ReparoHome#82).</Description>
+    <NoWarn>NU1701;CS1591;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" PrivateAssets="All" />
+    <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" PrivateAssets="All" />
+  </ItemGroup>
+</Project>

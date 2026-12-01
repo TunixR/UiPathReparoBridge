@@ -1,0 +1,44 @@
+14:16:25.052 [cred-jobfolder] scheduling Get Credential for 'ReparoProbeKey' in folder ''
+14:16:25.492 [cred-jobfolder] Get Credential done: username length 6, password length 19, starts 'probe-asset' True
+14:16:25.493 [process] start; pid 2232; job 818a3bf9-950b-4637-975f-2b62a56663de folder 'Shared' process 'Proto82Orchestrator' initiatedBy CommandLine
+14:16:25.674 [process] FaultCallback: Exception: probe82: simulated UI failure; starting the Recovery wait
+14:16:25.679 [wait] waiting up to 600 s for C:\Users\reparo\UiPath\reparo\proto48\done82.txt; stopEnds=False; ShouldStop now False
+14:16:25.680 [process] body ended Closed
+14:16:55.879 [wait] still waiting, 30 s; ShouldStop False
+14:17:25.843 [wait] still waiting, 60 s; ShouldStop False
+14:17:55.691 [wait] still waiting, 90 s; ShouldStop False
+14:18:25.811 [wait] still waiting, 120 s; ShouldStop False
+14:18:55.850 [wait] still waiting, 150 s; ShouldStop False
+14:19:25.921 [wait] still waiting, 180 s; ShouldStop False
+14:19:55.848 [wait] still waiting, 210 s; ShouldStop False
+14:20:25.855 [wait] still waiting, 240 s; ShouldStop False
+14:20:55.761 [wait] still waiting, 270 s; ShouldStop False
+14:21:25.734 [wait] still waiting, 300 s; ShouldStop False
+14:21:55.685 [wait] still waiting, 330 s; ShouldStop False
+14:22:25.762 [wait] still waiting, 360 s; ShouldStop False
+14:22:55.700 [wait] still waiting, 390 s; ShouldStop False
+14:23:25.720 [wait] still waiting, 420 s; ShouldStop False
+14:23:55.828 [wait] still waiting, 450 s; ShouldStop False
+14:24:25.832 [wait] still waiting, 480 s; ShouldStop False
+14:24:55.775 [wait] still waiting, 510 s; ShouldStop False
+14:25:25.746 [wait] still waiting, 540 s; ShouldStop False
+14:25:55.723 [wait] still waiting, 570 s; ShouldStop False
+14:26:25.913 [wait] EndExecute: task RanToCompletion
+14:26:25.914 [process] Recovery wait ended Closed, result 'timeout'; IsCancellationRequested=False
+14:26:25.915 [process] Recovery ended 'timeout': rethrowing the original exception
+14:26:25.915 [process] ABORT called on Reparo Process: Exception: probe82: simulated UI failure
+14:26:26.182 [exit] ProcessExit: the Executor is shutting down cleanly
+--- robot
+Proto82Orchestrator: in Main.xaml
+    at ReparoProcess82 "Reparo Process"
+    at Sequence "Main Sequence"
+    at Main "Main"
+
+System.Exception: probe82: simulated UI failure
+   at System.Activities.Statements.Throw.Execute(CodeActivityContext context)
+   at System.Activities.CodeActivity.InternalExecute(ActivityInstance instance, ActivityExecutor executor, BookmarkManager bookmarkManager)
+   at System.Activities.Runtime.ActivityExecutor.ExecuteActivityWorkItem.ExecuteBody(ActivityExecutor executor, BookmarkManager bookmarkManager, Location resultLocation)
+--- End of stack trace from previous location ---
+   at Reparo.UiPathBridge.ReparoProcess82.WaitDone(NativeActivityContext c, ActivityInstance i, String result)
+   at System.Activities.Runtime.CompletionCallbackWrapper.CompletionWorkItem.Execute(ActivityExecutor executor, BookmarkManager bookmarkManager)
+exit 0
