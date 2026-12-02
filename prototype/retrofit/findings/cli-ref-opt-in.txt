@@ -1,0 +1,35 @@
+== Framework\Process.xaml
+WRAP     1 UiPath activities loose in 'Process' went into one Reparo Activity, 'Process: steps (retrofit)'.
+MOVE     Variable 'page' from 'Find the request': its Default became an Assign at the start of 'Find the request', so it's still set each time 'Find the request' runs.
+JOIN     'Default of page (retrofit)' before 'Page through the list': no Event before or after in 'Find the request', so an Event of their own.
+JOIN     'Assign found' before 'not on this page' joined the Event before, 'Get Text request list': no UI Event follows it in 'Page through the list'.
+WRAP     'Page through the list' (DoWhile)  Reparo While, checking after each pass.
+WRAP     2 UiPath activities loose in 'Open, or report it missing' went into one Reparo Activity, 'Open, or report it missing: steps (retrofit)'.
+WRAP     'Open, or report it missing' (TryCatch) wraps 2 UI activities: kept around its Reparo Activities, so it acts once Reparo gives up. Its Catches and Finally are unchanged.
+WRAP     1 UiPath activities loose in 'Travel approval' went into one Reparo Activity, 'Travel approval: steps (retrofit)'.
+WRAP     2 UiPath activities loose in 'Hardware approval' went into one Reparo Activity, 'Hardware approval: steps (retrofit)'.
+WRAP     1 UiPath activities loose in 'By category: Default' went into one Reparo Activity, 'By category: Default: steps (retrofit)'.
+WRAP     'By category' (Switch)  Reparo Switch with 2 cases and a Default.
+MOVE     'Each attachment' loops over an expression ([attachments.Split(","c)]): a Variable 'attachment_list' now holds the list, set just before the loop.
+REFUSE   'Break' (Break) has no Reparo counterpart yet: it needs a UiPath loop around it, which is now a Reparo loop. Left in its Event; Studio marks it.
+WRAP     1 UiPath activities loose in 'no attachment: Then' went into one Reparo Activity, 'no attachment: Then: steps (retrofit)'.
+WRAP     2 UiPath activities loose in 'Each attachment' went into one Reparo Activity, 'Each attachment: steps (retrofit)'.
+WRAP     1 UiPath activities loose in 'Use SpendApp' went into one Reparo Activity, 'Use SpendApp: steps (retrofit)'.
+WRAP     Scope 'Use SpendApp' kept around its Reparo Activities.
+RENAME   Variable 'raw' in 'Log the total' is x:Int32, but 'Read the request' declares it x:String: renamed 'raw_2' inside 'Log the total'.
+WRAP     'Invoke Notify.xaml'  Reparo Subprocess, Instrumented False (Steps\Notify.xaml holds no Reparo Process).
+WRAP     1 UiPath activities loose in 'Process' went into one Reparo Activity, 'Process: steps (retrofit)'.
+REFUSE   'Notify both' is a Parallel: the blocks can't hold it. Left where it was; Studio marks it until it's rebuilt by hand.
+WRAP     Framework\Process.xaml: Reparo Process 'Process' with 14 Activities, 19 Events, 1 Subprocesses, 2 If, 1 For Each, 1 While, 1 Switch; 12 Variables.
+FILL     Names: every Activity and Event is named after the author's Sequence or UiPath activity; 14 names were made up and say so ("(retrofit)").
+FILL     Recoverable: left True everywhere. Turn it off where a Recovery must not run (an Activity after a point of no return, a screen that must not leave the machine).
+FILL     Secret: never set by the tool; an Event that types secure text is secret already. Look at: 'Type PIN'.
+FILL     Arguments are never sent to Reparo: in_TransactionItem, in_Config. Declare a Variable that defaults from one to show it.
+-> C:\Users\reparo\UiPath\reparo\proto48\p84\out\ref-opt-in\Framework\Process.xaml
+== Framework\InitAllApplications.xaml
+REFUSE   Framework\InitAllApplications.xaml: no UI activity, so nothing for Reparo to recover. File left unchanged; invoke it from an Event as it is.
+== Steps\Notify.xaml
+REFUSE   Steps\Notify.xaml: no UI activity, so nothing for Reparo to recover. File left unchanged; invoke it from an Event as it is.
+
+
+exit 0

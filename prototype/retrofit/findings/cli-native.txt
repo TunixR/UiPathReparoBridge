@@ -1,0 +1,13 @@
+== Main.xaml
+MERGE    Variable 'raw' (x:String) is declared in 'Read the pending requests' and 'Read the request': one Process Variable now.
+CHECK    Variable 'raw2' from 'Read the request' inside a loop: on the Process it keeps its value from the pass before, where UiPath reset it on each pass.
+MERGE    Variable 'raw' (x:String) is declared in 'Read the pending requests' and 'Read the final budget': one Process Variable now.
+WRAP     Main.xaml: Reparo Process 'spending_approval' with 7 Activities, 14 Events, 0 Subprocesses, 2 If, 1 For Each, 0 While, 0 Switch; 7 Variables.
+FILL     Names: every Activity and Event is named after the author's Sequence or UiPath activity.
+FILL     Recoverable: left True everywhere. Turn it off where a Recovery must not run (an Activity after a point of no return, a screen that must not leave the machine).
+FILL     Secret: never set by the tool; an Event that types secure text is secret already.
+FILL     Arguments are never sent to Reparo: app_args, continue_from, continue_passes, continue_variables. Declare a Variable that defaults from one to show it.
+-> C:\Users\reparo\UiPath\reparo\proto48\p84\out\native\Main.xaml
+
+
+exit 0

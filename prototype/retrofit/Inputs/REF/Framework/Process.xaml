@@ -1,0 +1,142 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Process" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:uix="http://schemas.uipath.com/workflow/activities/uix" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:ss="clr-namespace:System.Security;assembly=System.Private.CoreLib" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Transaction item to be processed." Name="in_TransactionItem" Type="InArgument(ui:QueueItem)" />
+    <x:Property sap2010:Annotation.AnnotationText="Dictionary structure to store configuration data of the process (settings, constants and assets)." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap:VirtualizedContainerService.HintSize>818.4,454.4</sap:VirtualizedContainerService.HintSize>
+  <sap2010:WorkflowViewState.IdRef>ProcessTransaction_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <scg:List x:TypeArguments="x:String" Capacity="50">
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Microsoft.VisualBasic.Activities</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Validation</x:String>
+      <x:String>System.Activities.XamlIntegration</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Diagnostics</x:String>
+      <x:String>System.Drawing</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Net.Mail</x:String>
+      <x:String>System.Runtime.InteropServices</x:String>
+      <x:String>System.Runtime.Serialization</x:String>
+      <x:String>System.Windows.Forms</x:String>
+      <x:String>System.Windows.Markup</x:String>
+      <x:String>System.Xml</x:String>
+      <x:String>System.Xml.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>UiPath.UIAutomationNext.Enums</x:String>
+      <x:String>UiPath.UIAutomationNext.Activities</x:String>
+      <x:String>UiPath.UIAutomationCore.Contracts</x:String>
+      <x:String>UiPath.UIAutomationNext.Contracts</x:String>
+      <x:String>System.Security</x:String>
+    </scg:List>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <scg:List x:TypeArguments="AssemblyReference" Capacity="40">
+      <AssemblyReference>Microsoft.Bcl.AsyncInterfaces</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>PresentationCore</AssemblyReference>
+      <AssemblyReference>PresentationFramework</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Composition</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Configuration.ConfigurationManager</AssemblyReference>
+      <AssemblyReference>System.Console</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Drawing</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Memory</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Uri</AssemblyReference>
+      <AssemblyReference>System.Runtime.Serialization</AssemblyReference>
+      <AssemblyReference>System.Security.Permissions</AssemblyReference>
+      <AssemblyReference>System.ServiceModel</AssemblyReference>
+      <AssemblyReference>System.ValueTuple</AssemblyReference>
+      <AssemblyReference>System.Windows.Forms</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>System.Xml</AssemblyReference>
+      <AssemblyReference>System.Xml.Linq</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.OCR.Activities.Design</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities.Design</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomationCore</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+      <AssemblyReference>WindowsBase</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomationNext</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomationCore</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomationNext.Activities</AssemblyReference>
+      <AssemblyReference>System.Net.Primitives</AssemblyReference>
+      <AssemblyReference>System.Runtime</AssemblyReference>
+    </scg:List>
+  </TextExpression.ReferencesForImplementation>
+<Sequence DisplayName="Process" sap2010:WorkflowViewState.IdRef="Sequence_13"><Sequence.Variables><Variable x:TypeArguments="x:String" Name="requestId" Default="[in_TransactionItem.SpecificContent(&quot;RequestId&quot;).ToString]" /><Variable x:TypeArguments="x:Int32" Name="amount" /><Variable x:TypeArguments="x:String" Name="category" /><Variable x:TypeArguments="x:String" Name="attachments" Default="[in_TransactionItem.SpecificContent(&quot;Attachments&quot;).ToString]" /><Variable x:TypeArguments="ss:SecureString" Name="pin" Default="[New System.Net.NetworkCredential(&quot;&quot;, in_Config(&quot;SignPin&quot;).ToString).SecurePassword]" /></Sequence.Variables>
+<ui:LogMessage DisplayName="Log Started Process" sap2010:WorkflowViewState.IdRef="LogMessage_1" Level="Info" Message="[&quot;Started Process&quot;]" />
+<uix:NApplicationCard AttachMode="ByInstance" DisplayName="Use SpendApp" HealingAgentBehavior="Job" OpenMode="IfNotOpen" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="3b02da46-98a0-4faf-b990-ee22ccae32de">
+  <uix:NApplicationCard.Body><ActivityAction x:TypeArguments="x:Object"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" /></ActivityAction.Argument>
+  <Sequence sap2010:WorkflowViewState.IdRef="Sequence_11">
+<Sequence DisplayName="Find the request" sap2010:WorkflowViewState.IdRef="Sequence_3"><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="page" Default="1" /><Variable x:TypeArguments="x:Boolean" Name="found" /><Variable x:TypeArguments="x:String" Name="listing" /></Sequence.Variables>
+<DoWhile Condition="[Not found AndAlso page &lt; 5]" DisplayName="Page through the list" sap2010:WorkflowViewState.IdRef="DoWhile_1"><Sequence sap2010:WorkflowViewState.IdRef="Sequence_2">
+<uix:NGetText DisplayName="Get Text request list" sap2010:WorkflowViewState.IdRef="NGetText_1" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NGetText.Text><OutArgument x:TypeArguments="x:String">[listing]</OutArgument></uix:NGetText.Text><uix:NGetText.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='RequestList' /&gt;" Guid="05f1cc12-fa26-402a-af99-52a52efa201d" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NGetText.Target></uix:NGetText>
+<Assign DisplayName="Assign found" sap2010:WorkflowViewState.IdRef="Assign_1"><Assign.To><OutArgument x:TypeArguments="x:Boolean">[found]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Boolean">[listing.Contains(requestId)]</InArgument></Assign.Value></Assign>
+<If Condition="[Not found]" DisplayName="not on this page" sap2010:WorkflowViewState.IdRef="If_1"><If.Then><Sequence sap2010:WorkflowViewState.IdRef="Sequence_1">
+<uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Next page" sap2010:WorkflowViewState.IdRef="NClick_1" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Nextpage' /&gt;" Guid="2f05f021-6ef1-43ed-b5ec-d7eb087a1128" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick>
+<Assign DisplayName="Assign page" sap2010:WorkflowViewState.IdRef="Assign_2"><Assign.To><OutArgument x:TypeArguments="x:Int32">[page]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Int32">[page + 1]</InArgument></Assign.Value></Assign>
+</Sequence></If.Then></If>
+</Sequence></DoWhile>
+</Sequence>
+<TryCatch DisplayName="Open, or report it missing" sap2010:WorkflowViewState.IdRef="TryCatch_1"><TryCatch.Try><Sequence sap2010:WorkflowViewState.IdRef="Sequence_4">
+<uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Open request" sap2010:WorkflowViewState.IdRef="NClick_2" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openrequest' /&gt;" Guid="5b941046-bddb-458d-91ed-ffe18ce2a2f5" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick>
+<uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Details tab" sap2010:WorkflowViewState.IdRef="NClick_3" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Details' /&gt;" Guid="7203bb0d-f0fe-49a4-9863-bbb8afc52cfa" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick>
+</Sequence></TryCatch.Try><TryCatch.Catches><Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_1"><ActivityAction x:TypeArguments="s:Exception"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="s:Exception" Name="exception" /></ActivityAction.Argument><Sequence sap2010:WorkflowViewState.IdRef="Sequence_5">
+<ui:LogMessage DisplayName="Log Request not found" sap2010:WorkflowViewState.IdRef="LogMessage_2" Level="Warn" Message="[&quot;Request not found&quot;]" />
+<Throw DisplayName="Throw BusinessRuleException" sap2010:WorkflowViewState.IdRef="Throw_1" Exception="[New BusinessRuleException(&quot;Request not found&quot;)]" />
+</Sequence></ActivityAction></Catch></TryCatch.Catches></TryCatch>
+<Sequence DisplayName="Read the request" sap2010:WorkflowViewState.IdRef="Sequence_6"><Sequence.Variables><Variable x:TypeArguments="x:String" Name="raw" /></Sequence.Variables>
+<uix:NGetText DisplayName="Get Text amount" sap2010:WorkflowViewState.IdRef="NGetText_2" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NGetText.Text><OutArgument x:TypeArguments="x:String">[raw]</OutArgument></uix:NGetText.Text><uix:NGetText.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Amount' /&gt;" Guid="2277b686-5a37-4a55-932e-4ba11bf1c731" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NGetText.Target></uix:NGetText>
+<Assign DisplayName="Assign amount" sap2010:WorkflowViewState.IdRef="Assign_3"><Assign.To><OutArgument x:TypeArguments="x:Int32">[amount]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Int32">[CInt(raw)]</InArgument></Assign.Value></Assign>
+<uix:NGetText DisplayName="Get Text category" sap2010:WorkflowViewState.IdRef="NGetText_3" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NGetText.Text><OutArgument x:TypeArguments="x:String">[category]</OutArgument></uix:NGetText.Text><uix:NGetText.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Category' /&gt;" Guid="574356e8-e305-4097-8247-85ebb4218f01" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NGetText.Target></uix:NGetText>
+</Sequence>
+<Switch x:TypeArguments="x:String" DisplayName="By category" Expression="[category]" sap2010:WorkflowViewState.IdRef="Switch_1"><Switch.Default><uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Escalate" sap2010:WorkflowViewState.IdRef="NClick_6" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Escalate' /&gt;" Guid="d928d6e0-3a84-42c9-8d55-ccf351471e04" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick></Switch.Default><Sequence x:Key="Travel" DisplayName="Travel approval" sap2010:WorkflowViewState.IdRef="Sequence_7"><uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Approve" sap2010:WorkflowViewState.IdRef="NClick_4" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="8815fd7b-5e4c-42f1-b566-4b1f0b6eea71" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick></Sequence><Sequence x:Key="Hardware" DisplayName="Hardware approval" sap2010:WorkflowViewState.IdRef="Sequence_8"><uix:NTypeInto ActivateBefore="True" ClickBeforeMode="Single" DisplayName="Type Asset tag" EmptyFieldMode="SingleLine" sap2010:WorkflowViewState.IdRef="NTypeInto_1" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de" Text="[&quot;HW-&quot; &amp; requestId]"><uix:NTypeInto.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Assettag' /&gt;" Guid="d500483c-91de-4d64-9d93-d007d11fe445" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NTypeInto.Target></uix:NTypeInto><uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Approve" sap2010:WorkflowViewState.IdRef="NClick_5" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="902e0d05-bd89-4b40-bd52-5f7cc6c12b96" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick></Sequence></Switch>
+<ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Each attachment" sap2010:WorkflowViewState.IdRef="ForEach_1" Values="[attachments.Split(&quot;,&quot;c)]"><ui:ForEach.Body><ActivityAction x:TypeArguments="x:String"><ActivityAction.Argument><DelegateInArgument x:TypeArguments="x:String" Name="attachment" /></ActivityAction.Argument><Sequence sap2010:WorkflowViewState.IdRef="Sequence_9">
+<If Condition="[attachment = &quot;&quot;]" DisplayName="no attachment" sap2010:WorkflowViewState.IdRef="If_2"><If.Then><ui:Break DisplayName="Break" sap2010:WorkflowViewState.IdRef="Break_1" /></If.Then></If>
+<uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Open attachment" sap2010:WorkflowViewState.IdRef="NClick_7" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openattachment' /&gt;" Guid="6465f4de-14ff-4fd2-9e8f-f3e195fb6df4" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick>
+<Delay Duration="00:00:01" sap2010:WorkflowViewState.IdRef="Delay_1" />
+</Sequence></ActivityAction></ui:ForEach.Body></ui:ForEach>
+<ui:RetryScope DisplayName="Save, retrying" sap2010:WorkflowViewState.IdRef="RetryScope_1" NumberOfRetries="3" RetryInterval="00:00:02"><ui:RetryScope.ActivityBody><ActivityAction><uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Save" sap2010:WorkflowViewState.IdRef="NClick_8" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Save' /&gt;" Guid="f7bf66b4-4542-4377-97fa-a83c5ac58f4e" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick></ActivityAction></ui:RetryScope.ActivityBody><ui:RetryScope.Condition><ActivityFunc x:TypeArguments="x:Boolean" /></ui:RetryScope.Condition></ui:RetryScope>
+<Sequence DisplayName="Sign" sap2010:WorkflowViewState.IdRef="Sequence_10">
+<uix:NTypeInto ActivateBefore="True" ClickBeforeMode="Single" DisplayName="Type PIN" EmptyFieldMode="SingleLine" sap2010:WorkflowViewState.IdRef="NTypeInto_2" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NTypeInto.SecureText><InArgument x:TypeArguments="ss:SecureString">[pin]</InArgument></uix:NTypeInto.SecureText><uix:NTypeInto.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Pin' /&gt;" Guid="ac7686f3-2dd1-498a-826d-3e9d0f886678" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NTypeInto.Target></uix:NTypeInto>
+<uix:NClick ActivateBefore="True" ClickType="Single" DisplayName="Click Sign" sap2010:WorkflowViewState.IdRef="NClick_9" KeyModifiers="None" MouseButton="Left" ScopeIdentifier="3b02da46-98a0-4faf-b990-ee22ccae32de"><uix:NClick.Target><uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Sign' /&gt;" Guid="dfa5bab2-6cde-4aee-a94f-04e35e447951" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" /></uix:NClick.Target></uix:NClick>
+</Sequence>
+</Sequence>
+  </ActivityAction></uix:NApplicationCard.Body>
+  <uix:NApplicationCard.TargetApp><uix:TargetApp FilePath="C:\Users\reparo\UiPath\reparo\proto48\app\SpendApp.exe" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" /></uix:NApplicationCard.TargetApp>
+</uix:NApplicationCard>
+<Sequence DisplayName="Log the total" sap2010:WorkflowViewState.IdRef="Sequence_12"><Sequence.Variables><Variable x:TypeArguments="x:Int32" Name="raw" /></Sequence.Variables>
+<Assign DisplayName="Assign raw" sap2010:WorkflowViewState.IdRef="Assign_4"><Assign.To><OutArgument x:TypeArguments="x:Int32">[raw]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Int32">[amount * 100]</InArgument></Assign.Value></Assign>
+<ui:LogMessage DisplayName="Log Total logged" sap2010:WorkflowViewState.IdRef="LogMessage_3" Level="Info" Message="[&quot;Total logged&quot;]" />
+</Sequence>
+<ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Notify.xaml" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1" UnSafe="False" WorkflowFileName="Steps\Notify.xaml"><ui:InvokeWorkflowFile.Arguments><scg:Dictionary x:TypeArguments="x:String, Argument" /></ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile>
+<Parallel DisplayName="Notify both" sap2010:WorkflowViewState.IdRef="Parallel_1"><ui:LogMessage DisplayName="Log to finance" sap2010:WorkflowViewState.IdRef="LogMessage_4" Level="Info" Message="[&quot;to finance&quot;]" /><ui:LogMessage DisplayName="Log to the requester" sap2010:WorkflowViewState.IdRef="LogMessage_5" Level="Info" Message="[&quot;to the requester&quot;]" /></Parallel>
+</Sequence>
+</Activity>

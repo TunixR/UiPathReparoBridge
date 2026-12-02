@@ -1,0 +1,52 @@
+[UiPath Sequence 'Process']
+  Process 'Process' 
+    Variables: requestId:x:String, amount:x:Int32, category:x:String, attachments:x:String, pin:ss:SecureString, page:x:Int32, found:x:Boolean, listing:x:String, raw:x:String, attachment:x:String, attachment_list:scg:List(x:String), raw_2:x:Int32
+    Activity 'Process: steps (retrofit)' 
+      Event 'Process: steps (retrofit)' <- LogMessage 'Log Started Process'
+    [UiPath NApplicationCard 'Use SpendApp']
+      [UiPath ActivityAction 'None']
+        [UiPath Sequence 'Body']
+          Activity 'Find the request' 
+            Event 'Prepare Page through the list (retrofit)' <- Assign 'Default of page (retrofit)'
+            While 'Page through the list' Condition=[Not found AndAlso page < 5] CheckFirst=False
+              Event 'Get Text request list' <- NGetText 'Get Text request list', Assign 'Assign found'
+              If 'not on this page' Condition=[Not found]
+                Then:
+                  Event 'Click Next page' <- NClick 'Click Next page', Assign 'Assign page'
+          [UiPath TryCatch 'Open, or report it missing']
+            [UiPath Sequence 'Body']
+              Activity 'Open, or report it missing: steps (retrofit)' 
+                Event 'Click Open request' <- NClick 'Click Open request'
+                Event 'Click Details tab' <- NClick 'Click Details tab'
+          Activity 'Read the request' 
+            Event 'Get Text amount' <- NGetText 'Get Text amount'
+            Event 'Get Text category' <- Assign 'Assign amount', NGetText 'Get Text category'
+          Switch 'By category' Expression=[category]
+            Default:
+              Activity 'By category: Default: steps (retrofit)' 
+                Event 'Click Escalate' <- NClick 'Click Escalate'
+            Case 'None' Value=Travel
+              Activity 'Travel approval: steps (retrofit)' 
+                Event 'Click Approve' <- NClick 'Click Approve'
+            Case 'None' Value=Hardware
+              Activity 'Hardware approval: steps (retrofit)' 
+                Event 'Type Asset tag' <- NTypeInto 'Type Asset tag'
+                Event 'Click Approve' <- NClick 'Click Approve'
+          Activity 'Prepare Each attachment (retrofit)' 
+            Event 'Prepare Each attachment (retrofit)' <- Assign 'List the items of Each attachment (retrofit)'
+          ForEach 'Each attachment' Over=attachment_list Item=attachment
+            If 'no attachment' Condition=[attachment = ""]
+              Then:
+                Activity 'no attachment: Then: steps (retrofit)' 
+                  Event 'no attachment: Then: steps (retrofit)' <- Break 'Break'
+            Activity 'Each attachment: steps (retrofit)' 
+              Event 'Click Open attachment' <- NClick 'Click Open attachment', Delay
+          Activity 'Use SpendApp: steps (retrofit)' 
+            Event 'Click Save' <- RetryScope 'Save, retrying'
+          Activity 'Sign' 
+            Event 'Type PIN' <- NTypeInto 'Type PIN'
+            Event 'Click Sign' <- NClick 'Click Sign'
+    Activity 'Log the total' 
+      Event 'Log the total' <- Assign 'Assign raw', LogMessage 'Log Total logged'
+    Activity 'Process: steps (retrofit)' 
+      Subprocess 'Invoke Notify.xaml' Instrumented=False<- InvokeWorkflowFile 'Invoke Notify.xaml'

@@ -1,0 +1,31 @@
+[UiPath Sequence 'spending_approval']
+  Process 'spending_approval' 
+    Variables: approval_limit:x:Int32, pending:scg:List(x:Int32), amount:x:Int32, remaining_budget:x:Int32, raw:x:String, request_id:x:Int32, raw2:x:String
+    Activity 'Open the spending requests' 
+      Event 'Open the requests window' <- InvokeMethod 'Start SpendApp', Delay
+      Event 'Read the pending requests' <- GetValue 'Get Text pending', Assign
+    ForEach 'each_request' Over=pending Item=request_id
+      Activity 'Open the request' 
+        Event 'Open the request' <- Click 'Click Open request'
+        Event 'Get Text amount' <- GetValue 'Get Text amount'
+        Event 'Get Text budget' <- Assign, GetValue 'Get Text budget', Assign
+      If 'decide' Condition=[amount <= approval_limit AndAlso amount <= remaining_budget]
+        Else:
+          If 'over the limit' Condition=[amount > approval_limit]
+            Else:
+              Activity 'Reject for budget' 
+                Event 'Open the Reason dropdown' <- Click 'Click Reason'
+                Event 'Pick Budget exhausted' <- Click 'Click Budget exhausted'
+                Event 'Click Reject' <- Click 'Click Reject'
+            Then:
+              Activity 'Reject over limit' 
+                Event 'Open the Reason dropdown' <- Click 'Click Reason'
+                Event 'Pick Over the approval limit' <- Click 'Click Over the approval limit'
+                Event 'Click Reject' <- Click 'Click Reject'
+        Then:
+          Activity 'Approve the request' 
+            Event 'Click Approve' <- Click 'Click Approve'
+      Activity 'Return to the list' 
+        Event 'Go back to the requests' <- Click 'Click Back to requests'
+    Activity 'Record the final budget' 
+      Event 'Read the final budget' <- GetValue 'Get Text budget', Assign
