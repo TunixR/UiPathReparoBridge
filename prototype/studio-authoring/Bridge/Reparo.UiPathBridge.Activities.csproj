@@ -1,0 +1,26 @@
+<!-- PROTOTYPE for ReparoHome#83: throwaway, never merged. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <RootNamespace>Reparo.UiPathBridge</RootNamespace>
+    <PackageId>Reparo.UiPathBridge.Activities</PackageId>
+    <Version>0.0.1-proto.83.3</Version>
+    <Nullable>disable</Nullable>
+    <UseWPF>true</UseWPF>
+    <Authors>Reparo prototype</Authors>
+    <Description>PROTOTYPE: Studio designers and validation for the Reparo blocks (ReparoHome#83).</Description>
+    <NoWarn>NU1701;CS1591;CA1416;MSB3277</NoWarn>
+    <StudioDir>C:\Users\reparo\AppData\Local\Programs\UiPath\Studio</StudioDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" PrivateAssets="All" />
+    <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" PrivateAssets="All" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Studio's own WF designer, never shipped in the package: Studio loads its copy. -->
+    <Reference Include="System.Activities.Presentation"><HintPath>$(StudioDir)\System.Activities.Presentation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Activities.Core.Presentation"><HintPath>$(StudioDir)\System.Activities.Core.Presentation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Activities.Presentation.Model"><HintPath>$(StudioDir)\System.Activities.Presentation.Model.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Activities.Metadata"><HintPath>$(StudioDir)\System.Activities.Metadata.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
