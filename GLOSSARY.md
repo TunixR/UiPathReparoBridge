@@ -91,8 +91,14 @@ _Avoid_: invoke Event, nested Process
 body holds a UiPath activity that types secure text or types into a password field; the process
 author can't turn the second kind off.
 
-**Reparo If** and **Reparo For Each**: The only control flow between Events: an exclusive gateway, and
-a loop over a list that is one of the Variables, whose item is also one of the Variables.
+**Reparo If**, **Reparo Switch**, **Reparo For Each** and **Reparo While**: The only control flow
+between Events: two exclusive gateways (on a condition, or on a value with one arm per case and a
+Default) and two loops (over a list that is one of the Variables, whose item is also one of the
+Variables, or while a condition holds, checked before or after each pass).
+
+**Reparo Break** and **Reparo Continue**: Leave the innermost Reparo For Each or Reparo While around
+them, or start its next pass. They sit between Events, never in one.
+_Avoid_: Break, Continue (alone: UiPath's own, which only UiPath's loops take)
 
 ## What an Event records
 
