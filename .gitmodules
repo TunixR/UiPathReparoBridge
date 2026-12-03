@@ -1,0 +1,4 @@
+[submodule ".agents/reparo-skills"]
+	path = .agents/reparo-skills
+	url = ../ReparoHome.git
+	branch = skills

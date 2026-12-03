@@ -1,0 +1,25 @@
+# Reparo UiPath Bridge
+
+The UiPath Bridge for [Reparo](https://reparo.tunixr.com): a package of UiPath activities for Studio.
+You mark up a workflow file with the Bridge's blocks, and the UiPath activities inside stay as they
+are. When the application's UI doesn't behave as expected and nothing in the workflow file resolves
+it, the Bridge hands the failure to Reparo. Reparo repairs the screen, and the same run goes on from
+there.
+
+**In development: there is nothing to install yet.** For Playwright, see the
+[Playwright Bridge](https://github.com/TunixR/PlaywrightReparoBridge).
+
+## What it will need
+
+- A Windows project in Studio, on .NET 6, 8 or 10, with XAML workflow files
+- One monitor on the machine that runs it
+- A Reparo server that speaks robot contract version 2
+
+## Guide
+
+No pages yet.
+
+## Development
+
+[`AGENTS.md`](AGENTS.md) holds the conventions, for people too. UiPath's terms and the Bridge's are in
+[`GLOSSARY.md`](GLOSSARY.md).
