@@ -6,7 +6,7 @@ namespace Reparo.UiPathBridge.Activities;
 
 public abstract class ReparoBlock : NativeActivity
 {
-    private readonly ActivityAction<Func<CancellationToken, Task>> wait = Wait.Handler();
+    private readonly ActivityAction<Func<CancellationToken, Task>> waitForReparo = WaitForReparo.Handler();
     private readonly Variable<ExceptionDispatchInfo?> failure = new();
 
     internal abstract Shape Shape { get; }
@@ -16,7 +16,7 @@ public abstract class ReparoBlock : NativeActivity
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);
-        metadata.AddImplementationDelegate(wait);
+        metadata.AddImplementationDelegate(waitForReparo);
         metadata.AddImplementationVariable(failure);
     }
 
@@ -32,22 +32,22 @@ public abstract class ReparoBlock : NativeActivity
     {
     }
 
-    private protected void WaitFor(NativeActivityContext context, Func<CancellationToken, Task> work, CompletionCallback? ended = null) =>
-        context.ScheduleAction(wait, work, ended, PassThrough);
+    private protected void WaitFor(NativeActivityContext context, Func<CancellationToken, Task> callToReparo, CompletionCallback? ended = null) =>
+        context.ScheduleAction(waitForReparo, callToReparo, ended, PassThrough);
 
-    private protected void HoldFailure(NativeActivityFaultContext context, Exception exception, ActivityInstance child, Func<CancellationToken, Task> work)
+    private protected void HoldFailure(NativeActivityFaultContext context, Exception exception, ActivityInstance child, Func<CancellationToken, Task> callToReparo)
     {
         context.CancelChild(child);
         context.HandleFault();
         failure.Set(context, ExceptionDispatchInfo.Capture(exception));
-        WaitFor(context, work, ChildEnded);
+        WaitFor(context, callToReparo, ChildEnded);
     }
 
     private void GoOn(NativeActivityContext context, Activity? ended)
     {
         var (run, ids) = CurrentRun.Of(context);
         var step = run.StepFor(ids.Of(this));
-        if (step == NextStep.GoOn)
+        if (step == NextStep.RunNextChild)
         {
             // Known limitation: UiPath's error trace then starts at this block, not at the activity that failed. Workflow
             // keeps the source only of an exception nobody catches, and we catch it so the wait doesn't hold its thread.
@@ -57,9 +57,9 @@ public abstract class ReparoBlock : NativeActivity
         failure.Set(context, null);
         var child = step switch
         {
-            NextStep.GoOn => ChildAfter(ended),
-            NextStep.Enter => ChildAfter(null),
-            NextStep.Complete => null,
+            NextStep.RunNextChild => ChildAfter(ended),
+            NextStep.RunFromStart => ChildAfter(null),
+            NextStep.SkipRest => null,
         };
         if (child is null)
         {

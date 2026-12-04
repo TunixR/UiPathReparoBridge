@@ -20,10 +20,10 @@ One base class schedules every child of every block, always with a fault callbac
 they choose an arm or a pass. A failure passes every block uncaught, so UiPath's error trace names the
 activity that failed. Only Reparo Event catches one, and only to hand it to Reparo.
 
-Run holds at most one **destination**: an Event and its passes, the end of the Process, out of a loop, or
+Run holds at most one **resume point**: an Event and its passes, the end of the Process, out of a loop, or
 a loop's next pass. A Continuation, `process_finished`, Reparo Break and Reparo Continue only set it.
 When a block starts and after each child, the base class asks Run for the next step if there is a
-destination: enter this arm at this pass, take the next pass, or complete.
+resume point: enter this arm at this pass, take the next pass, or complete.
 
 - Ask again at each block. A card between two blocks may run its Activities again or go on to the next,
   so a path worked out in advance goes wrong.

@@ -29,8 +29,8 @@ public class RunTests
 
         await run.RecoveryOf(Failed)!(default);
 
-        Assert.Equal(NextStep.Enter, run.StepFor(Failed));
-        Assert.Equal(NextStep.GoOn, run.StepFor(Failed));
+        Assert.Equal(NextStep.RunFromStart, run.StepFor(Failed));
+        Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
     public static TheoryData<Done?> AnswersWithNowhereToGoOn => new()
@@ -51,7 +51,7 @@ public class RunTests
 
         await run.RecoveryOf(Failed)!(default);
 
-        Assert.Equal(NextStep.GoOn, run.StepFor(Failed));
+        Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class RunTests
 
         await run.RecoveryOf(Failed)!(default);
 
-        Assert.Equal(NextStep.GoOn, run.StepFor(Failed));
+        Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
     [Fact]

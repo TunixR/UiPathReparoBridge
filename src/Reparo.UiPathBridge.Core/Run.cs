@@ -8,7 +8,7 @@ public sealed class Run
     private readonly BlockDefinition process;
     private readonly IRecoveryClient? reparo;
     private readonly Action<TraceEventType, string> log;
-    private Destination? destination;
+    private ResumePoint? resumePoint;
     private bool handedOver;
     private string? recoveryId;
 
@@ -33,18 +33,18 @@ public sealed class Run
 
     public NextStep StepFor(string blockId)
     {
-        if (destination is null)
+        if (resumePoint is null)
         {
-            return NextStep.GoOn;
+            return NextStep.RunNextChild;
         }
 
-        if (destination.EventId != blockId)
+        if (resumePoint.EventId != blockId)
         {
-            return NextStep.Complete;
+            return NextStep.SkipRest;
         }
 
-        destination = null;
-        return NextStep.Enter;
+        resumePoint = null;
+        return NextStep.RunFromStart;
     }
 
     public async Task EndAsync(bool completed)
@@ -75,8 +75,8 @@ public sealed class Run
             var payload = Payload.Of(process, activity, failedEvent, CaseId);
             var done = await client.RecoverAsync(payload, cancellation).ConfigureAwait(false);
             recoveryId = done?.RecoveryId;
-            destination = DestinationIn(done, eventId);
-            log(destination is null ? TraceEventType.Warning : TraceEventType.Information, $"[Reparo.recovery] {Describe(destination)} ({ids})");
+            resumePoint = ResumePointIn(done, eventId);
+            log(resumePoint is null ? TraceEventType.Warning : TraceEventType.Information, $"[Reparo.recovery] {Describe(resumePoint)} ({ids})");
         }
         catch (Exception exception)
         {
@@ -84,19 +84,19 @@ public sealed class Run
         }
     }
 
-    private static Destination? DestinationIn(Done? done, string failedEventId) => done switch
+    private static ResumePoint? ResumePointIn(Done? done, string failedEventId) => done switch
     {
         { Success: true, ProcessFinished: true } => new(EventId: null),
         { Success: true } when done.EventId == failedEventId => new(failedEventId),
         _ => null,
     };
 
-    private static string Describe(Destination? destination) => destination switch
+    private static string Describe(ResumePoint? resumePoint) => resumePoint switch
     {
         null => "Reparo did not recover the UI",
         { EventId: null } => "Reparo finished the Process",
         _ => "Reparo recovered the UI: running the Event again",
     };
 
-    private sealed record Destination(string? EventId);
+    private sealed record ResumePoint(string? EventId);
 }

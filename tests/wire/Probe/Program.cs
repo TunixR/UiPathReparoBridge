@@ -8,7 +8,7 @@ var reparo = Settings.ClientFrom(Environment.GetEnvironmentVariable, Log);
 var run = new Run(process, reparo, Log);
 
 await run.RecoveryOf(Failed)!(default);
-var recovered = run.StepFor(Failed) == NextStep.Enter;
+var recovered = run.StepFor(Failed) == NextStep.RunFromStart;
 await run.EndAsync(recovered);
 return recovered ? 0 : 1;
 
