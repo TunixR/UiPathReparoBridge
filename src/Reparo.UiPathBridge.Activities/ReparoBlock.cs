@@ -20,7 +20,7 @@ public abstract class ReparoBlock : NativeActivity
         metadata.AddImplementationVariable(failure);
     }
 
-    protected override void Execute(NativeActivityContext context) => GoOn(context, null);
+    protected override void Execute(NativeActivityContext context) => ScheduleNext(context, null);
 
     private protected abstract Activity? ChildAfter(Activity? ended);
 
@@ -43,7 +43,7 @@ public abstract class ReparoBlock : NativeActivity
         WaitFor(context, callToReparo, ChildEnded);
     }
 
-    private void GoOn(NativeActivityContext context, Activity? ended)
+    private void ScheduleNext(NativeActivityContext context, Activity? ended)
     {
         var (run, ids) = CurrentRun.Of(context);
         var step = run.StepFor(ids.Of(this));
@@ -78,7 +78,7 @@ public abstract class ReparoBlock : NativeActivity
         // A failed body's Finally may outlast the Recovery.
         if (!context.IsCancellationRequested && context.GetChildren().Count == 0)
         {
-            GoOn(context, child.Activity);
+            ScheduleNext(context, child.Activity);
         }
     }
 
