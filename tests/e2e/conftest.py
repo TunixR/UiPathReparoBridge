@@ -25,12 +25,16 @@ def run_checked(*command: str | Path) -> None:
 
 
 @pytest.fixture(scope="session")
-def studio() -> Path:
-    for programs in (r"%LOCALAPPDATA%\Programs", "%PROGRAMFILES%"):
-        folder = Path(os.path.expandvars(programs), "UiPath/Studio")
-        if (folder / "UiRobot.exe").exists():
-            return folder
-    pytest.fail("No UiPath Robot: install Studio and sign in to it")
+def uipath() -> dict[str, Path]:
+    try:
+        import winreg
+
+        settings = r"Software\UiPath\UiPath Studio"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, settings) as key:
+            folders = ("StudioDir", "RobotDir")
+            return {name: Path(winreg.QueryValueEx(key, name)[0]) for name in folders}
+    except (ImportError, OSError):
+        pytest.fail("No UiPath Robot: install Studio and sign in to it")
 
 
 @pytest.fixture(scope="session")
@@ -46,10 +50,10 @@ def feed() -> Iterator[None]:
     run_checked(*remove)
 
 
-@pytest.fixture(scope="session", params=["net8.0"])
+@pytest.fixture(scope="session", params=["net8.0", "net10.0"])
 def publish(
     request: pytest.FixtureRequest,
-    studio: Path,
+    uipath: dict[str, Path],
     feed: None,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Callable[[str], RunProcess]:
@@ -63,16 +67,16 @@ def publish(
         packages = tmp_path_factory.mktemp("packages")
         version = f"{VERSION}.{request.param}"
         options = ("-g", "Custom", "-f", packages, "-v", version, "-t", "300")
-        publish = (studio / "UiPath.Studio.CommandLine.exe", "publish", "-p", project)
-        run_checked(*publish, *options)
+        studio = uipath["StudioDir"] / "UiPath.Studio.CommandLine.exe"
+        run_checked(studio, "publish", "-p", project, *options)
         [package] = packages.iterdir()
         # A Studio too old for this .NET packs for an older one without a word.
         library = f"lib/{request.param}-windows7.0/{settings['name']}.dll"
         assert library in ZipFile(package).namelist()
 
         def run(**arguments: object) -> subprocess.CompletedProcess[str]:
-            execute = (studio / "UiRobot.exe", "execute", "-f", package, "-i")
-            command = (*execute, json.dumps(arguments))
+            robot = uipath["RobotDir"] / "UiRobot.exe"
+            command = (robot, "execute", "-f", package, "-i", json.dumps(arguments))
             return subprocess.run(command, check=False, capture_output=True, text=True)
 
         return run
