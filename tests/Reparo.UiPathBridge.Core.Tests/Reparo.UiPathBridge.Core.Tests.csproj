@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
+  </ItemGroup>
+</Project>

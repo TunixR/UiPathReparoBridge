@@ -17,7 +17,7 @@ there.
 
 ## Guide
 
-No pages yet.
+- [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, and what to name them
 
 ## Development
 

@@ -20,6 +20,13 @@ ready when it is open, unblocked and unassigned on its map's frontier.
 - The robot contract: the backend's `ARCHITECTURE.md` "Robot protocol"
   (https://github.com/TunixR/Reparo, target branch `develop`) and home's `GLOSSARY.md`.
 
+## Build and test
+
+`dotnet build` needs the .NET 10 SDK and works on any system. `dotnet test` needs Windows, with the .NET 6, 8
+and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. Before you commit, run
+`dotnet format`. After you change a package reference, commit the `packages.lock.json` files: CI restores only
+what they list.
+
 ## Guide
 
 The guide is for process authors: the README and flat pages in `docs/guides/`. The ticket that builds
