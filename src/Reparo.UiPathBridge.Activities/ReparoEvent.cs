@@ -12,4 +12,13 @@ public sealed class ReparoEvent : ReparoBlock
     internal override IReadOnlyList<IEnumerable<Activity>> Arms => Array.Empty<IEnumerable<Activity>>();
 
     private protected override Activity? ChildAfter(Activity? ended) => ended is null ? Body : null;
+
+    private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
+    {
+        var (run, ids) = CurrentRun.Of(context);
+        if (UiFailure.Is(exception) && run.RecoveryOf(ids.Of(this)) is { } recovery)
+        {
+            HoldFailure(context, exception, child, recovery);
+        }
+    }
 }

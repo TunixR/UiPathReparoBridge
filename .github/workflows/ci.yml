@@ -27,5 +27,7 @@ jobs:
       - run: dotnet format --no-restore --verify-no-changes
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --locked pytest
       - run: dotnet pack --no-build -c Release -o artifacts src/Reparo.UiPathBridge.Activities
       - run: python scripts/check_package.py (Get-Item artifacts/*.nupkg)

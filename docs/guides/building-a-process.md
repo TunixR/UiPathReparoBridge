@@ -70,7 +70,19 @@ when the screen changes.
 | Reparo Activity | Open the request | Sequence 2 |
 | Reparo Event | Confirm the approval | Click the green button |
 
-## Exceptions
+## When an action fails
 
-An exception in an Event that nothing inside it catches leaves Reparo Process unchanged. Your own Try Catch
-around Reparo Process gets the same exception as before.
+When UiPath can't find or use something on the screen, Reparo Event hands the failure to Reparo. Your application
+stays open. Once Reparo has repaired the screen, the failed Event runs again and the run goes on.
+
+**An Event may run more than once**, so its side effects must be safe to repeat. Say an Event adds a row to a
+spreadsheet and then clicks Save. If the click fails, the row is added again, unless the Event first checks whether
+it is there.
+
+Reparo gets one failure per run. After that, or if Reparo can't repair the screen, the exception leaves Reparo
+Process unchanged. So does any other exception that nothing inside the Event catches. Your own Try Catch around
+Reparo Process gets the same exception as before. If Reparo tried and failed, UiPath's error trace starts at the
+Reparo Event, not at the activity inside it.
+
+With a Global Exception Handler, UiPath also calls it for Reparo Process, and for a Reparo Activity in a card, once
+the exception leaves them. Return Continue there: Retry would run the whole block again.

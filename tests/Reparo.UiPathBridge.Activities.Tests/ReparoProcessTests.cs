@@ -1,3 +1,6 @@
+using NSubstitute;
+using Reparo.UiPathBridge.Core;
+
 namespace Reparo.UiPathBridge.Activities.Tests;
 
 public class ReparoProcessTests
@@ -21,10 +24,11 @@ public class ReparoProcessTests
     }
 
     [Fact]
-    public void AnEventsExceptionLeavesItAsTheSameObjectAndNoLaterEventRuns()
+    public void AnExceptionThatIsNoUiFailureNeverGoesToReparoAndEndsTheRun()
     {
         var thrown = new InvalidOperationException();
         var laterEventRan = false;
+        var reparo = Substitute.For<IRecoveryClient>();
         var process = new ReparoProcess
         {
             Body =
@@ -34,10 +38,11 @@ public class ReparoProcessTests
             },
         };
 
-        var escaped = Record.Exception(() => CompiledWorkflow.Run(process));
+        var escaped = Record.Exception(() => CompiledWorkflow.Run(process, reparo: reparo));
 
         Assert.Same(thrown, escaped);
         Assert.False(laterEventRan);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default);
     }
 
     private static ReparoEvent EventThat(Action does) => new() { Body = new Do(does) };

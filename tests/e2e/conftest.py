@@ -82,3 +82,28 @@ def publish(
         return run
 
     return publish
+
+
+@pytest.fixture
+def robot_environment() -> Iterator[Callable[..., None]]:
+    """Set environment variables where a UiPath Robot that already runs sees them."""
+    import winreg
+
+    access = winreg.KEY_READ | winreg.KEY_WRITE
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", access=access) as key:
+        before: dict[str, str | None] = {}
+
+        def set_variables(**variables: str) -> None:
+            for name, value in variables.items():
+                try:
+                    before[name] = winreg.QueryValueEx(key, name)[0]
+                except FileNotFoundError:
+                    before[name] = None
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+
+        yield set_variables
+        for name, value in before.items():
+            if value is None:
+                winreg.DeleteValue(key, name)
+            else:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)

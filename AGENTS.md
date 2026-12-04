@@ -27,6 +27,9 @@ and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. Before 
 `dotnet format`. After you change a package reference, commit the `packages.lock.json` files: CI restores only
 what they list.
 
+`uv run pytest` runs the wire suite, on any system: a small .NET program that uses Core talks to FakeReparo, the
+Playwright Bridge's stand-in for Reparo. To move to a newer FakeReparo, change the commit in `pyproject.toml`.
+
 The end-to-end suite runs Processes with a real UiPath Robot, from the package built from the working tree:
 `uv run pytest -m e2e`. Plain `pytest` leaves it out. It needs a Windows machine with the .NET 10 SDK and a
 signed-in Studio 26.10 or later. Run it from the logged-on desktop and not as administrator, or the UiPath
