@@ -1,0 +1,26 @@
+using System.Activities;
+using NSubstitute;
+using UiPath.Robot.Activities.Api;
+
+namespace Reparo.UiPathBridge.Activities.Tests;
+
+internal sealed class CompiledWorkflow : Activity
+{
+    private CompiledWorkflow(Activity body, Dictionary<object, string> idRefs)
+    {
+        Implementation = () => body;
+        IdRefDictionary = idRefs;
+    }
+
+    internal Dictionary<object, string> IdRefDictionary { get; }
+
+    public static void Run(Activity body, string file = "Main.xaml", Dictionary<object, string>? idRefs = null)
+    {
+        var runtime = Substitute.For<IExecutorRuntime>();
+        runtime.RunningJobInformation.ProjectDirectory.Returns(@"C:\project");
+        runtime.RunningJobInformation.WorkflowFilePath.Returns(file);
+        var invoker = new WorkflowInvoker(new CompiledWorkflow(body, idRefs ?? new()));
+        invoker.Extensions.Add(runtime);
+        invoker.Invoke();
+    }
+}

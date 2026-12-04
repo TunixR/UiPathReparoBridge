@@ -1,0 +1,2 @@
+P:System.Exception.Message;It may hold a secret, and Reparo and the logs must never get it
+M:System.Exception.ToString;It may hold a secret, and Reparo and the logs must never get it

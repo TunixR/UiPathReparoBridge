@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Reparo.UiPathBridge.Activities/Reparo.UiPathBridge.Activities.csproj" />
+    <Project Path="src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Reparo.UiPathBridge.Activities.Tests/Reparo.UiPathBridge.Activities.Tests.csproj" />
+    <Project Path="tests/Reparo.UiPathBridge.Core.Tests/Reparo.UiPathBridge.Core.Tests.csproj" />
+  </Folder>
+</Solution>

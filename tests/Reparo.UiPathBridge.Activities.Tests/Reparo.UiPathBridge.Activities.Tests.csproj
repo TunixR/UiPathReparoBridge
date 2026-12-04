@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" Version="5.3.0" />
+    <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" />
+    <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" />
+    <ProjectReference Include="../../src/Reparo.UiPathBridge.Activities/Reparo.UiPathBridge.Activities.csproj" />
+    <ProjectReference Include="../../src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
+  </ItemGroup>
+</Project>

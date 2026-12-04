@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <Version>0.1.0-dev</Version>
+    <Authors>TunixR</Authors>
+    <Description>The UiPath Bridge for Reparo: UiPath activities that let Reparo repair a run. Robot contract version 2.</Description>
+    <RepositoryUrl>https://github.com/TunixR/UiPathReparoBridge</RepositoryUrl>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackCore</TargetsForTfmSpecificBuildOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" PrivateAssets="all" />
+    <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" PrivateAssets="all" />
+    <ProjectReference Include="../Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="PackCore">
+    <ItemGroup>
+      <BuildOutputInPackage Include="$(OutputPath)Reparo.UiPathBridge.Core.dll" />
+    </ItemGroup>
+  </Target>
+</Project>
