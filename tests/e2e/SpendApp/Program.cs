@@ -1,0 +1,10 @@
+namespace SpendApp;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        Application.Run(new SpendingForm(changedUi: args.Contains("--changed-ui")));
+    }
+}

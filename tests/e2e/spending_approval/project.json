@@ -1,0 +1,32 @@
+{
+  "name": "SpendingApproval",
+  "projectId": "5f2a4a53-9f0f-4f04-8f43-3a6d1d1c3e14",
+  "description": "Approve a spending request",
+  "main": "Main.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]",
+    "UiPath.WebAPI.Activities": "[2.4.1]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "d6b179d4-4848-46e2-993c-bf517fd50754",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

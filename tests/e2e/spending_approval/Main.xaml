@@ -1,0 +1,73 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+    <x:Property Name="AppArguments" Type="InArgument(x:String)" />
+    <x:Property Name="RemainingBudget" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="Approve a spending request" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Body>
+      <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="99989d65-75ea-4487-8133-cb05f6e159ed" Version="V2">
+        <uix:NApplicationCard.TargetApp>
+          <uix:TargetApp Arguments="[AppArguments]" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+        </uix:NApplicationCard.TargetApp>
+        <uix:NApplicationCard.Body>
+          <ActivityAction x:TypeArguments="x:Object">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_1">
+              <r:ReparoActivity DisplayName="Open the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+                <r:ReparoActivity.Body>
+                  <r:ReparoEvent DisplayName="Open request 104" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
+                    <r:ReparoEvent.Body>
+                      <uix:NClick DisplayName="Click 'Open request 104'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openrequest104' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe501" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                </r:ReparoActivity.Body>
+              </r:ReparoActivity>
+              <r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_2">
+                <r:ReparoActivity.Body>
+                  <r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
+                    <r:ReparoEvent.Body>
+                      <uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe502" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Read the remaining budget" sap2010:WorkflowViewState.IdRef="ReparoEvent_3">
+                    <r:ReparoEvent.Body>
+                      <Sequence DisplayName="Read the budget" sap2010:WorkflowViewState.IdRef="Sequence_2">
+                        <Sequence.Variables>
+                          <Variable x:TypeArguments="x:String" Name="budget" />
+                        </Sequence.Variables>
+                        <uix:NGetText DisplayName="Get Text 'Remaining budget'" sap2010:WorkflowViewState.IdRef="NGetText_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" TextString="[budget]" Timeout="5" Version="V5">
+                          <uix:NGetText.Target>
+                            <uix:TargetAnchorable ElementType="Text" FullSelectorArgument="&lt;wnd ctrlname='RemainingBudget' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe503" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NGetText.Target>
+                        </uix:NGetText>
+                        <ui:DeserializeJson x:TypeArguments="x:Int32" DisplayName="Deserialize JSON" sap2010:WorkflowViewState.IdRef="DeserializeJson`1_1" JsonObject="[RemainingBudget]" JsonString="[budget]" />
+                      </Sequence>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                </r:ReparoActivity.Body>
+              </r:ReparoActivity>
+            </Sequence>
+          </ActivityAction>
+        </uix:NApplicationCard.Body>
+      </uix:NApplicationCard>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

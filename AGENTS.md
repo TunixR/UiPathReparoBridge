@@ -27,6 +27,11 @@ and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. Before 
 `dotnet format`. After you change a package reference, commit the `packages.lock.json` files: CI restores only
 what they list.
 
+The end-to-end suite runs Processes with a real UiPath Robot, from the package built from the working tree:
+`uv run pytest -m e2e`. Plain `pytest` leaves it out. It needs a Windows machine with the .NET 10 SDK and a
+signed-in Studio. Run it from the logged-on desktop and not as administrator, or the UiPath Robot refuses. The
+.NET versions it runs on are the `params` of `publish` in `tests/e2e/conftest.py`.
+
 ## Guide
 
 The guide is for process authors: the README and flat pages in `docs/guides/`. The ticket that builds
