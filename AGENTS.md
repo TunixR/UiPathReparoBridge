@@ -25,6 +25,12 @@ ready when it is open, unblocked and unassigned on its map's frontier.
 The guide is for process authors: the README and flat pages in `docs/guides/`. The ticket that builds
 a feature writes its page and adds it to the README's index.
 
+## Design patterns
+
+Before you design, write or review C#, read [`docs/design-patterns.md`](docs/design-patterns.md). It says
+where each kind of change goes: a block, a validation rule, a setting, a failure type, anything that moves
+the run or sends text to Reparo.
+
 ## Code standards: comments
 
 A review enforces these rules, in every language in this repo. In the examples, `-` is wrong and `+`
