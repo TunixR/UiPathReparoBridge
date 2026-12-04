@@ -16,8 +16,9 @@ of block types has to learn it.
 
 ## Moving through a run: Template Method and Mediator
 
-One base class schedules every child of every block, always with the pass-through fault callback. Blocks
-fill in only how they choose an arm or a pass.
+One base class schedules every child of every block, always with a fault callback. Blocks fill in only how
+they choose an arm or a pass. A failure passes every block uncaught, so UiPath's error trace names the
+activity that failed. Only Reparo Event catches one, and only to hand it to Reparo.
 
 Run holds at most one **destination**: an Event and its passes, the end of the Process, out of a loop, or
 a loop's next pass. A Continuation, `process_finished`, Reparo Break and Reparo Continue only set it.
@@ -75,8 +76,8 @@ before the button goes down. Held keys are kept as whole keys, with their `Exten
 
 ## Smaller rules
 
-- **Null Object:** a run with bad settings gets a Recovery client that always gives up, so no block asks
-  whether Reparo is configured.
+- **Bad settings:** the run has no Recovery client, and only Run knows. No block asks whether Reparo is
+  configured.
 - **The wait** uses Workflow's `AsyncTaskCodeActivity`, and returns when it is canceled. If the
   cancellation escapes, the run never ends as canceled.
 - **Log ids:** Run adds them to every line.

@@ -4,12 +4,19 @@ version = "0"
 requires-python = ">=3.13"
 
 [dependency-groups]
-dev = ["pytest>=9.2.0"]
+dev = ["fake-reparo", "pytest>=9.2.0", "pytest-asyncio>=1.5.0"]
 
 [tool.uv]
 package = false
 
+[tool.uv.sources.fake-reparo]
+# An archive, because a git checkout also wants the private skills submodule.
+url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/b332692b787a197595040764c36580045beebe58.tar.gz"
+subdirectory = "packages/fake-reparo"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-m 'not e2e'"
 markers = ["e2e: Processes run by a real UiPath Robot"]

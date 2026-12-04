@@ -1,91 +1,82 @@
 using System.Activities;
 using System.Activities.Statements;
+using System.Text.Json;
+using System.Xml.Linq;
+using NSubstitute;
 using Reparo.UiPathBridge.Core;
+using UiPath.UIAutomationNext.Exceptions;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
 
 public class ProcessDefinitionTests
 {
-    [Fact]
-    public void HasEveryBlockUnderItsId()
-    {
-        var seen = new SeeDefinition();
-        var reparoEvent = new ReparoEvent { DisplayName = "Click Open", Body = seen };
-        var activity = new ReparoActivity { DisplayName = "Open the request", Body = { reparoEvent } };
-        var process = new ReparoProcess { DisplayName = "Approve spending", Body = { activity } };
+    private readonly ReparoEvent failing = new() { DisplayName = "Failing", Body = new Do(() => throw new NodeNotFoundException()) };
 
-        CompiledWorkflow.Run(process, @"Framework\Process.xaml", new()
+    [Fact]
+    public void ReparoGetsEachBlockUnderItsId()
+    {
+        var activity = new ReparoActivity { Body = { failing } };
+
+        var payload = PayloadFrom(new ReparoProcess { Body = { activity } }, @"Framework\Process.xaml", new()
         {
-            [process] = "ReparoProcess_1",
             [activity] = "ReparoActivity_1",
-            [reparoEvent] = "ReparoEvent_5",
+            [failing] = "ReparoEvent_5",
         });
 
-        Assert.Equal(
-            new[]
-            {
-                "Framework_x002F_Process-ReparoProcess_1: Sequence 'Approve spending'",
-                "  Framework_x002F_Process-ReparoActivity_1: Sequence 'Open the request'",
-                "    Framework_x002F_Process-ReparoEvent_5: Event 'Click Open'",
-            },
-            seen.Outline);
+        var failed = payload.GetProperty("errored_act");
+        Assert.Equal("Framework_x002F_Process-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
+        Assert.Equal("Framework_x002F_Process-ReparoEvent_5", failed.GetProperty("model_event_id").GetString());
+        Assert.Equal(new[] { "Framework_x002F_Process-ReparoEvent_5" }, EventsIn(payload, "id"));
     }
 
     [Fact]
     public void GivesABlockWithoutAnIdRefAnIdOfItsOwn()
     {
-        var seen = new SeeDefinition();
-        var process = new ReparoProcess
-        {
-            Body = { new ReparoActivity { Body = { new ReparoEvent(), new ReparoEvent { Body = seen } } } },
-        };
+        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoEvent(), failing } } } });
 
-        CompiledWorkflow.Run(process);
-
-        Assert.Equal(4, seen.Outline.Distinct().Count());
+        Assert.Equal(2, EventsIn(payload, "id").Distinct().Count());
     }
 
     [Fact]
     public void LooksThroughTheScopesAroundAnActivity()
     {
-        var seen = new SeeDefinition();
-        var process = new ReparoProcess
+        var payload = PayloadFrom(new ReparoProcess
         {
-            DisplayName = "Process",
             Body =
             {
-                new Card { Body = new() { Handler = new Sequence { Activities = { new ReparoActivity { DisplayName = "In a card" } } } } },
+                new Card { Body = new() { Handler = new Sequence { Activities = { ActivityWith("In a card") } } } },
                 new TryCatch
                 {
-                    Try = new ReparoActivity { DisplayName = "In a try", Body = { new ReparoEvent { DisplayName = "Event", Body = seen } } },
-                    Catches = { new Catch<Exception> { Action = new() { Handler = new ReparoActivity { DisplayName = "In a catch" } } } },
+                    Try = ActivityWith("In a try"),
+                    Catches = { new Catch<Exception> { Action = new() { Handler = ActivityWith("In a catch") } } },
                 },
+                new ReparoActivity { Body = { failing } },
             },
-        };
+        });
 
-        CompiledWorkflow.Run(process);
-
-        Assert.Equal(
-            new[] { "'Process'", "'In a card'", "'In a try'", "'Event'", "'In a catch'" },
-            seen.Outline.Select(line => line[line.IndexOf('\'')..]));
+        Assert.Equal(new[] { "In a card", "In a try", "In a catch", "Failing" }, EventsIn(payload, "name"));
     }
+
+    private static ReparoActivity ActivityWith(string eventName) => new() { Body = { new ReparoEvent { DisplayName = eventName } } };
+
+    private static JsonElement PayloadFrom(ReparoProcess process, string file = "Main.xaml", Dictionary<object, string>? idRefs = null)
+    {
+        var payload = "";
+        var reparo = Substitute.For<IRecoveryClient>();
+        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default).ReturnsForAnyArgs((Done?)null);
+        Assert.Throws<NodeNotFoundException>(() => CompiledWorkflow.Run(process, file, idRefs, reparo));
+        return JsonDocument.Parse(payload).RootElement;
+    }
+
+    private static IEnumerable<string> EventsIn(JsonElement payload, string attribute) =>
+        XDocument.Parse(payload.GetProperty("model").GetString()!).Descendants()
+            .Where(element => element.Name.LocalName == "task")
+            .Select(task => task.Attribute(attribute)!.Value);
 
     private sealed class Card : NativeActivity
     {
         public ActivityAction Body { get; set; } = new();
 
         protected override void Execute(NativeActivityContext context) => context.ScheduleAction(Body);
-    }
-
-    private sealed class SeeDefinition : NativeActivity
-    {
-        public IReadOnlyList<string> Outline { get; private set; } = Array.Empty<string>();
-
-        protected override void Execute(NativeActivityContext context) =>
-            Outline = OutlineOf((BlockDefinition)context.Properties.Find(nameof(BlockDefinition))).ToList();
-
-        private static IEnumerable<string> OutlineOf(BlockDefinition block) =>
-            block.Arms.SelectMany(arm => arm).SelectMany(OutlineOf).Select(line => "  " + line)
-                .Prepend($"{block.Id}: {block.Shape} '{block.Name}'");
     }
 }

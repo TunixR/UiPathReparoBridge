@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/e2e/SpendApp/SpendApp.csproj" />
+    <Project Path="tests/wire/Probe/Probe.csproj" />
     <Project Path="tests/Reparo.UiPathBridge.Activities.Tests/Reparo.UiPathBridge.Activities.Tests.csproj" />
     <Project Path="tests/Reparo.UiPathBridge.Core.Tests/Reparo.UiPathBridge.Core.Tests.csproj" />
   </Folder>
