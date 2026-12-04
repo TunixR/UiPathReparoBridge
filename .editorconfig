@@ -9,6 +9,7 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 4
 csharp_style_namespace_declarations = file_scoped:warning
+dotnet_diagnostic.IDE0010.severity = error
 
 [tests/**.cs]
 dotnet_diagnostic.CA1861.severity = none

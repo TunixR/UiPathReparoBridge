@@ -52,7 +52,8 @@ review looks for that.
 
 Outcomes, failure kinds and codes are enums, and become text in one `switch` each. One function works out
 the outcome when the run ends. A missing case stops the build (CS8509 is an error, CS8524 is off), so leave
-out the `_` case. The compiler can't do this for records: use them only for data that goes with an answer.
+out the `_` case. A `switch` statement must list every case and also have a `default` (IDE0010). The compiler
+can't check records this way: use them only for data that goes with an answer.
 
 ## Rules, settings and failure types: tables
 
