@@ -8,9 +8,10 @@ public sealed class Run
     private readonly BlockDefinition process;
     private readonly IRecoveryClient? reparo;
     private readonly Action<TraceEventType, string> log;
-    private ResumePoint? resumePoint;
     private bool handedOver;
-    private string? recoveryId;
+    private RecoveryEnd? recovery;
+    private ResumePoint? resumePoint;
+    private bool continued;
 
     public Run(BlockDefinition process, IRecoveryClient? reparo, Action<TraceEventType, string> log)
     {
@@ -47,17 +48,22 @@ public sealed class Run
         return NextStep.RunFromStart;
     }
 
-    public async Task EndAsync(bool completed)
+    public async Task EndAsync(RunEnd end)
     {
+        var outcome = OutcomeOf(end);
+        var recoveryId = recovery?.Done?.RecoveryId;
+        var after = recoveryId is null ? "" : $" after Recovery {recoveryId}";
+        log(outcome == Outcome.Completed ? TraceEventType.Information : TraceEventType.Error, $"[Reparo.run] The run ended: {TextOf(outcome)}{after} (case_id={CaseId})");
         if (reparo is null || recoveryId is null)
         {
             return;
         }
 
+        var success = outcome == Outcome.Completed;
         try
         {
-            await reparo.ReportAsync(recoveryId, completed).ConfigureAwait(false);
-            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(completed ? "true" : "false")} (case_id={CaseId})");
+            await reparo.ReportAsync(recoveryId, success).ConfigureAwait(false);
+            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={CaseId})");
         }
         catch (Exception exception)
         {
@@ -65,37 +71,91 @@ public sealed class Run
         }
     }
 
+    private static string TextOf(Outcome outcome) => outcome switch
+    {
+        Outcome.Completed => "completed",
+        Outcome.Local => "local",
+        Outcome.RecoveryFailed => "recovery_failed",
+        Outcome.RecoveryUnavailable => "recovery_unavailable",
+        Outcome.PayloadRejected => "recovery_unavailable/payload_rejected",
+        Outcome.RecoveryTimedOut => "recovery_unavailable/timeout",
+        Outcome.ContinuationRejected => "continuation_rejected",
+        Outcome.ContinuationFailed => "continuation_failed",
+        Outcome.BusinessException => "business_exception",
+    };
+
+    private Outcome OutcomeOf(RunEnd end) => end switch
+    {
+        RunEnd.ReachedEnd => Outcome.Completed,
+        RunEnd.BusinessException => Outcome.BusinessException,
+        RunEnd.Failure when continued => Outcome.ContinuationFailed,
+        RunEnd.Failure => recovery is null ? Outcome.Local : FailedAfter(recovery.Ending),
+    };
+
+    private static Outcome FailedAfter(RecoveryEnding ending) => ending switch
+    {
+        RecoveryEnding.KeyRejected => Outcome.Local,
+        RecoveryEnding.Recovered => Outcome.ContinuationRejected,
+        RecoveryEnding.Failed => Outcome.RecoveryFailed,
+        RecoveryEnding.Unavailable => Outcome.RecoveryUnavailable,
+        RecoveryEnding.PayloadRejected => Outcome.PayloadRejected,
+        RecoveryEnding.TimedOut => Outcome.RecoveryTimedOut,
+    };
+
     private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, CancellationToken cancellation)
     {
         var failedEvent = activity.Blocks.First(block => block.Id == eventId);
         var ids = $"case_id={CaseId}, activity_id={activity.Id}, event_id={eventId}";
-        log(TraceEventType.Information, $"[Reparo.recovery] UI failure handed to Reparo ({ids})");
+        void Log(TraceEventType level, string message) => log(level, $"[Reparo.recovery] {message} ({ids})");
+
+        Log(TraceEventType.Information, "UI failure handed to Reparo");
         try
         {
-            var payload = Payload.Of(process, activity, failedEvent, CaseId);
-            var done = await client.RecoverAsync(payload, cancellation).ConfigureAwait(false);
-            recoveryId = done?.RecoveryId;
-            resumePoint = ResumePointIn(done, eventId);
-            log(resumePoint is null ? TraceEventType.Warning : TraceEventType.Information, $"[Reparo.recovery] {Describe(resumePoint)} ({ids})");
+            recovery = await client.RecoverAsync(Payload.Of(process, activity, failedEvent, CaseId), Log, cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception exception)
         {
-            log(TraceEventType.Warning, $"[Reparo.recovery] No Recovery: {exception.GetType().Name} ({ids})");
+            // However the client breaks, the author's handlers must still get the original exception.
+            Log(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
+            recovery = new(RecoveryEnding.Unavailable);
+            return;
+        }
+
+        if (recovery is { Ending: RecoveryEnding.Recovered, Done: { } done })
+        {
+            Follow(done, eventId, Log);
+        }
+        else if (recovery.Ending == RecoveryEnding.Failed)
+        {
+            Log(TraceEventType.Warning, "Reparo did not recover the UI");
         }
     }
 
-    private static ResumePoint? ResumePointIn(Done? done, string failedEventId) => done switch
+    private void Follow(Done done, string failedEventId, Action<TraceEventType, string> log)
     {
-        { Success: true, ProcessFinished: true } => new(EventId: null),
-        { Success: true } when done.EventId == failedEventId => new(failedEventId),
-        _ => null,
-    };
+        if (RejectionOf(done, failedEventId) is { } rejection)
+        {
+            log(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
+            return;
+        }
 
-    private static string Describe(ResumePoint? resumePoint) => resumePoint switch
+        resumePoint = new(done.ProcessFinished ? null : done.EventId);
+        continued = true;
+        log(TraceEventType.Information, done.ProcessFinished ? "Reparo finished the Process" : "Reparo recovered the UI: running the Event again");
+    }
+
+    private string? RejectionOf(Done done, string failedEventId) => done switch
     {
-        null => "Reparo did not recover the UI",
-        { EventId: null } => "Reparo finished the Process",
-        _ => "Reparo recovered the UI: running the Event again",
+        { ProcessFinished: true } => null,
+        { EventId: null } => "it names no Event",
+        _ when !process.Blocks.Any(block => block.Shape == Shape.Event && block.Id == done.EventId) => "it names an Event this Process doesn't have",
+        { LoopIteration.Count: > 0 } => "it gives loop passes for an Event in no loop",
+        _ when done.EventId != failedEventId => "the Bridge can only run the failed Event again",
+        _ => null,
     };
 
     private sealed record ResumePoint(string? EventId);

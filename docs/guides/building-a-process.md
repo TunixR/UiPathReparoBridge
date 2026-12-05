@@ -80,7 +80,8 @@ spreadsheet and then clicks Save. If the click fails, the row is added again, un
 it is there.
 
 Reparo gets one failure per run. After that, or if Reparo can't repair the screen, the exception leaves Reparo
-Process unchanged. So does any other exception that nothing inside the Event catches. Your own Try Catch around
+Process unchanged. It is the same when Reparo can't be reached, refuses the failure, is silent for 2 minutes or
+takes more than 10 minutes in all. So does any other exception that nothing inside the Event catches. Your own Try Catch around
 Reparo Process gets the same exception as before. If Reparo tried and failed, UiPath's error trace starts at the
 Reparo Event, not at the activity inside it.
 

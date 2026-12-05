@@ -42,7 +42,7 @@ public class ReparoProcessTests
 
         Assert.Same(thrown, escaped);
         Assert.False(laterEventRan);
-        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default);
     }
 
     private static ReparoEvent EventThat(Action does) => new() { Body = new Do(does) };
