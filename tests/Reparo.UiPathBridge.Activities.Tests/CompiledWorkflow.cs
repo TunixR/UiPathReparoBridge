@@ -15,9 +15,15 @@ internal sealed class CompiledWorkflow : Activity
 
     internal Dictionary<object, string> IdRefDictionary { get; }
 
-    public static void Run(Activity body, string file = "Main.xaml", Dictionary<object, string>? idRefs = null, IRecoveryClient? reparo = null)
+    public static void Run(
+        Activity body,
+        string file = "Main.xaml",
+        Dictionary<object, string>? idRefs = null,
+        IRecoveryClient? reparo = null,
+        List<string>? logged = null)
     {
         var runtime = Substitute.For<IExecutorRuntime>();
+        runtime.When(robot => robot.LogMessage(Arg.Any<LogMessage>())).Do(call => logged?.Add(call.Arg<LogMessage>().Message));
         runtime.RunningJobInformation.ProjectDirectory.Returns(@"C:\project");
         runtime.RunningJobInformation.WorkflowFilePath.Returns(file);
         var invoker = new WorkflowInvoker(new CompiledWorkflow(body, idRefs ?? new()));

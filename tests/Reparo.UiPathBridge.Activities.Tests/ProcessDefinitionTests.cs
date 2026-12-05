@@ -63,7 +63,7 @@ public class ProcessDefinitionTests
     {
         var payload = "";
         var reparo = Substitute.For<IRecoveryClient>();
-        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default).ReturnsForAnyArgs((Done?)null);
+        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default).ReturnsForAnyArgs(new RecoveryEnd(RecoveryEnding.Failed));
         Assert.Throws<NodeNotFoundException>(() => CompiledWorkflow.Run(process, file, idRefs, reparo));
         return JsonDocument.Parse(payload).RootElement;
     }

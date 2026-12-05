@@ -31,14 +31,15 @@ public sealed class ReparoProcess : ReparoContainer
     private protected override void Completing(NativeActivityContext context)
     {
         var run = CurrentRun.Of(context).Run;
-        WaitFor(context, _ => run.EndAsync(completed: true));
+        WaitFor(context, _ => run.EndAsync(RunEnd.ReachedEnd));
     }
 
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
         // Catching the exception to wait without blocking would replace the failed activity in the UiPath Robot's error
         // trace with this one.
-        CurrentRun.Of(context).Run.EndAsync(completed: false).GetAwaiter().GetResult();
+        var end = Failure.IsBusinessException(exception) ? RunEnd.BusinessException : RunEnd.Failure;
+        CurrentRun.Of(context).Run.EndAsync(end).GetAwaiter().GetResult();
     }
 
     // A variable set after the UiPath Robot started is only in the registry.
