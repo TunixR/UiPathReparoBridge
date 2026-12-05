@@ -2,6 +2,7 @@ using System.Activities;
 using System.Activities.Statements;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
+using UiPath.Core.Activities;
 using UiPath.UIAutomationNext.Exceptions;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
@@ -13,16 +14,19 @@ public class RecoveryTests
     private readonly ReparoEvent approve;
     private readonly ReparoProcess process;
     private readonly NodeNotFoundException failure = new();
+    private readonly List<string> logged = new();
+    private Action read;
 
     public RecoveryTests()
     {
+        read = () => performed.Add("read");
         approve = new ReparoEvent { Body = new Do(Approve) };
         process = new ReparoProcess
         {
             Body =
             {
                 new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => performed.Add("open")) }, approve } },
-                new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => performed.Add("read")) } } },
+                new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => read()) } } },
             },
         };
     }
@@ -30,18 +34,19 @@ public class RecoveryTests
     [Fact]
     public void TheFailedEventRunsAgainAndTheRunGoesOn()
     {
-        ReparoAnswers(new("recovery-1", Success: true, ProcessFinished: false, EventId: "Main-ReparoEvent_2"));
+        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
 
         RunProcess();
 
         Assert.Equal(new[] { "open", "approve", "approve", "read" }, performed);
         reparo.Received(1).ReportAsync("recovery-1", true);
+        Assert.Equal("[Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", OutcomeLine());
     }
 
     [Fact]
     public void AfterAFailedRecoveryTheOriginalExceptionLeavesTheProcess()
     {
-        ReparoAnswers(new("recovery-1", Success: false, ProcessFinished: false, EventId: null));
+        ReparoAnswers(NotRecovered);
 
         Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
         Assert.Equal(new[] { "open", "approve" }, performed);
@@ -51,7 +56,7 @@ public class RecoveryTests
     [Fact]
     public void NoLaterEventRunsOnceReparoFinishedTheProcess()
     {
-        ReparoAnswers(new("recovery-1", Success: true, ProcessFinished: true, EventId: null));
+        ReparoAnswers(Finished);
 
         RunProcess();
 
@@ -62,7 +67,7 @@ public class RecoveryTests
     [Fact]
     public void AFailureAfterReparoFinishedTheProcessStillFailsTheRun()
     {
-        ReparoAnswers(new("recovery-1", Success: true, ProcessFinished: true, EventId: null));
+        ReparoAnswers(Finished);
         var closing = new IOException();
         var card = new Sequence { Activities = { new ReparoActivity { Body = { approve } }, new Do(() => throw closing) } };
         process.Body.Clear();
@@ -73,26 +78,60 @@ public class RecoveryTests
     }
 
     [Fact]
+    public void ABusinessExceptionAfterARecoveryPassesThroughAndReportsFailure()
+    {
+        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
+        var rejected = new BusinessRuleException();
+        read = () => throw rejected;
+
+        Assert.Same(rejected, Assert.Throws<BusinessRuleException>(RunProcess));
+        reparo.Received(1).ReportAsync("recovery-1", false);
+        Assert.Equal("[Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id=1)", OutcomeLine());
+    }
+
+    [Fact]
+    public void AUiFailureAfterAContinuationIsNeverHandedOver()
+    {
+        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
+        var later = new NodeNotFoundException();
+        read = () => throw later;
+
+        Assert.Same(later, Assert.Throws<NodeNotFoundException>(RunProcess));
+        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default);
+        reparo.Received(1).ReportAsync("recovery-1", false);
+        Assert.Equal("[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", OutcomeLine());
+    }
+
+    [Fact]
     public void CancelingTheRunEndsTheWaitForReparo()
     {
-        reparo.RecoverAsync(default!, default).ReturnsForAnyArgs(call => NeverAnswer(call.Arg<CancellationToken>()));
+        reparo.RecoverAsync(default!, default!, default).ReturnsForAnyArgs(call => NeverAnswer(call.Arg<CancellationToken>()));
 
         Run(new System.Activities.Statements.Parallel { CompletionCondition = true, Branches = { process, new Do(() => performed.Add("cancel")) } });
 
         Assert.Equal(new[] { "open", "approve", "cancel" }, performed);
     }
 
-    private static async Task<Done?> NeverAnswer(CancellationToken cancellation)
+    private static async Task<RecoveryEnd> NeverAnswer(CancellationToken cancellation)
     {
         await Task.Delay(Timeout.Infinite, cancellation);
-        return null;
+        return new(RecoveryEnding.Unavailable);
     }
 
-    private void ReparoAnswers(Done? done) => reparo.RecoverAsync(default!, default).ReturnsForAnyArgs(done);
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>()));
+
+    private static RecoveryEnd Recovered(string eventId) =>
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>()));
+
+    private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default).ReturnsForAnyArgs(end);
+
+    private string OutcomeLine() => Assert.Single(logged, line => line.StartsWith("[Reparo.run]", StringComparison.Ordinal));
 
     private void RunProcess() => Run(process);
 
-    private void Run(Activity workflow) => CompiledWorkflow.Run(workflow, idRefs: new() { [approve] = "ReparoEvent_2" }, reparo: reparo);
+    private void Run(Activity workflow) => CompiledWorkflow.Run(workflow, idRefs: new() { [approve] = "ReparoEvent_2" }, reparo: reparo, logged: logged);
 
     private void Approve()
     {

@@ -20,6 +20,6 @@ public static class Settings
             log(TraceEventType.Error, "[Reparo.run] No failure will go to Reparo: REPARO_ROBOT_KEY is not set");
         }
 
-        return hasUrl && hasKey ? new RecoveryClient(url!, key!) : null;
+        return hasUrl && hasKey ? new RecoveryClient(url!, key!, RecoveryLimits.Default) : null;
     }
 }

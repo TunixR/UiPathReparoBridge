@@ -659,6 +659,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "aiohttp" },
     { name = "fake-reparo" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -668,6 +669,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "fake-reparo", url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/b332692b787a197595040764c36580045beebe58.tar.gz", subdirectory = "packages/fake-reparo" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Xml.Linq;
 
@@ -6,6 +7,7 @@ namespace Reparo.UiPathBridge.Core.Tests;
 public class RunTests
 {
     private const string Failed = "Main-ReparoEvent_2";
+    private const string Where = "(case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_2)";
 
     private static readonly BlockDefinition Process = new("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, new[]
     {
@@ -24,7 +26,7 @@ public class RunTests
     [Fact]
     public async Task TheFailedEventRunsAgainWhenReparoNamesIt()
     {
-        reparo.Answer = new("recovery-1", Success: true, ProcessFinished: false, EventId: Failed);
+        reparo.Answer = Recovered(Failed);
         var run = NewRun();
 
         await run.RecoveryOf(Failed)!(default);
@@ -33,18 +35,22 @@ public class RunTests
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
-    public static TheoryData<Done?> AnswersWithNowhereToGoOn => new()
+    public static TheoryData<RecoveryEnd> AnswersWithNowhereToGoOn => new()
     {
-        null,
-        new Done("recovery-1", Success: false, ProcessFinished: false, EventId: Failed),
-        new Done("recovery-1", Success: false, ProcessFinished: true, EventId: null),
-        new Done("recovery-1", Success: true, ProcessFinished: false, EventId: null),
-        new Done("recovery-1", Success: true, ProcessFinished: false, EventId: "Main-ReparoEvent_1"),
+        NotRecovered,
+        Recovered(null),
+        Recovered("Main-ReparoEvent_1"),
+        Recovered("Main-ReparoEvent_9"),
+        Recovered(Failed, 0),
+        new(RecoveryEnding.KeyRejected),
+        new(RecoveryEnding.Unavailable),
+        new(RecoveryEnding.PayloadRejected),
+        new(RecoveryEnding.TimedOut),
     };
 
     [Theory]
     [MemberData(nameof(AnswersWithNowhereToGoOn))]
-    public async Task AnyOtherAnswerGivesUp(Done? answer)
+    public async Task AnyOtherAnswerGivesUp(RecoveryEnd answer)
     {
         reparo.Answer = answer;
         var run = NewRun();
@@ -54,15 +60,52 @@ public class RunTests
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
-    [Fact]
-    public async Task AClientThatThrowsGivesUp()
+    public static TheoryData<RecoveryEnd?, RunEnd, string, bool?> Outcomes => new()
     {
-        reparo.Throws = new IOException();
+        { null, RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed (case_id=1)", null },
+        { null, RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
+        { null, RunEnd.BusinessException, "Error [Reparo.run] The run ended: business_exception (case_id=1)", null },
+        { Recovered(Failed), RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", true },
+        { Recovered(Failed), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", false },
+        { Recovered(Failed), RunEnd.BusinessException, "Error [Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id=1)", false },
+        { Finished, RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", false },
+        { NotRecovered, RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_failed after Recovery recovery-1 (case_id=1)", false },
+        { NotRecovered, RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", true },
+        { Recovered("Main-ReparoEvent_9"), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", false },
+        { new(RecoveryEnding.KeyRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
+        { new(RecoveryEnding.Unavailable), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", null },
+        { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/payload_rejected (case_id=1)", null },
+        { new(RecoveryEnding.TimedOut), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/timeout (case_id=1)", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Outcomes))]
+    public async Task EachRunWritesOneOutcomeLineAndReportsOnlyAfterADone(RecoveryEnd? answer, RunEnd end, string outcomeLine, bool? reportedSuccess)
+    {
+        var run = NewRun();
+        if (answer is not null)
+        {
+            reparo.Answer = answer;
+            await run.RecoveryOf(Failed)!(default);
+        }
+
+        await run.EndAsync(end);
+
+        Assert.Equal(outcomeLine, Assert.Single(logged, line => line.Contains("[Reparo.run]", StringComparison.Ordinal)));
+        Assert.Equal(reportedSuccess is { } success ? new[] { ("recovery-1", success) } : Array.Empty<(string, bool)>(), reparo.Reports);
+    }
+
+    [Fact]
+    public async Task AClientThatThrowsLeavesReparoUnavailable()
+    {
+        reparo.RecoveryThrows = new InvalidOperationException();
         var run = NewRun();
 
         await run.RecoveryOf(Failed)!(default);
+        await run.EndAsync(RunEnd.Failure);
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
+        Assert.Contains("Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", logged);
     }
 
     [Fact]
@@ -74,30 +117,34 @@ public class RunTests
     [Fact]
     public async Task ASecondFailureIsNeverHandedOver()
     {
-        reparo.Answer = new("recovery-1", Success: true, ProcessFinished: false, EventId: Failed);
+        reparo.Answer = Recovered(Failed);
         var run = NewRun();
         await run.RecoveryOf(Failed)!(default);
 
         Assert.Null(run.RecoveryOf(Failed));
     }
 
-    [Fact]
-    public async Task ARunWithoutARecoveryReportsNothing()
-    {
-        await NewRun().EndAsync(completed: true);
+    public static TheoryData<Exception> ReportFailures => new() { new HttpRequestException(), new TaskCanceledException() };
 
-        Assert.Empty(reparo.Reports);
-    }
-
-    [Fact]
-    public async Task AReportThatCannotBeSentDoesNotChangeHowTheRunEnds()
+    [Theory]
+    [MemberData(nameof(ReportFailures))]
+    public async Task AReportThatFailsOrTimesOutIsLoggedAndNeverSentAgain(Exception failure)
     {
-        reparo.Answer = new("recovery-1", Success: true, ProcessFinished: false, EventId: Failed);
+        reparo.Answer = Recovered(Failed);
         var run = NewRun();
         await run.RecoveryOf(Failed)!(default);
-        reparo.Throws = new HttpRequestException();
+        reparo.ReportThrows = failure;
 
-        await run.EndAsync(completed: true);
+        await run.EndAsync(RunEnd.ReachedEnd);
+
+        Assert.Single(reparo.Reports);
+        Assert.Equal(
+            new[]
+            {
+                "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
+                $"Warning [Reparo.report] report_result for Recovery recovery-1 failed: {failure.GetType().Name} (case_id=1)",
+            },
+            logged.Skip(2));
     }
 
     [Fact]
@@ -128,22 +175,31 @@ public class RunTests
     [Fact]
     public async Task EachLogLineSaysWhichPartOfTheBridgeWroteItAndWhere()
     {
-        reparo.Answer = new("recovery-1", Success: true, ProcessFinished: false, EventId: Failed);
+        reparo.Answer = Recovered(Failed);
+        reparo.Says = (TraceEventType.Warning, "Reparo sent a message the Bridge doesn't know (news); skipped");
         var run = NewRun();
 
         await run.RecoveryOf(Failed)!(default);
-        await run.EndAsync(completed: true);
+        await run.EndAsync(RunEnd.ReachedEnd);
 
-        const string where = "(case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_2)";
         Assert.Equal(
             new[]
             {
-                $"Information [Reparo.recovery] UI failure handed to Reparo {where}",
-                $"Information [Reparo.recovery] Reparo recovered the UI: running the Event again {where}",
+                $"Information [Reparo.recovery] UI failure handed to Reparo {Where}",
+                $"Warning [Reparo.recovery] Reparo sent a message the Bridge doesn't know (news); skipped {Where}",
+                $"Information [Reparo.recovery] Reparo recovered the UI: running the Event again {Where}",
+                "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
                 "Information [Reparo.report] report_result sent for Recovery recovery-1: success true (case_id=1)",
             },
             logged);
     }
+
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>()));
+
+    private static RecoveryEnd Recovered(string? eventId, params int[] passes) =>
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes));
 
     private Run NewRun() => new(Process, reparo, (level, message) => logged.Add($"{level} {message}"));
 
@@ -152,24 +208,33 @@ public class RunTests
 
     private sealed class ScriptedReparo : IRecoveryClient
     {
-        public Done? Answer { get; set; }
+        public RecoveryEnd Answer { get; set; } = new(RecoveryEnding.Unavailable);
 
-        public Exception? Throws { get; set; }
+        public (TraceEventType Level, string Message)? Says { get; set; }
+
+        public Exception? RecoveryThrows { get; set; }
+
+        public Exception? ReportThrows { get; set; }
 
         public List<string> Payloads { get; } = new();
 
         public List<(string RecoveryId, bool Success)> Reports { get; } = new();
 
-        public Task<Done?> RecoverAsync(string payload, CancellationToken cancellation)
+        public Task<RecoveryEnd> RecoverAsync(string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
         {
             Payloads.Add(payload);
-            return Throws is null ? Task.FromResult(Answer) : Task.FromException<Done?>(Throws);
+            if (Says is { } said)
+            {
+                log(said.Level, said.Message);
+            }
+
+            return RecoveryThrows is null ? Task.FromResult(Answer) : Task.FromException<RecoveryEnd>(RecoveryThrows);
         }
 
         public Task ReportAsync(string recoveryId, bool success)
         {
             Reports.Add((recoveryId, success));
-            return Throws is null ? Task.CompletedTask : Task.FromException(Throws);
+            return ReportThrows is null ? Task.CompletedTask : Task.FromException(ReportThrows);
         }
     }
 }

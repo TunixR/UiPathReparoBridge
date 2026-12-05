@@ -6,7 +6,7 @@ namespace Reparo.UiPathBridge.Activities;
 
 public abstract class ReparoBlock : NativeActivity
 {
-    private readonly ActivityAction<Func<CancellationToken, Task>> waitForReparo = WaitForReparo.Handler();
+    private readonly ActivityAction<Func<CancellationToken, Task>> awaitCall = AwaitCall.Handler();
     private readonly Variable<ExceptionDispatchInfo?> failure = new();
 
     internal abstract Shape Shape { get; }
@@ -16,7 +16,7 @@ public abstract class ReparoBlock : NativeActivity
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);
-        metadata.AddImplementationDelegate(waitForReparo);
+        metadata.AddImplementationDelegate(awaitCall);
         metadata.AddImplementationVariable(failure);
     }
 
@@ -32,15 +32,15 @@ public abstract class ReparoBlock : NativeActivity
     {
     }
 
-    private protected void WaitFor(NativeActivityContext context, Func<CancellationToken, Task> callToReparo, CompletionCallback? ended = null) =>
-        context.ScheduleAction(waitForReparo, callToReparo, ended, PassThrough);
+    private protected void WaitFor(NativeActivityContext context, Func<CancellationToken, Task> call, CompletionCallback? ended = null) =>
+        context.ScheduleAction(awaitCall, call, ended, PassThrough);
 
-    private protected void HoldFailure(NativeActivityFaultContext context, Exception exception, ActivityInstance child, Func<CancellationToken, Task> callToReparo)
+    private protected void HoldFailure(NativeActivityFaultContext context, Exception exception, ActivityInstance child, Func<CancellationToken, Task> call)
     {
         context.CancelChild(child);
         context.HandleFault();
         failure.Set(context, ExceptionDispatchInfo.Capture(exception));
-        WaitFor(context, callToReparo, ChildEnded);
+        WaitFor(context, call, ChildEnded);
     }
 
     private void ScheduleNext(NativeActivityContext context, Activity? ended)
