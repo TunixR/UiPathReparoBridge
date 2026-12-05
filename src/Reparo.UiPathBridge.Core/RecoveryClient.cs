@@ -143,7 +143,7 @@ public sealed class RecoveryClient : IRecoveryClient
             var (kind, message) = await receiving.ConfigureAwait(false);
             if (kind == WebSocketMessageType.Close)
             {
-                return Closed(socket.CloseStatus, log);
+                return Closed(log);
             }
 
             var type = message is { ValueKind: JsonValueKind.Object } && message.Value.TryGetProperty("type", out var typeField) && typeField.ValueKind == JsonValueKind.String
@@ -201,15 +201,8 @@ public sealed class RecoveryClient : IRecoveryClient
         return new(RecoveryEnding.TimedOut);
     }
 
-    private static RecoveryEnd Closed(WebSocketCloseStatus? status, Action<TraceEventType, string> log)
+    private static RecoveryEnd Closed(Action<TraceEventType, string> log)
     {
-        // A server that accepts the socket before checking the key refuses it with this close.
-        if (status == WebSocketCloseStatus.PolicyViolation)
-        {
-            log(TraceEventType.Error, "Reparo rejected the Robot key (close 1008)");
-            return new(RecoveryEnding.KeyRejected);
-        }
-
         log(TraceEventType.Warning, "Reparo closed the connection before ending the Recovery");
         return new(RecoveryEnding.Unavailable);
     }

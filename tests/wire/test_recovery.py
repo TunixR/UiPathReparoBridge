@@ -204,16 +204,6 @@ async def test_a_recovery_that_takes_too_long_is_aborted(
     assert reparo.reports == []
 
 
-async def test_a_key_rejected_after_the_handshake_is_never_retried(
-    probe_dll: Path,
-) -> None:
-    async with FakeReparo([Continue(FAILED_EVENT, [])]) as reparo:
-        run = await run_probe(probe_dll, reparo.url, "not the key")
-
-    assert run.outcome == "local"
-    assert reparo.payloads == []
-
-
 async def test_a_key_rejected_on_the_handshake_is_never_retried(
     probe_dll: Path,
 ) -> None:
