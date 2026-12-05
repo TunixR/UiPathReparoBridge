@@ -131,9 +131,9 @@ public sealed class RecoveryClient : IRecoveryClient
         var sinceSent = Stopwatch.StartNew();
         while (true)
         {
-            var deadlineLeft = limits.Deadline - sinceSent.Elapsed;
-            var abort = limits.SilenceTimeout < deadlineLeft ? Abort.SilenceTimeout : Abort.DeadlineExceeded;
-            var wait = abort == Abort.SilenceTimeout ? limits.SilenceTimeout : TimeSpan.FromTicks(Math.Max(deadlineLeft.Ticks, 0));
+            var (abort, wait) = limits.Deadline - sinceSent.Elapsed is { } deadlineLeft && deadlineLeft <= limits.SilenceTimeout
+                ? (Abort.DeadlineExceeded, deadlineLeft < TimeSpan.Zero ? TimeSpan.Zero : deadlineLeft)
+                : (Abort.SilenceTimeout, limits.SilenceTimeout);
             var receiving = ReceiveAsync(socket, cancellation);
             if (!await WithinAsync(receiving, wait, cancellation).ConfigureAwait(false))
             {
@@ -179,7 +179,7 @@ public sealed class RecoveryClient : IRecoveryClient
         var (code, description) = abort switch
         {
             Abort.SilenceTimeout => ("RecoverySilenceTimeout", $"Reparo was silent for {limits.SilenceTimeout.TotalSeconds} s"),
-            Abort.DeadlineExceeded => ("RecoveryDeadlineExceeded", $"the Recovery deadline of {limits.Deadline.TotalSeconds} s passed"),
+            Abort.DeadlineExceeded => ("RecoveryDeadlineExceeded", $"the Recovery deadline of {limits.Deadline?.TotalSeconds} s passed"),
         };
         log(TraceEventType.Warning, $"{description}; ending the Recovery");
         var message = JsonSerializer.SerializeToUtf8Bytes(new { type = "abort", error_code = code, error_description = description });

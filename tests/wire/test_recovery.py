@@ -52,9 +52,11 @@ async def run_probe(
     *,
     connect_attempts: int = 3,
     silence_timeout: float = 120,
-    deadline: float = 600,
+    deadline: float | None = None,
 ) -> ProbeRun:
-    limits = (str(connect_attempts), str(silence_timeout), str(deadline))
+    limits = [str(connect_attempts), str(silence_timeout)]
+    if deadline is not None:
+        limits.append(str(deadline))
     settings = {"REPARO_BASE_URL": url, "REPARO_ROBOT_KEY": robot_key}
     probe = await asyncio.create_subprocess_exec(
         "dotnet",
@@ -202,6 +204,19 @@ async def test_a_recovery_that_takes_too_long_is_aborted(
     assert run.outcome == "recovery_unavailable/timeout"
     assert [abort["error_code"] for abort in reparo.aborts] == [code]
     assert reparo.reports == []
+
+
+async def test_without_a_deadline_only_silence_ends_a_recovery(
+    probe_dll: Path,
+) -> None:
+    script = [Silence(3), Continue(FAILED_EVENT, [])]
+    async with FakeReparo(script, ping_interval=0.2) as reparo:
+        run = await run_probe(
+            probe_dll, reparo.url, reparo.robot_key, silence_timeout=1
+        )
+
+    assert run.outcome == "completed"
+    assert reparo.aborts == []
 
 
 async def test_a_key_rejected_on_the_handshake_is_never_retried(
