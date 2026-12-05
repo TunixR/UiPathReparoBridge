@@ -135,17 +135,17 @@ public sealed class Run
         }
     }
 
-    private void Follow(Done done, string failedEventId, Action<TraceEventType, string> log)
+    private void Follow(Done done, string failedEventId, Action<TraceEventType, string> recoveryLog)
     {
         if (RejectionOf(done, failedEventId) is { } rejection)
         {
-            log(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
+            recoveryLog(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
             return;
         }
 
         resumePoint = new(done.ProcessFinished ? null : done.EventId);
         continued = true;
-        log(TraceEventType.Information, done.ProcessFinished ? "Reparo finished the Process" : "Reparo recovered the UI: running the Event again");
+        recoveryLog(TraceEventType.Information, done.ProcessFinished ? "Reparo finished the Process" : "Reparo recovered the UI: running the Event again");
     }
 
     private string? RejectionOf(Done done, string failedEventId) => done switch

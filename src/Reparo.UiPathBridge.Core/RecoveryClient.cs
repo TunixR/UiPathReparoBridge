@@ -43,25 +43,60 @@ public sealed class RecoveryClient : IRecoveryClient
 
     public async Task<RecoveryEnd> RecoverAsync(string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
-        var (socket, refused) = await ConnectAsync(log, cancellation).ConfigureAwait(false);
-        if (socket is null)
+        var url = new Uri($"ws{baseUrl["http".Length..]}/recovery/robot_exception/ws");
+        for (var attempt = 1; ; attempt++)
         {
-            return new(refused);
-        }
-
-        using (socket)
-        {
+            var socket = new ClientWebSocket();
+            socket.Options.SetRequestHeader(KeyHeader, robotKey);
+            CollectHttpResponseDetails?.SetValue(socket.Options, true);
+            string? why = null;
             try
             {
-                // Sent once: a Recovery that loses its connection after this is over, so that Reparo never runs two.
-                await socket.SendAsync(Encoding.UTF8.GetBytes(payload), WebSocketMessageType.Text, endOfMessage: true, cancellation).ConfigureAwait(false);
-                return await ServeAsync(socket, log, cancellation).ConfigureAwait(false);
+                // ClientWebSocket waits for a handshake as long as the server keeps the connection open.
+                using var noAnswer = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                noAnswer.CancelAfter(limits.SilenceTimeout);
+                await socket.ConnectAsync(url, noAnswer.Token).ConfigureAwait(false);
             }
-            catch (WebSocketException)
+            catch (WebSocketException exception)
             {
-                log(TraceEventType.Warning, "Reparo dropped the connection before ending the Recovery");
+                var status = (HttpStatusCode?)HttpStatusCodeOf?.GetValue(socket);
+                socket.Dispose();
+                if (status == HttpStatusCode.Forbidden)
+                {
+                    log(TraceEventType.Error, "Reparo rejected the Robot key (HTTP 403)");
+                    return new(RecoveryEnding.KeyRejected);
+                }
+
+                why = status > 0 ? $"HTTP {(int)status}" : exception.WebSocketErrorCode.ToString();
+            }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                socket.Dispose();
+                why = $"no answer in {limits.SilenceTimeout.TotalSeconds} s";
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+
+            if (why is null)
+            {
+                using (socket)
+                {
+                    return await ServeAsync(socket, payload, log, cancellation).ConfigureAwait(false);
+                }
+            }
+
+            if (attempt >= limits.ConnectAttempts)
+            {
+                log(TraceEventType.Warning, $"Could not connect to Reparo ({why}) in {attempt} attempts");
                 return new(RecoveryEnding.Unavailable);
             }
+
+            var backoff = ConnectBackoff[Math.Min(attempt, ConnectBackoff.Length) - 1];
+            log(TraceEventType.Warning, $"Could not connect to Reparo ({why}); retrying in {backoff.TotalSeconds} s (attempt {attempt} of {limits.ConnectAttempts})");
+            await Task.Delay(backoff, cancellation).ConfigureAwait(false);
         }
     }
 
@@ -76,51 +111,22 @@ public sealed class RecoveryClient : IRecoveryClient
         response.EnsureSuccessStatusCode();
     }
 
-    private async Task<(ClientWebSocket? Socket, RecoveryEnding Refused)> ConnectAsync(Action<TraceEventType, string> log, CancellationToken cancellation)
+    private async Task<RecoveryEnd> ServeAsync(ClientWebSocket socket, string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
-        var url = new Uri($"ws{baseUrl["http".Length..]}/recovery/robot_exception/ws");
-        for (var attempt = 1; ; attempt++)
+        try
         {
-            var socket = new ClientWebSocket();
-            socket.Options.SetRequestHeader(KeyHeader, robotKey);
-            CollectHttpResponseDetails?.SetValue(socket.Options, true);
-            string why;
-            try
-            {
-                await socket.ConnectAsync(url, cancellation).ConfigureAwait(false);
-                return (socket, RecoveryEnding.Unavailable);
-            }
-            catch (WebSocketException exception)
-            {
-                var status = (HttpStatusCode?)HttpStatusCodeOf?.GetValue(socket);
-                socket.Dispose();
-                if (status == HttpStatusCode.Forbidden)
-                {
-                    log(TraceEventType.Error, "Reparo rejected the Robot key (HTTP 403)");
-                    return (null, RecoveryEnding.KeyRejected);
-                }
-
-                why = status > 0 ? $"HTTP {(int)status}" : exception.WebSocketErrorCode.ToString();
-            }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
-
-            if (attempt >= limits.ConnectAttempts)
-            {
-                log(TraceEventType.Warning, $"Could not connect to Reparo ({why}) in {attempt} attempts");
-                return (null, RecoveryEnding.Unavailable);
-            }
-
-            var backoff = ConnectBackoff[Math.Min(attempt, ConnectBackoff.Length) - 1];
-            log(TraceEventType.Warning, $"Could not connect to Reparo ({why}); retrying in {backoff.TotalSeconds} s (attempt {attempt} of {limits.ConnectAttempts})");
-            await Task.Delay(backoff, cancellation).ConfigureAwait(false);
+            // Sent once: a Recovery that loses its connection after this is over, so that Reparo never runs two.
+            await socket.SendAsync(Encoding.UTF8.GetBytes(payload), WebSocketMessageType.Text, endOfMessage: true, cancellation).ConfigureAwait(false);
+            return await AnswerUntilEndAsync(socket, log, cancellation).ConfigureAwait(false);
+        }
+        catch (WebSocketException)
+        {
+            log(TraceEventType.Warning, "Reparo dropped the connection before ending the Recovery");
+            return new(RecoveryEnding.Unavailable);
         }
     }
 
-    private async Task<RecoveryEnd> ServeAsync(ClientWebSocket socket, Action<TraceEventType, string> log, CancellationToken cancellation)
+    private async Task<RecoveryEnd> AnswerUntilEndAsync(ClientWebSocket socket, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
         var sinceSent = Stopwatch.StartNew();
         while (true)
@@ -190,6 +196,7 @@ public sealed class RecoveryClient : IRecoveryClient
             log(TraceEventType.Warning, "Reparo dropped the connection before it got the abort");
         }
 
+        // The receive ends with an exception once the socket is disposed, and nobody waits for it any more.
         _ = receiving.ContinueWith(ended => ended.Exception, TaskScheduler.Default);
         return new(RecoveryEnding.TimedOut);
     }

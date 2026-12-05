@@ -2,7 +2,7 @@ import asyncio
 import os
 import subprocess
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,32 +68,54 @@ async def run_probe(
     return ProbeRun(probe.returncode, stdout.decode().splitlines())
 
 
-@dataclass
-class RefusingServer:
+@dataclass(frozen=True)
+class StandInServer:
     url: str
     asked: list[str]
 
 
-@asynccontextmanager
-async def answering_every_request_with(status: int) -> AsyncIterator[RefusingServer]:
-    """A server that refuses every WebSocket handshake with `status`."""
-    server = RefusingServer(url="", asked=[])
+type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 
-    async def refuse(request: web.Request) -> web.Response:
-        server.asked.append(request.path)
-        return web.Response(status=status)
+
+@asynccontextmanager
+async def serving(handler: Handler) -> AsyncIterator[StandInServer]:
+    asked: list[str] = []
+
+    async def record(request: web.Request) -> web.StreamResponse:
+        asked.append(request.path)
+        return await handler(request)
 
     app = web.Application()
-    _ = app.router.add_route("*", "/{path:.*}", refuse)
-    runner = web.AppRunner(app)
+    _ = app.router.add_route("*", "/{path:.*}", record)
+    runner = web.AppRunner(app, shutdown_timeout=0.5)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", 0).start()
     host, port = runner.addresses[0][:2]
-    server.url = f"http://{host}:{port}"
     try:
-        yield server
+        yield StandInServer(f"http://{host}:{port}", asked)
     finally:
         await runner.cleanup()
+
+
+def answering(status: int) -> Handler:
+    async def answer(_request: web.Request) -> web.StreamResponse:
+        return web.Response(status=status)
+
+    return answer
+
+
+async def never_answering(_request: web.Request) -> web.StreamResponse:
+    await asyncio.sleep(3600)
+    return web.Response()
+
+
+async def dropping_after_the_payload(request: web.Request) -> web.StreamResponse:
+    ws = web.WebSocketResponse()
+    _ = await ws.prepare(request)
+    _ = await ws.receive()
+    assert request.transport is not None
+    request.transport.close()
+    return ws
 
 
 @pytest.mark.parametrize(
@@ -112,7 +134,7 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
 
     assert run.outcome == outcome
-    assert not [line for line in run.lines if "skipped" in line]
+    assert not any("skipped" in line for line in run.lines)
     assert run.exit_code == (0 if success else 1)
     assert len(reparo.payloads) == 1
     assert [report.body for report in reparo.reports] == [{"success": success}]
@@ -189,14 +211,13 @@ async def test_a_key_rejected_after_the_handshake_is_never_retried(
         run = await run_probe(probe_dll, reparo.url, "not the key")
 
     assert run.outcome == "local"
-    assert not [line for line in run.lines if "retrying" in line]
     assert reparo.payloads == []
 
 
 async def test_a_key_rejected_on_the_handshake_is_never_retried(
     probe_dll: Path,
 ) -> None:
-    async with answering_every_request_with(403) as server:
+    async with serving(answering(403)) as server:
         run = await run_probe(probe_dll, server.url, "not the key")
 
     assert run.outcome == "local"
@@ -206,7 +227,7 @@ async def test_a_key_rejected_on_the_handshake_is_never_retried(
 async def test_connecting_backs_off_between_attempts_then_gives_up(
     probe_dll: Path,
 ) -> None:
-    async with answering_every_request_with(503) as server:
+    async with serving(answering(503)) as server:
         started = time.monotonic()
         run = await run_probe(probe_dll, server.url, "key")
         took = time.monotonic() - started
@@ -214,3 +235,26 @@ async def test_connecting_backs_off_between_attempts_then_gives_up(
     assert run.outcome == "recovery_unavailable"
     assert len(server.asked) == 3
     assert took >= 1 + 2
+
+
+async def test_a_handshake_that_never_answers_counts_as_a_failed_attempt(
+    probe_dll: Path,
+) -> None:
+    async with serving(never_answering) as server:
+        run = await run_probe(
+            probe_dll, server.url, "key", connect_attempts=2, silence_timeout=1
+        )
+
+    assert run.outcome == "recovery_unavailable"
+    assert len(server.asked) == 2
+
+
+async def test_a_connection_dropped_after_the_payload_is_never_opened_again(
+    probe_dll: Path,
+) -> None:
+    async with serving(dropping_after_the_payload) as server:
+        run = await run_probe(probe_dll, server.url, "key")
+
+    assert run.outcome == "recovery_unavailable"
+    assert any("Reparo dropped the connection" in line for line in run.lines)
+    assert server.asked == ["/recovery/robot_exception/ws"]

@@ -46,7 +46,7 @@ public class RecoveryTests
     [Fact]
     public void AfterAFailedRecoveryTheOriginalExceptionLeavesTheProcess()
     {
-        ReparoAnswers(new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>())));
+        ReparoAnswers(NotRecovered);
 
         Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
         Assert.Equal(new[] { "open", "approve" }, performed);
@@ -56,7 +56,7 @@ public class RecoveryTests
     [Fact]
     public void NoLaterEventRunsOnceReparoFinishedTheProcess()
     {
-        ReparoAnswers(new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>())));
+        ReparoAnswers(Finished);
 
         RunProcess();
 
@@ -67,7 +67,7 @@ public class RecoveryTests
     [Fact]
     public void AFailureAfterReparoFinishedTheProcessStillFailsTheRun()
     {
-        ReparoAnswers(new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>())));
+        ReparoAnswers(Finished);
         var closing = new IOException();
         var card = new Sequence { Activities = { new ReparoActivity { Body = { approve } }, new Do(() => throw closing) } };
         process.Body.Clear();
@@ -117,6 +117,10 @@ public class RecoveryTests
         await Task.Delay(Timeout.Infinite, cancellation);
         return new(RecoveryEnding.Unavailable);
     }
+
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>()));
 
     private static RecoveryEnd Recovered(string eventId) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>()));

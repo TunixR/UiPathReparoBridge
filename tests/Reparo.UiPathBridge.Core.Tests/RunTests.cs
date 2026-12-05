@@ -60,27 +60,27 @@ public class RunTests
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
 
-    public static TheoryData<RecoveryEnd?, RunEnd, string> Outcomes => new()
+    public static TheoryData<RecoveryEnd?, RunEnd, string, bool?> Outcomes => new()
     {
-        { null, RunEnd.ReachedEnd, "completed" },
-        { null, RunEnd.Failure, "local" },
-        { null, RunEnd.BusinessException, "business_exception" },
-        { Recovered(Failed), RunEnd.ReachedEnd, "completed" },
-        { Recovered(Failed), RunEnd.Failure, "continuation_failed" },
-        { Recovered(Failed), RunEnd.BusinessException, "business_exception" },
-        { Finished, RunEnd.Failure, "continuation_failed" },
-        { NotRecovered, RunEnd.Failure, "recovery_failed" },
-        { NotRecovered, RunEnd.ReachedEnd, "completed" },
-        { Recovered("Main-ReparoEvent_9"), RunEnd.Failure, "continuation_rejected" },
-        { new(RecoveryEnding.KeyRejected), RunEnd.Failure, "local" },
-        { new(RecoveryEnding.Unavailable), RunEnd.Failure, "recovery_unavailable" },
-        { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "recovery_unavailable/payload_rejected" },
-        { new(RecoveryEnding.TimedOut), RunEnd.Failure, "recovery_unavailable/timeout" },
+        { null, RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed (case_id=1)", null },
+        { null, RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
+        { null, RunEnd.BusinessException, "Error [Reparo.run] The run ended: business_exception (case_id=1)", null },
+        { Recovered(Failed), RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", true },
+        { Recovered(Failed), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", false },
+        { Recovered(Failed), RunEnd.BusinessException, "Error [Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id=1)", false },
+        { Finished, RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", false },
+        { NotRecovered, RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_failed after Recovery recovery-1 (case_id=1)", false },
+        { NotRecovered, RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", true },
+        { Recovered("Main-ReparoEvent_9"), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", false },
+        { new(RecoveryEnding.KeyRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
+        { new(RecoveryEnding.Unavailable), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", null },
+        { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/payload_rejected (case_id=1)", null },
+        { new(RecoveryEnding.TimedOut), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/timeout (case_id=1)", null },
     };
 
     [Theory]
     [MemberData(nameof(Outcomes))]
-    public async Task EachRunWritesOneOutcomeLine(RecoveryEnd? answer, RunEnd end, string outcome)
+    public async Task EachRunWritesOneOutcomeLineAndReportsOnlyAfterADone(RecoveryEnd? answer, RunEnd end, string outcomeLine, bool? reportedSuccess)
     {
         var run = NewRun();
         if (answer is not null)
@@ -91,26 +91,8 @@ public class RunTests
 
         await run.EndAsync(end);
 
-        var level = outcome == "completed" ? "Information" : "Error";
-        var after = answer?.Done is null ? "" : " after Recovery recovery-1";
-        Assert.Equal($"{level} [Reparo.run] The run ended: {outcome}{after} (case_id=1)", Assert.Single(logged, line => line.Contains("[Reparo.run]", StringComparison.Ordinal)));
-    }
-
-    [Theory]
-    [MemberData(nameof(Outcomes))]
-    public async Task OnlyACompletedRunReportsSuccessAndOnlyAfterADone(RecoveryEnd? answer, RunEnd end, string outcome)
-    {
-        var run = NewRun();
-        if (answer is not null)
-        {
-            reparo.Answer = answer;
-            await run.RecoveryOf(Failed)!(default);
-        }
-
-        await run.EndAsync(end);
-
-        var expected = answer?.Done is null ? Array.Empty<(string, bool)>() : new[] { ("recovery-1", outcome == "completed") };
-        Assert.Equal(expected, reparo.Reports);
+        Assert.Equal(outcomeLine, Assert.Single(logged, line => line.Contains("[Reparo.run]", StringComparison.Ordinal)));
+        Assert.Equal(reportedSuccess is { } success ? new[] { ("recovery-1", success) } : Array.Empty<(string, bool)>(), reparo.Reports);
     }
 
     [Fact]
