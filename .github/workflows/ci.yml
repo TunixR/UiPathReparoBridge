@@ -28,6 +28,7 @@ jobs:
       - run: dotnet build --no-restore -c Release
       - run: dotnet test --no-build -c Release --filter "Category!=Vision"
       # The vision tests drive a desktop with the mouse and keyboard; the end-to-end machine runs them when this one can't.
+      # Their project runs its target frameworks one after another, since they share that desktop.
       - name: Probe the desktop
         id: desktop
         continue-on-error: true

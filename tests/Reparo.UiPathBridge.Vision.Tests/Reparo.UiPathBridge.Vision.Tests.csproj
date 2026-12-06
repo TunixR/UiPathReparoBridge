@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Every run shares one mouse, keyboard and clipboard, so the target frameworks take turns. -->
+    <TestTfmsInParallel>false</TestTfmsInParallel>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
