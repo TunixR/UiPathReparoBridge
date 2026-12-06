@@ -87,6 +87,11 @@
         "resolved": "4.7.0",
         "contentHash": "pTj+D3uJWyN3My70i2Hqo+OXixq3Os2D1nJ2x92FFo6sk8fYS1m1WLNTs0Dc1uPaViH0YvEEwvzddQ7y4rhXmA=="
       },
+      "Microsoft.Win32.SystemEvents": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "hqTM5628jSsQiv+HGpiq3WKBl2c8v1KZfby2J6Pr7pEPlK9waPdgEO6b8A/+/xn/yZ9ulv8HuqK71ONy2tg67A=="
+      },
       "Nito.AsyncEx.Tasks": {
         "type": "Transitive",
         "resolved": "5.1.2",
@@ -124,6 +129,14 @@
           "System.Runtime.CompilerServices.Unsafe": "6.0.0"
         }
       },
+      "System.Drawing.Common": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "NfuoKUiP2nUWwKZN6twGqXioIe1zVD0RIj2t976A+czLHr2nY454RwwXs6JU9Htc6mwqL6Dn/nEL3dpVf2jOhg==",
+        "dependencies": {
+          "Microsoft.Win32.SystemEvents": "6.0.0"
+        }
+      },
       "System.Memory": {
         "type": "Transitive",
         "resolved": "4.5.5",
@@ -158,7 +171,10 @@
         "contentHash": "+5A4tgzy+Ggi4cTJLfZCu/QT9bWW0RKAFHKNV3x1NtSY2XYHzLE+GjSjnIih+DCtNTRmR/c18++enpZ+qp5njw=="
       },
       "reparo.uipathbridge.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "System.Drawing.Common": "[6.0.0, )"
+        }
       }
     }
   }

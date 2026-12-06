@@ -19,7 +19,7 @@ internal sealed class SpendingForm : Form
     private void ShowRequest()
     {
         var approve = ButtonFor("Approve", () => remainingBudget.Text = "700");
-        Show(changedUi ? MenuOf("Actions", approve) : approve);
+        Show(changedUi ? SearchFor(approve) : approve);
     }
 
     private void Show(Control control)
@@ -28,7 +28,24 @@ internal sealed class SpendingForm : Form
         page.Controls.Add(control);
     }
 
-    private Button MenuOf(string text, Button item) => ButtonFor(text, () => page.Controls.Add(item));
+    // The changed UI hides the action behind a search, so repairing it takes the mouse and the keyboard.
+    private Button SearchFor(Button action)
+    {
+        var search = new TextBox { Name = "ActionSearch", Width = 200 };
+        search.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter && string.Equals(search.Text.Trim(), action.Text, StringComparison.OrdinalIgnoreCase))
+            {
+                e.SuppressKeyPress = true;
+                page.Controls.Add(action);
+            }
+        };
+        return ButtonFor("Find an action", () =>
+        {
+            page.Controls.Add(search);
+            _ = search.Focus();
+        });
+    }
 
     private static Button ButtonFor(string text, Action click)
     {

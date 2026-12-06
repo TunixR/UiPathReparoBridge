@@ -23,7 +23,9 @@ ready when it is open, unblocked and unassigned on its map's frontier.
 ## Build and test
 
 `dotnet build` needs the .NET 10 SDK and works on any system. `dotnet test` needs Windows, with the .NET 6, 8
-and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. Before you commit, run
+and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. The vision tests
+(`Category=Vision`) take the mouse and keyboard: run them from a logged-on desktop and keep your hands off,
+or leave them out with `--filter "Category!=Vision"`. Before you commit, run
 `dotnet format`. After you change a package reference, commit the `packages.lock.json` files: CI restores only
 what they list.
 

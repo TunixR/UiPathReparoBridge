@@ -3,4 +3,8 @@
     <TargetFramework>net6.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Encodes the screenshot. The UiPath Robot's Executor runs on the Windows desktop runtime, which has a newer one. -->
+    <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
+  </ItemGroup>
 </Project>

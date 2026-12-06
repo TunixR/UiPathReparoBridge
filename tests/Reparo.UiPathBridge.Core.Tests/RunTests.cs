@@ -21,6 +21,7 @@ public class RunTests
     });
 
     private readonly ScriptedReparo reparo = new();
+    private readonly FakeModality vision = new();
     private readonly List<string> logged = new();
 
     [Fact]
@@ -46,6 +47,7 @@ public class RunTests
         new(RecoveryEnding.Unavailable),
         new(RecoveryEnding.PayloadRejected),
         new(RecoveryEnding.TimedOut),
+        new(RecoveryEnding.SessionLost),
     };
 
     [Theory]
@@ -76,6 +78,7 @@ public class RunTests
         { new(RecoveryEnding.Unavailable), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", null },
         { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/payload_rejected (case_id=1)", null },
         { new(RecoveryEnding.TimedOut), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/timeout (case_id=1)", null },
+        { new(RecoveryEnding.SessionLost), RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
     };
 
     [Theory]
@@ -105,6 +108,34 @@ public class RunTests
         await run.EndAsync(RunEnd.Failure);
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
+        Assert.Contains("Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", logged);
+    }
+
+    public static TheoryData<string> RecoveryEnds => new() { "answered", "client threw", "canceled" };
+
+    [Theory]
+    [MemberData(nameof(RecoveryEnds))]
+    public async Task WhatReparoHeldIsReleasedHoweverTheRecoveryEnds(string end)
+    {
+        reparo.Answer = Recovered(Failed);
+        reparo.RecoveryThrows = end == "client threw" ? new InvalidOperationException() : null;
+        var run = NewRun();
+
+        await run.RecoveryOf(Failed)!(new CancellationToken(canceled: end == "canceled"));
+
+        Assert.Equal(1, vision.Released);
+    }
+
+    [Fact]
+    public async Task ModalitiesThatCannotStartLeaveReparoUnavailable()
+    {
+        var run = new Run(Process, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
+
+        await run.RecoveryOf(Failed)!(default);
+        await run.EndAsync(RunEnd.Failure);
+
+        Assert.Empty(reparo.Payloads);
+        Assert.Contains($"Warning [Reparo.recovery] No Recovery: InvalidOperationException {Where}", logged);
         Assert.Contains("Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", logged);
     }
 
@@ -160,6 +191,9 @@ public class RunTests
         Assert.Equal("Main-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
         Assert.Equal("Confirm the approval", failed.GetProperty("event_name").GetString());
         Assert.Equal(Failed, failed.GetProperty("model_event_id").GetString());
+        var capabilities = payload.GetProperty("capabilities");
+        Assert.Equal(new[] { "vision" }, capabilities.GetProperty("modalities").EnumerateArray().Select(modality => modality.GetString()));
+        Assert.False(capabilities.GetProperty("ocr").GetBoolean());
         Assert.Equal(
             new[]
             {
@@ -201,7 +235,7 @@ public class RunTests
     private static RecoveryEnd Recovered(string? eventId, params int[] passes) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes));
 
-    private Run NewRun() => new(Process, reparo, (level, message) => logged.Add($"{level} {message}"));
+    private Run NewRun() => new(Process, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
 
     private static BlockDefinition EventOf(string id, string name) =>
         new(id, name, Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>());
@@ -220,9 +254,14 @@ public class RunTests
 
         public List<(string RecoveryId, bool Success)> Reports { get; } = new();
 
-        public Task<RecoveryEnd> RecoverAsync(string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
+        public Task<RecoveryEnd> RecoverAsync(string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
         {
             Payloads.Add(payload);
+            if (cancellation.IsCancellationRequested)
+            {
+                return Task.FromCanceled<RecoveryEnd>(cancellation);
+            }
+
             if (Says is { } said)
             {
                 log(said.Level, said.Message);

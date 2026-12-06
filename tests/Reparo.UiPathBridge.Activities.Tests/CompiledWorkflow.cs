@@ -29,6 +29,7 @@ internal sealed class CompiledWorkflow : Activity
         var invoker = new WorkflowInvoker(new CompiledWorkflow(body, idRefs ?? new()));
         invoker.Extensions.Add(runtime);
         invoker.Extensions.Add(reparo ?? Substitute.For<IRecoveryClient>());
+        invoker.Extensions.Add((StartModalities)(_ => new Modalities()));
         invoker.Invoke();
     }
 }
