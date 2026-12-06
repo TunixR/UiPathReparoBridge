@@ -18,6 +18,8 @@ there.
 ## Guide
 
 - [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, and what to name them
+- [The Robot machine](docs/guides/robot-machine.md): the session, elevated applications, typing, and what Reparo
+  sees
 
 ## Development
 

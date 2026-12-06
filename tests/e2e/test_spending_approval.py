@@ -1,14 +1,17 @@
 import asyncio
-import ctypes
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 
 import pytest
 from conftest import E2E, RunProcess, run_checked
-from fake_reparo import Continue, FakeReparo
+from fake_reparo import Act, Continue, DeferredPoint, FakeReparo
+from screen import centre_of, monitor_size
 
 pytestmark = pytest.mark.e2e
+
+WINDOW = "Spending requests"
 
 
 @pytest.fixture(scope="module")
@@ -20,14 +23,22 @@ def approve(
     return partial(publish("spending_approval"), AppPath=str(app / "SpendApp.exe"))
 
 
-async def open_the_menu_during_the_recovery(reparo: FakeReparo) -> None:
-    await reparo.wait_for_payload()
-    user32 = ctypes.windll.user32
-    window = user32.FindWindowW(None, "Spending requests")
-    page = user32.FindWindowExW(window, None, None, None)
-    menu = user32.FindWindowExW(page, None, None, "Actions")
-    bm_click = 0x00F5
-    user32.PostMessageW(menu, bm_click, 0, 0)
+@dataclass(frozen=True)
+class Labelled(DeferredPoint):
+    """The control in the spending app's window that shows `text`."""
+
+    text: str
+
+
+class SpendingReparo(FakeReparo):
+    """Reads where things are off the spending app's window, as Reparo reads them off a screenshot."""
+
+    def screenshot_size(self) -> tuple[int, int]:
+        return monitor_size()
+
+    async def locate(self, target: DeferredPoint) -> list[float]:
+        assert isinstance(target, Labelled)
+        return list(centre_of(WINDOW, target.text))
 
 
 def test_the_robot_approves_the_request(approve: RunProcess) -> None:
@@ -45,15 +56,22 @@ def test_the_run_fails_when_the_ui_changes(approve: RunProcess) -> None:
     assert "NodeNotFoundException" in run.stderr
 
 
-async def test_the_failed_event_runs_again_after_a_recovery(
+async def test_reparo_repairs_the_changed_ui_and_the_run_completes(
     approve: RunProcess, robot_environment: Callable[..., None]
 ) -> None:
-    async with FakeReparo([Continue("Main-ReparoEvent_2", [])]) as reparo:
+    script = [
+        Act("left_single", Labelled("Find an action")),
+        Act("type", content="approve\n"),
+        Continue("Main-ReparoEvent_2", []),
+    ]
+    async with SpendingReparo(script) as reparo:
         robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
-        menu = asyncio.create_task(open_the_menu_during_the_recovery(reparo))
         run = await asyncio.to_thread(approve, AppArguments="--changed-ui")
-        menu.cancel()
 
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout) == {"RemainingBudget": 700}
+    assert [reply for reply in reparo.replies if not isinstance(reply, bytes)] == [
+        {"success": True, "action_type": "left_single"},
+        {"success": True, "action_type": "type"},
+    ]
     assert [report.body for report in reparo.reports] == [{"success": True}]

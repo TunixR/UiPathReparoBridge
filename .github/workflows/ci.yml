@@ -26,7 +26,14 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet format --no-restore --verify-no-changes
       - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release
+      - run: dotnet test --no-build -c Release --filter "Category!=Vision"
+      # The vision tests drive a desktop with the mouse and keyboard; the end-to-end machine runs them when this one can't.
+      - name: Probe the desktop
+        id: desktop
+        continue-on-error: true
+        run: dotnet test --no-build -c Release tests/Reparo.UiPathBridge.Vision.Tests -f net10.0-windows --filter "FullyQualifiedName~DesktopProbe"
+      - if: steps.desktop.outcome == 'success'
+        run: dotnet test --no-build -c Release tests/Reparo.UiPathBridge.Vision.Tests --filter "Category=Vision"
       - uses: astral-sh/setup-uv@v7
       - run: uv run --locked pytest
       - run: dotnet pack --no-build -c Release -o artifacts src/Reparo.UiPathBridge.Activities
