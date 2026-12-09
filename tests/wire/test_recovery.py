@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import subprocess
 import time
@@ -10,10 +11,12 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 from fake_reparo import (
+    Act,
     Close,
     Continue,
     Fail,
     FakeReparo,
+    Observe,
     SendError,
     SendRaw,
     Silence,
@@ -21,6 +24,7 @@ from fake_reparo import (
 )
 
 PROBE = Path(__file__).parent / "Probe"
+SCREENSHOT_SIZE = (8, 6)
 FAILED_EVENT = "Main-ReparoEvent_1"
 OUTCOME_LINE = "[Reparo.run] The run ended: "
 
@@ -263,3 +267,50 @@ async def test_a_connection_dropped_after_the_payload_is_never_opened_again(
     assert run.outcome == "recovery_unavailable"
     assert any("Reparo dropped the connection" in line for line in run.lines)
     assert server.asked == ["/recovery/robot_exception/ws"]
+
+
+async def test_reparo_sees_the_screen_and_gets_a_reply_to_each_action(
+    probe_dll: Path,
+) -> None:
+    script = [
+        Observe(),
+        Act("left_single", [0.5, 0.5]),
+        Act("type", content="Señal ✓ 🚀\n"),
+        Act("refuse"),
+        Continue(FAILED_EVENT, []),
+    ]
+    async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
+
+    assert run.outcome == "completed"
+    assert [reply for reply in reparo.replies if not isinstance(reply, bytes)] == [
+        {"success": True, "action_type": "left_single"},
+        {"success": True, "action_type": "type"},
+        {"success": False, "action_type": "refuse", "error": "the probe refuses it"},
+    ]
+    assert sum(isinstance(reply, bytes) for reply in reparo.replies) == 4
+    typed = [line for line in run.lines if line.startswith("Acted type ")]
+    assert [json.loads(line.removeprefix("Acted type ")) for line in typed] == [
+        {"content": "Señal ✓ 🚀\n"}
+    ]
+    assert run.lines.count("Released") == 1
+
+
+async def test_a_lost_session_aborts_the_recovery_and_the_run_ends_locally(
+    probe_dll: Path,
+) -> None:
+    script = [Act("lose_session"), Continue(FAILED_EVENT, [])]
+    async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
+
+    assert run.outcome == "local"
+    assert run.exit_code == 1
+    assert reparo.aborts == [
+        {
+            "type": "abort",
+            "error_code": "EnvironmentFailure",
+            "error_description": "the screen is locked or on a secure desktop",
+        }
+    ]
+    assert reparo.reports == []
+    assert run.lines.count("Released") == 1

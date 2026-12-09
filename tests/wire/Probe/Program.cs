@@ -7,7 +7,7 @@ var activity = new BlockDefinition("Main-ReparoActivity_1", "Approve the request
 var process = new BlockDefinition("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, [[activity]]);
 var limits = new RecoveryLimits(int.Parse(args[0], CultureInfo.InvariantCulture), Seconds(args[1]), args.Length > 2 ? Seconds(args[2]) : RecoveryLimits.Default.Deadline);
 var reparo = new RecoveryClient(new(Environment.GetEnvironmentVariable("REPARO_BASE_URL")!), Environment.GetEnvironmentVariable("REPARO_ROBOT_KEY")!, limits);
-var run = new Run(process, reparo, Log);
+var run = new Run(process, reparo, _ => new Modalities(new ProbeModality()), Log);
 
 await run.RecoveryOf(Failed)!(default);
 var recovered = run.StepFor(Failed) == NextStep.RunFromStart;

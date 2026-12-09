@@ -7,16 +7,18 @@ public sealed class Run
     private const string CaseId = "1";
     private readonly BlockDefinition process;
     private readonly IRecoveryClient? reparo;
+    private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
     private bool handedOver;
     private RecoveryEnd? recovery;
     private ResumePoint? resumePoint;
     private bool continued;
 
-    public Run(BlockDefinition process, IRecoveryClient? reparo, Action<TraceEventType, string> log)
+    public Run(BlockDefinition process, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
     {
         this.process = process;
         this.reparo = reparo;
+        this.startModalities = startModalities;
         this.log = log;
     }
 
@@ -100,6 +102,7 @@ public sealed class Run
         RecoveryEnding.Unavailable => Outcome.RecoveryUnavailable,
         RecoveryEnding.PayloadRejected => Outcome.PayloadRejected,
         RecoveryEnding.TimedOut => Outcome.RecoveryTimedOut,
+        RecoveryEnding.SessionLost => Outcome.Local,
     };
 
     private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, CancellationToken cancellation)
@@ -109,9 +112,12 @@ public sealed class Run
         void Log(TraceEventType level, string message) => log(level, $"[Reparo.recovery] {message} ({ids})");
 
         Log(TraceEventType.Information, "UI failure handed to Reparo");
+        Modalities? modalities = null;
         try
         {
-            recovery = await client.RecoverAsync(Payload.Of(process, activity, failedEvent, CaseId), Log, cancellation).ConfigureAwait(false);
+            modalities = startModalities(Log);
+            var payload = Payload.Of(process, activity, failedEvent, CaseId, modalities.Names);
+            recovery = await client.RecoverAsync(payload, modalities, Log, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -123,6 +129,11 @@ public sealed class Run
             Log(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
             recovery = new(RecoveryEnding.Unavailable);
             return;
+        }
+        finally
+        {
+            // A key Reparo left down would stay down for the rest of the run, and for the user after it.
+            modalities?.Release(Log);
         }
 
         if (recovery is { Ending: RecoveryEnding.Recovered, Done: { } done })

@@ -8,4 +8,5 @@ public enum RecoveryEnding
     Unavailable,
     PayloadRejected,
     TimedOut,
+    SessionLost,
 }

@@ -1,5 +1,6 @@
 using System.Activities;
 using Reparo.UiPathBridge.Core;
+using Reparo.UiPathBridge.Core.Vision;
 using UiPath.Robot.Activities.Api;
 using TraceEventType = System.Diagnostics.TraceEventType;
 
@@ -20,8 +21,11 @@ public sealed class ReparoProcess : ReparoContainer
         var runtime = context.GetExtension<IExecutorRuntime>();
         var job = runtime.RunningJobInformation;
         var ids = new BlockIds(root!, new WorkflowFile(job.ProjectDirectory, job.WorkflowFilePath));
-        var reparo = context.GetExtension<IRecoveryClient>() ?? Settings.ClientFrom(ReadSetting, Log);
-        var run = new Run(BlockTree.DefinitionOf(this, ids), reparo, Log);
+        var injected = context.GetExtension<IRecoveryClient>();
+        var settings = injected is null ? Settings.Read(ReadSetting, Log) : null;
+        var typeMethod = settings?.TypeMethod ?? TypeMethod.Keys;
+        var startModalities = context.GetExtension<StartModalities>() ?? (log => new Modalities(new VisionModality(typeMethod, log)));
+        var run = new Run(BlockTree.DefinitionOf(this, ids), injected ?? settings?.Client(), startModalities, Log);
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids));
         base.Execute(context);
 

@@ -97,7 +97,7 @@ public class RecoveryTests
         read = () => throw later;
 
         Assert.Same(later, Assert.Throws<NodeNotFoundException>(RunProcess));
-        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default);
+        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
         reparo.Received(1).ReportAsync("recovery-1", false);
         Assert.Equal("[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", OutcomeLine());
     }
@@ -105,7 +105,7 @@ public class RecoveryTests
     [Fact]
     public void CancelingTheRunEndsTheWaitForReparo()
     {
-        reparo.RecoverAsync(default!, default!, default).ReturnsForAnyArgs(call => NeverAnswer(call.Arg<CancellationToken>()));
+        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call => NeverAnswer(call.Arg<CancellationToken>()));
 
         Run(new System.Activities.Statements.Parallel { CompletionCondition = true, Branches = { process, new Do(() => performed.Add("cancel")) } });
 
@@ -125,7 +125,7 @@ public class RecoveryTests
     private static RecoveryEnd Recovered(string eventId) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>()));
 
-    private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default).ReturnsForAnyArgs(end);
+    private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(end);
 
     private string OutcomeLine() => Assert.Single(logged, line => line.StartsWith("[Reparo.run]", StringComparison.Ordinal));
 

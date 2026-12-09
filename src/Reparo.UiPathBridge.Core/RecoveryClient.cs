@@ -35,13 +35,7 @@ public sealed class RecoveryClient : IRecoveryClient
         this.limits = limits;
     }
 
-    private enum Abort
-    {
-        SilenceTimeout,
-        DeadlineExceeded,
-    }
-
-    public async Task<RecoveryEnd> RecoverAsync(string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
+    public async Task<RecoveryEnd> RecoverAsync(string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
         var url = new Uri($"ws{baseUrl["http".Length..]}/recovery/robot_exception/ws");
         for (var attempt = 1; ; attempt++)
@@ -84,7 +78,7 @@ public sealed class RecoveryClient : IRecoveryClient
             {
                 using (socket)
                 {
-                    return await ServeAsync(socket, payload, log, cancellation).ConfigureAwait(false);
+                    return await ServeAsync(socket, payload, modalities, log, cancellation).ConfigureAwait(false);
                 }
             }
 
@@ -111,13 +105,13 @@ public sealed class RecoveryClient : IRecoveryClient
         response.EnsureSuccessStatusCode();
     }
 
-    private async Task<RecoveryEnd> ServeAsync(ClientWebSocket socket, string payload, Action<TraceEventType, string> log, CancellationToken cancellation)
+    private async Task<RecoveryEnd> ServeAsync(ClientWebSocket socket, string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
         try
         {
             // Sent once: a Recovery that loses its connection after this is over, so that Reparo never runs two.
             await socket.SendAsync(Encoding.UTF8.GetBytes(payload), WebSocketMessageType.Text, endOfMessage: true, cancellation).ConfigureAwait(false);
-            return await AnswerUntilEndAsync(socket, log, cancellation).ConfigureAwait(false);
+            return await AnswerUntilEndAsync(socket, modalities, log, cancellation).ConfigureAwait(false);
         }
         catch (WebSocketException)
         {
@@ -126,14 +120,16 @@ public sealed class RecoveryClient : IRecoveryClient
         }
     }
 
-    private async Task<RecoveryEnd> AnswerUntilEndAsync(ClientWebSocket socket, Action<TraceEventType, string> log, CancellationToken cancellation)
+    private async Task<RecoveryEnd> AnswerUntilEndAsync(ClientWebSocket socket, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
         var sinceSent = Stopwatch.StartNew();
         while (true)
         {
             var (abort, wait) = limits.Deadline - sinceSent.Elapsed is { } deadlineLeft && deadlineLeft <= limits.SilenceTimeout
-                ? (Abort.DeadlineExceeded, deadlineLeft < TimeSpan.Zero ? TimeSpan.Zero : deadlineLeft)
-                : (Abort.SilenceTimeout, limits.SilenceTimeout);
+                ? (new Abort("RecoveryDeadlineExceeded", $"the Recovery deadline of {limits.Deadline?.TotalSeconds} s passed", RecoveryEnding.TimedOut),
+                    deadlineLeft < TimeSpan.Zero ? TimeSpan.Zero : deadlineLeft)
+                : (new Abort("RecoverySilenceTimeout", $"Reparo was silent for {limits.SilenceTimeout.TotalSeconds} s", RecoveryEnding.TimedOut),
+                    limits.SilenceTimeout);
             var receiving = ReceiveAsync(socket, cancellation);
             if (!await WithinAsync(receiving, wait, cancellation).ConfigureAwait(false))
             {
@@ -149,18 +145,34 @@ public sealed class RecoveryClient : IRecoveryClient
             var type = message is { ValueKind: JsonValueKind.Object } && message.Value.TryGetProperty("type", out var typeField) && typeField.ValueKind == JsonValueKind.String
                 ? typeField.GetString()
                 : null;
-            switch (type)
+            try
             {
-                case "ping":
-                    break;
-                case "done":
-                    return DoneIn(message!.Value, log);
-                case "error":
-                    return ErrorIn(message!.Value, log);
-                default:
-                    // Reparo may send a newer message type that asks for no answer (ADR 0001).
-                    log(TraceEventType.Warning, $"Reparo sent a message the Bridge doesn't know ({type ?? "unreadable"}); skipped");
-                    break;
+                switch (type)
+                {
+                    case "ping":
+                        break;
+                    case "screenshot":
+                        await socket.SendAsync(modalities.Screenshot(), WebSocketMessageType.Binary, endOfMessage: true, cancellation).ConfigureAwait(false);
+                        break;
+                    case "action":
+                        var content = message!.Value.TryGetProperty("content", out var given) ? given : default;
+                        var reply = JsonSerializer.SerializeToUtf8Bytes(modalities.Act(content, cancellation));
+                        await socket.SendAsync(reply, WebSocketMessageType.Text, endOfMessage: true, cancellation).ConfigureAwait(false);
+                        break;
+                    case "done":
+                        return DoneIn(message!.Value, log);
+                    case "error":
+                        return ErrorIn(message!.Value, log);
+                    default:
+                        // Reparo may send a newer message type that asks for no answer (ADR 0001).
+                        log(TraceEventType.Warning, $"Reparo sent a message the Bridge doesn't know ({type ?? "unreadable"}); skipped");
+                        break;
+                }
+            }
+            catch (SessionLostException lost)
+            {
+                var environmentFailure = new Abort("EnvironmentFailure", lost.Reason, RecoveryEnding.SessionLost);
+                return await AbortAsync(socket, ReceiveAsync(socket, CancellationToken.None), environmentFailure, log).ConfigureAwait(false);
             }
         }
     }
@@ -174,15 +186,10 @@ public sealed class RecoveryClient : IRecoveryClient
         return finished;
     }
 
-    private async Task<RecoveryEnd> AbortAsync(ClientWebSocket socket, Task receiving, Abort abort, Action<TraceEventType, string> log)
+    private static async Task<RecoveryEnd> AbortAsync(ClientWebSocket socket, Task receiving, Abort abort, Action<TraceEventType, string> log)
     {
-        var (code, description) = abort switch
-        {
-            Abort.SilenceTimeout => ("RecoverySilenceTimeout", $"Reparo was silent for {limits.SilenceTimeout.TotalSeconds} s"),
-            Abort.DeadlineExceeded => ("RecoveryDeadlineExceeded", $"the Recovery deadline of {limits.Deadline?.TotalSeconds} s passed"),
-        };
-        log(TraceEventType.Warning, $"{description}; ending the Recovery");
-        var message = JsonSerializer.SerializeToUtf8Bytes(new { type = "abort", error_code = code, error_description = description });
+        log(TraceEventType.Warning, $"{abort.Description}; ending the Recovery");
+        var message = JsonSerializer.SerializeToUtf8Bytes(new { type = "abort", error_code = abort.Code, error_description = abort.Description });
         try
         {
             await socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None).ConfigureAwait(false);
@@ -198,7 +205,7 @@ public sealed class RecoveryClient : IRecoveryClient
 
         // The receive ends with an exception once the socket is disposed, and nobody waits for it any more.
         _ = receiving.ContinueWith(ended => ended.Exception, TaskScheduler.Default);
-        return new(RecoveryEnding.TimedOut);
+        return new(abort.Ending);
     }
 
     private static RecoveryEnd Closed(Action<TraceEventType, string> log)
@@ -287,4 +294,6 @@ public sealed class RecoveryClient : IRecoveryClient
             return (frame.MessageType, null);
         }
     }
+
+    private sealed record Abort(string Code, string Description, RecoveryEnding Ending);
 }
