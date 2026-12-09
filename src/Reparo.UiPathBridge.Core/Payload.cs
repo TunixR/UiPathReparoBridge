@@ -24,19 +24,11 @@ internal static class Payload
                 action_type = "none",
                 application = (string?)null,
                 input = (string?)null,
-                error_code = TextOf(error.Code),
+                error_code = error.Code.ToString(),
                 error_description = error.Description,
             },
             model = BpmnModel.Of(process),
             capabilities = new { modalities, ocr = false },
             recovery_task = activity.Name,
         });
-
-    private static string TextOf(ErrorCode code) => code switch
-    {
-        ErrorCode.UiElementTimeout => "UiElementTimeout",
-        ErrorCode.UiElementAmbiguous => "UiElementAmbiguous",
-        ErrorCode.UiActionFailed => "UiActionFailed",
-        ErrorCode.ExpectationNotMet => "ExpectationNotMet",
-    };
 }
