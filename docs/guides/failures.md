@@ -24,7 +24,8 @@ A retried Transaction is a new run.
 UiPath's UI activities throw `UiPath.Core.CoreAPIException` (Classic) or a type in
 `UiPath.UIAutomationNext.Exceptions` (Modern). The Bridge looks at the exception and at the ones inside it,
 outermost first, and the first type in this table decides. A type that derives from one in the table counts as
-that one. Any other exception is a Process bug.
+that one. The two "any other" rows decide only when no other type has a row, so a UI exception that wraps a
+network failure is an Infrastructure failure. Any other exception is a Process bug.
 
 The **Seen** column marks the types a Robot threw on a test machine (Robot 26.10, UiPath.UIAutomation.Activities
 25.10.43, UiPath.System.Activities 25.10.5). The other rows come from the packages' exception types, read by name.

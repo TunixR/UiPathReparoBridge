@@ -87,14 +87,32 @@ public class FailureTypesTests
         { $"UiPath.Core.InvalidSelectorException < {Classic}", "System.Xml.XmlException", FailureKind.ProcessBug, null },
         { $"UiPath.Core.BrowserOperationException < {Classic}", "System.Runtime.InteropServices.COMException", FailureKind.InfrastructureFailure, null },
         { Modern, "System.Runtime.InteropServices.COMException", FailureKind.UiFailure, ErrorCode.UiActionFailed },
-        { "System.InvalidCastException", $"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", "System.IO.IOException", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
     };
 
     [Theory]
     [MemberData(nameof(Wrapped))]
-    public void TheOutermostTypeWithARowWins(string outer, string inner, FailureKind kind, ErrorCode? code)
+    public void AWrappedFailureAsTheRobotThrewItHasItsKindAndCode(string outer, string inner, FailureKind kind, ErrorCode? code)
     {
         Assert.Equal(new Failure(kind, code), FailureTypes.Of(StandIn.Of(outer, StandIn.Of(inner))));
+    }
+
+    public static TheoryData<Exception, FailureKind, ErrorCode?> Chains => new()
+    {
+        { StandIn.Of("System.InvalidCastException", StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}")), FailureKind.UiFailure, ErrorCode.UiElementTimeout },
+        { StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", StandIn.Of("System.IO.IOException")), FailureKind.UiFailure, ErrorCode.UiElementTimeout },
+        { StandIn.Of("System.InvalidCastException", StandIn.Of("System.FormatException", StandIn.Of("System.IO.IOException"))), FailureKind.InfrastructureFailure, null },
+        {
+            new AggregateException(StandIn.Of($"UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < {Modern}"), StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}")),
+            FailureKind.ProcessBug, null
+        },
+        { StandIn.Of(Modern, StandIn.Of("System.Net.Http.HttpRequestException")), FailureKind.InfrastructureFailure, null },
+        { StandIn.Of(Classic, StandIn.Of("System.IO.IOException")), FailureKind.InfrastructureFailure, null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Chains))]
+    public void TheOutermostTypeWithARowWinsAndACatchAllOnlyWhenNoneHasOne(Exception exception, FailureKind kind, ErrorCode? code)
+    {
+        Assert.Equal(new Failure(kind, code), FailureTypes.Of(exception));
     }
 }

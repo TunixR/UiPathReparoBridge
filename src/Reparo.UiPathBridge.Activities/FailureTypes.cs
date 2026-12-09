@@ -41,13 +41,11 @@ internal static class FailureTypes
         { Modern + "OrchestratorNoPersonalWorkspaceException", Infrastructure },
         { Modern + "HttpServiceException", Infrastructure },
         { "UiPath.Semantic.Activities.Exceptions.HttpRequestTimeoutException", Infrastructure },
-        { Modern + "UiAutomationException", Ui(ErrorCode.UiActionFailed) },
         { "UiPath.Core.FindElementException", Ui(ErrorCode.UiElementTimeout) },
         { "UiPath.Core.InvalidWindowException", Ui(ErrorCode.UiElementTimeout) },
         { "UiPath.Core.InvalidSelectorException", ProcessBug },
         { "UiPath.Core.InvalidFilterSelectorException", ProcessBug },
         { "UiPath.Core.BrowserOperationException", Infrastructure },
-        { "UiPath.Core.CoreAPIException", Ui(ErrorCode.UiActionFailed) },
         { "UiPath.Core.Activities.FileSystemException", Infrastructure },
         { "UiPath.Core.Activities.OrchestratorHttpException", Infrastructure },
         { "System.IO.IOException", Infrastructure },
@@ -56,12 +54,23 @@ internal static class FailureTypes
         { "System.Net.Sockets.SocketException", Infrastructure },
     };
 
+    // Every other Modern or Classic UI exception: they decide only when no type in the chain has a row of its own,
+    // so a UI exception that wraps a network failure is an Infrastructure failure.
+    private static readonly Dictionary<string, Failure> CatchAlls = new()
+    {
+        { Modern + "UiAutomationException", Ui(ErrorCode.UiActionFailed) },
+        { "UiPath.Core.CoreAPIException", Ui(ErrorCode.UiActionFailed) },
+    };
+
     // A business exception is not a Failure: the process expects it.
     public static Failure? Of(Exception exception)
     {
         var types = Unwrapped(exception).SelectMany(TypesOf).Select(type => type.FullName!).ToList();
-        return types.Contains(BusinessRule) ? null : types.Select(type => Rows.GetValueOrDefault(type)).FirstOrDefault(failure => failure is not null) ?? ProcessBug;
+        return types.Contains(BusinessRule) ? null : FirstRow(types, Rows) ?? FirstRow(types, CatchAlls) ?? ProcessBug;
     }
+
+    private static Failure? FirstRow(IEnumerable<string> types, Dictionary<string, Failure> rows) =>
+        types.Select(type => rows.GetValueOrDefault(type)).FirstOrDefault(failure => failure is not null);
 
     private static Failure Ui(ErrorCode code) => new(FailureKind.UiFailure, code);
 
@@ -71,10 +80,16 @@ internal static class FailureTypes
         while (waiting.TryDequeue(out var exception))
         {
             yield return exception;
-            IEnumerable<Exception> inner = exception is AggregateException aggregate ? aggregate.InnerExceptions : exception.InnerException is { } one ? new[] { one } : Array.Empty<Exception>();
-            foreach (var next in inner)
+            if (exception is AggregateException aggregate)
             {
-                waiting.Enqueue(next);
+                foreach (var next in aggregate.InnerExceptions)
+                {
+                    waiting.Enqueue(next);
+                }
+            }
+            else if (exception.InnerException is { } inner)
+            {
+                waiting.Enqueue(inner);
             }
         }
     }
