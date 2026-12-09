@@ -1,0 +1,117 @@
+# Failures
+
+Reparo gets a failure only when it is a UI failure that nothing inside its Reparo Event resolved. Process bugs,
+Infrastructure failures and business exceptions go to your own handlers, as they did without the Bridge.
+
+## What acts first
+
+When an activity in a Reparo Event fails, these act in order, innermost first:
+
+1. Healing Agent, Verify execution, ContinueOnError and Retry Scope inside the Event.
+2. Your Try Catch inside the Event, and the Global Exception Handler at your own levels inside it.
+3. Reparo, while the failed screen is still open, before any Use Application/Browser card around the Event closes
+   its app.
+4. Everything outside the Event: your Try Catch blocks, the Global Exception Handler, REFramework.
+
+If Reparo can't help, the Reparo Event rethrows the original exception, the same object, and everything in step 4
+gets it as it would without the Bridge.
+
+Reparo gets at most one failure per run. A UI failure after Reparo's Continuation goes straight to your handlers.
+A retried Transaction is a new run.
+
+## Which failures are UI failures
+
+UiPath's UI activities throw `UiPath.Core.CoreAPIException` (Classic) or a type in
+`UiPath.UIAutomationNext.Exceptions` (Modern). The Bridge looks at the exception and at the ones inside it,
+outermost first, and the first type in this table decides. A type that derives from one in the table counts as
+that one. Any other exception is a Process bug.
+
+The **Seen** column marks the types a Robot threw on a test machine (Robot 26.10, UiPath.UIAutomation.Activities
+25.10.43, UiPath.System.Activities 25.10.5). The other rows come from the packages' exception types, read by name.
+
+| What failed | Exception thrown | Kind | `error_code` | Seen |
+| --- | --- | --- | --- | --- |
+| Modern Click or Get Text: the element isn't there, or the app was closed | `UiPath.UIAutomationNext.Exceptions.NodeNotFoundException` | UI failure | `UiElementTimeout` | Yes |
+| Modern: the target app or window isn't found, or isn't the expected one | `ApplicationNotFoundException`, `WrongTargetApplicationException`, `RuntimeTimeoutException`, `RuntimeFindException` (Modern) | UI failure | `UiElementTimeout` | |
+| Modern: more than one element matches the target | `NodeAmbiguousException` (Modern) | UI failure | `UiElementAmbiguous` | |
+| Modern Click with Verify execution, and the check fails | `UiPath.UIAutomationNext.Exceptions.VerifyActivityExecutionException` | UI failure | `ExpectationNotMet` | Yes |
+| Modern Select Item on a control that isn't a list | `UiPath.UIAutomationNext.Exceptions.UiAutomationException`, wrapping a `COMException` | UI failure | `UiActionFailed` | Yes |
+| Any other Modern UI failure, such as a popup in the way | A type deriving from `UiAutomationException` | UI failure | `UiActionFailed` | |
+| Classic Click: the window or element isn't there, or the app was closed | `UiPath.Core.SelectorNotFoundException` | UI failure | `UiElementTimeout` | Yes |
+| Classic: the element or the window can't be found | `UiPath.Core.FindElementException`, `UiPath.Core.InvalidWindowException` | UI failure | `UiElementTimeout` | |
+| Any other Classic UI failure | A type deriving from `UiPath.Core.CoreAPIException` | UI failure | `UiActionFailed` | |
+| Modern selector that isn't valid, for example built by an expression | `UiPath.UIAutomationNext.Exceptions.InvalidSelectorException` | Process bug | | Yes |
+| Classic selector that isn't valid | `UiPath.Core.InvalidSelectorException`, wrapping an `XmlException` | Process bug | | Yes |
+| A setting the activity can't use: attach mode, browser type, input mode, a property, a web-only activity, a URL, an input element | `InvalidFilterSelectorException` (Classic); `InvalidTargetAttachModeException`, `InvalidRuntimeBrowserTypeException`, `InputModeNotSupportedException`, `PropertyNotSupportedException`, `RestrictedToWebException`, `BrowserInvalidURLException`, `InvalidInUiElementException` (Modern) | Process bug | | |
+| Classic Open Browser, and the browser has no UiPath extension | `UiPath.Core.BrowserOperationException`, wrapping a `COMException` | Infrastructure failure | | Yes |
+| Modern: a missing or old web driver, no browser, no connection to UiPath's automation process | `CannotFindWebDriverExecutableException`, `BrowserRequiresNewerWebDriverExecutableException`, `WebDriverZipIncorrectException`, `BrowserNotFoundException`, `NotConnectedException`, `UIAutomationExeAssistantException`, `UIAutomationExeLockedException`, `UIAutomationExeNotRunningException` (Modern) | Infrastructure failure | | |
+| Orchestrator or an HTTP service can't be reached or refuses | `OrchestratorNotConnectedException`, `OrchestratorNotFoundException`, `OrchestratorUnauthorizedException`, `OrchestratorNoPersonalWorkspaceException`, `HttpServiceException` (Modern); `UiPath.Core.Activities.OrchestratorHttpException`; `UiPath.Semantic.Activities.Exceptions.HttpRequestTimeoutException` | Infrastructure failure | | |
+| Read Text File on a path that doesn't exist | `AggregateException`, wrapping `System.IO.DirectoryNotFoundException` | Infrastructure failure | | Yes |
+| A file, network or HTTP activity fails | `System.IO.IOException`, `UiPath.Core.Activities.FileSystemException`, `System.Net.Http.HttpRequestException`, `System.Net.WebException`, `System.Net.Sockets.SocketException` | Infrastructure failure | | |
+| A value of the wrong type | `InvalidCastException`, wrapping a `FormatException` | Process bug | | Yes |
+| Throw of a business exception | `UiPath.Core.BusinessRuleException` | Business exception | | Yes |
+
+A Modern Click whose target matches several elements doesn't fail: it clicks the first one.
+
+`error_description` is one fixed sentence per code. It never holds UiPath's message, a selector or a stack trace,
+because those can hold what the Event typed.
+
+| `error_code` | `error_description` |
+| --- | --- |
+| `UiElementTimeout` | The UI element this Event acts on did not appear in time. |
+| `UiElementAmbiguous` | More than one UI element matches the one this Event acts on. |
+| `UiActionFailed` | A UI action in this Event failed. |
+| `ExpectationNotMet` | The UI is not in the state a check in this Event expects. |
+
+A failure outside every Reparo Event, such as in a condition or a loop's list, never reaches Reparo.
+
+## Keeping a failure from Reparo: Recoverable
+
+Reparo Activity and Reparo Event have a **Recoverable** property, a Boolean expression that is True by default. Set it
+to False, or to an expression, to send that block's UI failures straight to your handlers. The expression is read
+each time the block starts.
+
+An Event can't opt back in: if its Activity is not recoverable, neither are its Events.
+
+When the Bridge doesn't hand a failure over, it writes why to the Execution log at Information, for example
+`[Reparo.recovery] Not handed to Reparo: Activity 'Approve the request' is not recoverable`.
+
+## The Global Exception Handler
+
+The Global Exception Handler runs at each level that a UiPath parent schedules, before that parent's Try Catch.
+With the Bridge's blocks:
+
+- **Return Continue** to hand a failure on to Reparo. Ignore, Abort and a Retry that succeeds keep it from Reparo.
+- **Retry only at the activity that failed.** A Retry at a Sequence above it runs the whole Sequence again,
+  actions that already succeeded included.
+- **It runs again after a failed Recovery**, at your levels above the Event, because the Reparo Event rethrows the
+  original exception.
+
+Known limitations:
+
+- **It never runs at a level a Bridge block schedules:** the activity directly in a Reparo Event's Body, the Event
+  itself, a Reparo Activity directly in a Reparo Process, and a card directly in a Reparo Process. Put the
+  activities in an Event's Body inside a Sequence if your handler must see them.
+- **A Reparo Activity inside a card gets one call**, because the card's Sequence is a UiPath level.
+
+For example, the same thrown failure calls the handler at these levels:
+
+| Workflow | Levels where the Global Exception Handler runs |
+| --- | --- |
+| Sequences only: Process > Activity > Event > Sequence > Throw | Throw, Sequence, Event, Activity, Process |
+| The Bridge's blocks | Throw, Process |
+| Sequences only, inside a card | Throw, Sequence, Event, Activity, card, Process |
+| The Bridge's blocks, inside a card | Throw, Activity, Process |
+
+## Writing Events Reparo can recover
+
+- **Check with a UiPath activity that throws**, such as Verify execution on the Event's action, also when the
+  application ends in the wrong state. Your own Throw is a Process bug, and Reparo never sees it.
+- **Turn on Healing Agent.** It repairs a target before the failure reaches Reparo.
+- **ContinueOnError hides failures.** An activity with ContinueOnError True never fails, so Reparo never sees it,
+  and the Event goes on as if it had succeeded.
+- **Keep a Try Catch inside the Event, around one action.** A Try Catch around several Activities gets a UI failure
+  only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
+  inside it.
+- **A Finally inside an Event runs while Reparo looks at the screen,** so it must not change what the screen
+  shows.
