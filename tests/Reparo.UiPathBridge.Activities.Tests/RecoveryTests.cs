@@ -1,4 +1,5 @@
 using System.Activities;
+using System.Activities.Expressions;
 using System.Activities.Statements;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
@@ -100,6 +101,26 @@ public class RecoveryTests
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
         reparo.Received(1).ReportAsync("recovery-1", false);
         Assert.Equal("[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", OutcomeLine());
+    }
+
+    public static TheoryData<string> OptedOut => new() { "Activity", "Event" };
+
+    [Theory]
+    [MemberData(nameof(OptedOut))]
+    public void AUiFailureWhereRecoverableGivesFalseIsNeverHandedOver(string block)
+    {
+        var no = new InArgument<bool>(new LambdaValue<bool>(_ => false));
+        if (block == "Activity")
+        {
+            ((ReparoActivity)process.Body[0]).Recoverable = no;
+        }
+        else
+        {
+            approve.Recoverable = no;
+        }
+
+        Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
     }
 
     [Fact]

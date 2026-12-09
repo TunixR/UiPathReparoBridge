@@ -9,6 +9,7 @@ public sealed class Run
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
+    private readonly HashSet<string> notRecoverable = new();
     private bool handedOver;
     private RecoveryEnd? recovery;
     private ResumePoint? resumePoint;
@@ -30,7 +31,7 @@ public sealed class Run
             return null;
         }
 
-        if (RefusalOf(failure) is { } refusal)
+        if (RefusalOf(failure, activity, eventId) is { } refusal)
         {
             log(TraceEventType.Information, $"[Reparo.recovery] Not handed to Reparo: {refusal} ({IdsOf(activity, eventId)})");
             return null;
@@ -38,6 +39,19 @@ public sealed class Run
 
         handedOver = true;
         return cancellation => RecoverAsync(reparo, activity, eventId, failure.Code ?? ErrorCode.UiActionFailed, cancellation);
+    }
+
+    // An Activity or Event says so each time it starts, since its expression may give another answer in another pass.
+    public void SetRecoverable(string blockId, bool recoverable)
+    {
+        if (recoverable)
+        {
+            notRecoverable.Remove(blockId);
+        }
+        else
+        {
+            notRecoverable.Add(blockId);
+        }
     }
 
     public NextStep StepFor(string blockId)
@@ -111,11 +125,13 @@ public sealed class Run
         RecoveryEnding.SessionLost => Outcome.Local,
     };
 
-    private string? RefusalOf(Failure failure) => failure.Kind switch
+    private string? RefusalOf(Failure failure, BlockDefinition activity, string eventId) => failure.Kind switch
     {
         FailureKind.ProcessBug => "it is a Process bug",
         FailureKind.InfrastructureFailure => "it is an Infrastructure failure",
         FailureKind.BusinessException => "it is a business exception",
+        FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
+        FailureKind.UiFailure when notRecoverable.Contains(eventId) => "the Event is not recoverable",
         FailureKind.UiFailure when handedOver => "the run already had its one Recovery",
         FailureKind.UiFailure => null,
     };

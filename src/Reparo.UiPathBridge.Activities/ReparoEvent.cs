@@ -7,9 +7,18 @@ public sealed class ReparoEvent : ReparoBlock
 {
     public Activity? Body { get; set; }
 
+    public InArgument<bool> Recoverable { get; set; } = true;
+
     internal override Shape Shape => Shape.Event;
 
     internal override IReadOnlyList<IEnumerable<Activity>> Arms => Array.Empty<IEnumerable<Activity>>();
+
+    protected override void Execute(NativeActivityContext context)
+    {
+        var (run, ids) = CurrentRun.Of(context);
+        run.SetRecoverable(ids.Of(this), Recoverable.Get(context));
+        base.Execute(context);
+    }
 
     private protected override Activity? ChildAfter(Activity? ended) => ended is null ? Body : null;
 

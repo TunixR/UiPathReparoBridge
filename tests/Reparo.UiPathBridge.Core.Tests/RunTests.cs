@@ -175,6 +175,35 @@ public class RunTests
         Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
     }
 
+    public static TheoryData<bool, bool, string> NotRecoverable => new()
+    {
+        { false, true, "Activity 'Approve the request' is not recoverable" },
+        { false, false, "Activity 'Approve the request' is not recoverable" },
+        { true, false, "the Event is not recoverable" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotRecoverable))]
+    public void AnEventCantOptBackInInsideAnActivityThatOptedOut(bool activity, bool failedEvent, string reason)
+    {
+        var run = NewRun();
+        run.SetRecoverable("Main-ReparoActivity_1", activity);
+        run.SetRecoverable(Failed, failedEvent);
+
+        Assert.Null(run.RecoveryOf(Failed, Missing));
+        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
+    }
+
+    [Fact]
+    public void AnActivityThatStartsAgainRecoverableHandsOverAgain()
+    {
+        var run = NewRun();
+        run.SetRecoverable("Main-ReparoActivity_1", false);
+        run.SetRecoverable("Main-ReparoActivity_1", true);
+
+        Assert.NotNull(run.RecoveryOf(Failed, Missing));
+    }
+
     public static TheoryData<ErrorCode, string, string> Codes => new()
     {
         { ErrorCode.UiElementTimeout, "UiElementTimeout", "The UI element this Event acts on did not appear in time." },
