@@ -24,28 +24,20 @@ internal static class Payload
                 action_type = "none",
                 application = (string?)null,
                 input = (string?)null,
-                error_code = TextOf(code),
-                error_description = DescriptionOf(code),
+                error_code = TextOf(code).Code,
+                error_description = TextOf(code).Description,
             },
             model = BpmnModel.Of(process),
             capabilities = new { modalities, ocr = false },
             recovery_task = activity.Name,
         });
 
-    private static string TextOf(ErrorCode code) => code switch
+    // The description is never UiPath's message: it can hold a selector or a value the Event typed.
+    private static (string Code, string Description) TextOf(ErrorCode code) => code switch
     {
-        ErrorCode.UiElementTimeout => "UiElementTimeout",
-        ErrorCode.UiElementAmbiguous => "UiElementAmbiguous",
-        ErrorCode.UiActionFailed => "UiActionFailed",
-        ErrorCode.ExpectationNotMet => "ExpectationNotMet",
-    };
-
-    // Never UiPath's message: it can hold a selector or a value the Event typed.
-    private static string DescriptionOf(ErrorCode code) => code switch
-    {
-        ErrorCode.UiElementTimeout => "The UI element this Event acts on did not appear in time.",
-        ErrorCode.UiElementAmbiguous => "More than one UI element matches the one this Event acts on.",
-        ErrorCode.UiActionFailed => "A UI action in this Event failed.",
-        ErrorCode.ExpectationNotMet => "The UI is not in the state a check in this Event expects.",
+        ErrorCode.UiElementTimeout => ("UiElementTimeout", "The UI element this Event acts on did not appear in time."),
+        ErrorCode.UiElementAmbiguous => ("UiElementAmbiguous", "More than one UI element matches the one this Event acts on."),
+        ErrorCode.UiActionFailed => ("UiActionFailed", "A UI action in this Event failed."),
+        ErrorCode.ExpectationNotMet => ("ExpectationNotMet", "The UI is not in the state a check in this Event expects."),
     };
 }
