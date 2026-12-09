@@ -5,5 +5,4 @@ public enum FailureKind
     UiFailure,
     InfrastructureFailure,
     ProcessBug,
-    BusinessException,
 }

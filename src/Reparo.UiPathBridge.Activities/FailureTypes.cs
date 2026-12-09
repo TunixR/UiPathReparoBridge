@@ -5,6 +5,7 @@ namespace Reparo.UiPathBridge.Activities;
 internal static class FailureTypes
 {
     private const string Modern = "UiPath.UIAutomationNext.Exceptions.";
+    private const string BusinessRule = "UiPath.Core.BusinessRuleException";
 
     private static readonly Failure ProcessBug = new(FailureKind.ProcessBug);
     private static readonly Failure Infrastructure = new(FailureKind.InfrastructureFailure);
@@ -49,18 +50,18 @@ internal static class FailureTypes
         { "UiPath.Core.CoreAPIException", Ui(ErrorCode.UiActionFailed) },
         { "UiPath.Core.Activities.FileSystemException", Infrastructure },
         { "UiPath.Core.Activities.OrchestratorHttpException", Infrastructure },
-        { "UiPath.Core.BusinessRuleException", new(FailureKind.BusinessException) },
         { "System.IO.IOException", Infrastructure },
         { "System.Net.Http.HttpRequestException", Infrastructure },
         { "System.Net.WebException", Infrastructure },
         { "System.Net.Sockets.SocketException", Infrastructure },
     };
 
-    public static Failure Of(Exception exception) =>
-        Unwrapped(exception)
-            .SelectMany(TypesOf)
-            .Select(type => Rows.GetValueOrDefault(type.FullName!))
-            .FirstOrDefault(failure => failure is not null) ?? ProcessBug;
+    // A business exception is not a Failure: the process expects it.
+    public static Failure? Of(Exception exception)
+    {
+        var types = Unwrapped(exception).SelectMany(TypesOf).Select(type => type.FullName!).ToList();
+        return types.Contains(BusinessRule) ? null : types.Select(type => Rows.GetValueOrDefault(type)).FirstOrDefault(failure => failure is not null) ?? ProcessBug;
+    }
 
     private static Failure Ui(ErrorCode code) => new(FailureKind.UiFailure, code);
 

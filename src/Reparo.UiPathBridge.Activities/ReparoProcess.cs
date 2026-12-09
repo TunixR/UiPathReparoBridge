@@ -42,7 +42,7 @@ public sealed class ReparoProcess : ReparoContainer
     {
         // Catching the exception to wait without blocking would replace the failed activity in the UiPath Robot's error
         // trace with this one.
-        var end = FailureTypes.Of(exception).Kind == FailureKind.BusinessException ? RunEnd.BusinessException : RunEnd.Failure;
+        var end = FailureTypes.Of(exception) is null ? RunEnd.BusinessException : RunEnd.Failure;
         CurrentRun.Of(context).Run.EndAsync(end).GetAwaiter().GetResult();
     }
 

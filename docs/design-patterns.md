@@ -67,7 +67,7 @@ Each is one row of one table, and adding one is adding a row.
 - **Settings:** the Reparo tab, the reading, the check and the error text all come from the row. The Robot
   key has its own code, because it is never in the tab.
 - **Failure types:** the most specific row first. One function walks the inner exceptions and their base
-  types. A test checks that no row hides a later one.
+  types. A test checks that no row hides a later one. A business exception is not a Failure.
 
 ## Mouse actions: smart constructor
 

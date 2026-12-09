@@ -25,7 +25,7 @@ public sealed class ReparoEvent : ReparoBlock
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
         var (run, ids) = CurrentRun.Of(context);
-        if (run.RecoveryOf(ids.Of(this), FailureTypes.Of(exception)) is { } recovery)
+        if (FailureTypes.Of(exception) is { } failure && run.RecoveryOf(ids.Of(this), failure) is { } recovery)
         {
             HoldFailure(context, exception, child, recovery);
         }

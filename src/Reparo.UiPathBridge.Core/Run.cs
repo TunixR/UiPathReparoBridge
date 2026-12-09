@@ -129,7 +129,6 @@ public sealed class Run
     {
         FailureKind.ProcessBug => "it is a Process bug",
         FailureKind.InfrastructureFailure => "it is an Infrastructure failure",
-        FailureKind.BusinessException => "it is a business exception",
         FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
         FailureKind.UiFailure when notRecoverable.Contains(eventId) => "the Event is not recoverable",
         FailureKind.UiFailure when handedOver => "the run already had its one Recovery",

@@ -162,7 +162,6 @@ public class RunTests
     {
         { FailureKind.ProcessBug, "it is a Process bug" },
         { FailureKind.InfrastructureFailure, "it is an Infrastructure failure" },
-        { FailureKind.BusinessException, "it is a business exception" },
     };
 
     [Theory]

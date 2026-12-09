@@ -57,7 +57,6 @@ public class FailureTypesTests
         { $"UiPath.Core.BrowserOperationException < {Classic}", FailureKind.InfrastructureFailure, null },
         { "UiPath.Core.Activities.FileSystemException", FailureKind.InfrastructureFailure, null },
         { "UiPath.Core.Activities.OrchestratorHttpException", FailureKind.InfrastructureFailure, null },
-        { "UiPath.Core.BusinessRuleException", FailureKind.BusinessException, null },
         { "System.IO.IOException", FailureKind.InfrastructureFailure, null },
         { "System.IO.DirectoryNotFoundException", FailureKind.InfrastructureFailure, null },
         { "System.Net.Http.HttpRequestException", FailureKind.InfrastructureFailure, null },
@@ -72,6 +71,12 @@ public class FailureTypesTests
     public void EachTypeHasItsKindAndCode(string type, FailureKind kind, ErrorCode? code)
     {
         Assert.Equal(new Failure(kind, code), FailureTypes.Of(StandIn.Of(type)));
+    }
+
+    [Fact]
+    public void ABusinessExceptionIsNotAFailure()
+    {
+        Assert.Null(FailureTypes.Of(StandIn.Of("UiPath.Core.BusinessRuleException")));
     }
 
     // As the Robot threw them on the Windows machine.
