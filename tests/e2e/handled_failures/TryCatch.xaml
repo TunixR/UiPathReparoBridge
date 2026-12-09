@@ -10,6 +10,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <x:Members>
     <x:Property Name="AppPath" Type="InArgument(x:String)" />
+    <x:Property Name="Caught" Type="OutArgument(x:Boolean)" />
   </x:Members>
   <TextExpression.NamespacesForImplementation>
     <sco:Collection x:TypeArguments="x:String">
@@ -55,6 +56,14 @@
         <ActivityAction.Argument>
           <DelegateInArgument x:TypeArguments="s:Exception" Name="exception" />
         </ActivityAction.Argument>
+        <Assign DisplayName="Note the catch" sap2010:WorkflowViewState.IdRef="Assign_1">
+          <Assign.To>
+            <OutArgument x:TypeArguments="x:Boolean">[Caught]</OutArgument>
+          </Assign.To>
+          <Assign.Value>
+            <InArgument x:TypeArguments="x:Boolean">[True]</InArgument>
+          </Assign.Value>
+        </Assign>
       </ActivityAction>
     </Catch>
   </TryCatch.Catches>

@@ -18,7 +18,10 @@ def handled(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess
 
 @pytest.mark.parametrize(
     ("entry", "outputs"),
-    [("TryCatch.xaml", {}), ("RetryScope.xaml", {"RemainingBudget": 700})],
+    [
+        ("TryCatch.xaml", {"Caught": True}),
+        ("RetryScope.xaml", {"RemainingBudget": 700}),
+    ],
 )
 async def test_a_handler_in_the_event_resolves_a_failure_reparo_never_sees(
     handled: RunProcess,
