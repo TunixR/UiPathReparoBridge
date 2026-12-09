@@ -20,7 +20,7 @@ public sealed class KeyboardTests
 
         Assert.Equal(ActionReply.Done("type"), bench.Act("type", new { content = Text + "\n" }));
 
-        Bench.Eventually(() => Written(bench) == Text + "\n", "the text");
+        Bench.Eventually(() => Written(bench) == Text + "\n", "the text", () => Written(bench));
     }
 
     [Theory]
@@ -34,7 +34,7 @@ public sealed class KeyboardTests
 
         Assert.Equal(ActionReply.Done("type"), bench.Act("type", new { content = "pasted" }));
 
-        Bench.Eventually(() => Written(bench) == "pasted", "the pasted text");
+        Bench.Eventually(() => Written(bench) == "pasted", "the pasted text", () => Written(bench));
         Assert.Equal(before, bench.Clipboard);
     }
 
@@ -49,7 +49,7 @@ public sealed class KeyboardTests
         _ = bench.Act("type", new { content = "final" });
 
         // Ctrl+A selected "draft" for "final" to replace; an A alone would have left "draftafinal".
-        Bench.Eventually(() => Written(bench) == "final", "the text replaced");
+        Bench.Eventually(() => Written(bench) == "final", "the text replaced", () => Written(bench));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class KeyboardTests
         _ = bench.Act("left_single", new { start_box = bench.PadSpot(50, 50) });
         Assert.Equal(ActionReply.Done("keyup"), bench.Act("keyup", new { key = "shift" }));
 
-        Bench.Eventually(() => Written(bench) == "quiet", "the text");
+        Bench.Eventually(() => Written(bench) == "quiet", "the text", () => Written(bench));
         Bench.Eventually(() => bench.Board.Pad.Seen.Any(seen => seen.StartsWith("down Left ", StringComparison.Ordinal) && seen.EndsWith(" Shift", StringComparison.Ordinal)), "a shift-click");
     }
 

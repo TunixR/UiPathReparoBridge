@@ -53,12 +53,14 @@ internal sealed class Bench : IDisposable
 
     public List<string> Logged { get; }
 
-    public static void Eventually(Func<bool> condition, string what)
+    public static void Eventually(Func<bool> condition, string what, Func<string>? seen = null)
     {
         var waited = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(waited.Elapsed < Patience, $"{what} did not happen in {Patience.TotalSeconds} s");
+            Assert.True(
+                waited.Elapsed < Patience,
+                $"{what} did not happen in {Patience.TotalSeconds} s{(seen is null ? "" : $"; saw {JsonSerializer.Serialize(seen())}")}");
             Thread.Sleep(20);
         }
     }
