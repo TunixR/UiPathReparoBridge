@@ -21,10 +21,10 @@ internal static class StandIn
     }.ToDictionary(type => type.FullName!);
 
     // The last base derives from Exception unless it's a .NET type.
-    public static Exception Of(string typeThenItsBases, Exception? inner = null)
+    public static Exception Of(string typeThenItsBases, Exception? inner = null, string message = "stand-in")
     {
         var type = TypeOf(typeThenItsBases.Split(" < "));
-        return inner is null ? (Exception)Activator.CreateInstance(type)! : (Exception)Activator.CreateInstance(type, "stand-in", inner)!;
+        return inner is null ? (Exception)Activator.CreateInstance(type)! : (Exception)Activator.CreateInstance(type, message, inner)!;
     }
 
     private static Type TypeOf(string[] chain)

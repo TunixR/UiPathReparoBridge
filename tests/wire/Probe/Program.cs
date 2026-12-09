@@ -9,7 +9,7 @@ var limits = new RecoveryLimits(int.Parse(args[0], CultureInfo.InvariantCulture)
 var reparo = new RecoveryClient(new(Environment.GetEnvironmentVariable("REPARO_BASE_URL")!), Environment.GetEnvironmentVariable("REPARO_ROBOT_KEY")!, limits);
 var run = new Run(process, reparo, _ => new Modalities(new ProbeModality()), Log);
 
-await run.RecoveryOf(Failed, new(FailureKind.UiFailure, ErrorCode.UiActionFailed))!(default);
+await run.RecoveryOf(Failed, new(FailureKind.UiFailure, new(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).")))!(default);
 var recovered = run.StepFor(Failed) == NextStep.RunFromStart;
 await run.EndAsync(recovered ? RunEnd.ReachedEnd : RunEnd.Failure);
 return recovered ? 0 : 1;

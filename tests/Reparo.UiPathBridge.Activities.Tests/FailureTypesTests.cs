@@ -6,71 +6,83 @@ public class FailureTypesTests
 {
     private const string Modern = "UiPath.UIAutomationNext.Exceptions.UiAutomationException";
     private const string Classic = "UiPath.Core.CoreAPIException";
+    private const string NodeNotFound = $"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}";
 
-    public static TheoryData<string, FailureKind, ErrorCode?> Types => new()
+    private static readonly Failure ProcessBug = new(FailureKind.ProcessBug);
+    private static readonly Failure Infrastructure = new(FailureKind.InfrastructureFailure);
+
+    public static TheoryData<string, Failure> Types => new()
     {
-        { $"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.RuntimeTimeoutException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.RuntimeFindException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.ApplicationNotFoundException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.WrongTargetApplicationException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.UIAutomationNext.Exceptions.NodeAmbiguousException < {Modern}", FailureKind.UiFailure, ErrorCode.UiElementAmbiguous },
-        { $"UiPath.UIAutomationNext.Exceptions.VerifyActivityExecutionException < {Modern}", FailureKind.UiFailure, ErrorCode.ExpectationNotMet },
-        { Modern, FailureKind.UiFailure, ErrorCode.UiActionFailed },
+        { $"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.RuntimeTimeoutException < {Modern}", Ui(ErrorCode.UiElementTimeout, "The UI action in this Event timed out (RuntimeTimeoutException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.RuntimeFindException < {Modern}", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on could not be found (RuntimeFindException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.ApplicationNotFoundException < {Modern}", Ui(ErrorCode.UiElementTimeout, "The application this Event acts on was not found (ApplicationNotFoundException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.WrongTargetApplicationException < {Modern}", Ui(ErrorCode.UiElementTimeout, "The window this Event found belongs to another application than the one it expects (WrongTargetApplicationException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.NodeAmbiguousException < {Modern}", Ui(ErrorCode.UiElementAmbiguous, "More than one UI element matches the one this Event acts on (NodeAmbiguousException).") },
+        { $"UiPath.UIAutomationNext.Exceptions.VerifyActivityExecutionException < {Modern}", Ui(ErrorCode.ExpectationNotMet, "The check after this Event's UI action found the UI in another state than it expects (VerifyActivityExecutionException).") },
+        { Modern, Ui(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).") },
         {
             $"UiPath.UIAutomationNext.Activities.Services.RuntimeAnalyze.PopupDetectedException < UiPath.UIAutomationNext.Activities.Services.RuntimeAnalyze.BaseRuntimeException < {Modern}",
-            FailureKind.UiFailure, ErrorCode.UiActionFailed
+            Ui(ErrorCode.UiActionFailed, "A UI action in this Event failed (PopupDetectedException).")
         },
-        { $"UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.InvalidTargetAttachModeException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.InvalidRuntimeBrowserTypeException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.InputModeNotSupportedException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.PropertyNotSupportedException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.RestrictedToWebException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.BrowserInvalidURLException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.InvalidInUiElementException < {Modern}", FailureKind.ProcessBug, null },
-        { $"UiPath.UIAutomationNext.Exceptions.CannotFindWebDriverExecutableException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.BrowserRequiresNewerWebDriverExecutableException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.WebDriverZipIncorrectException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.BrowserNotFoundException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.NotConnectedException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeAssistantException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeLockedException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeNotRunningException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNotConnectedException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNotFoundException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorUnauthorizedException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNoPersonalWorkspaceException < {Modern}", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.UIAutomationNext.Exceptions.HttpServiceException < {Modern}", FailureKind.InfrastructureFailure, null },
+        { $"UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.InvalidTargetAttachModeException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.InvalidRuntimeBrowserTypeException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.InputModeNotSupportedException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.PropertyNotSupportedException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.RestrictedToWebException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.BrowserInvalidURLException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.InvalidInUiElementException < {Modern}", ProcessBug },
+        { $"UiPath.UIAutomationNext.Exceptions.CannotFindWebDriverExecutableException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.BrowserRequiresNewerWebDriverExecutableException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.WebDriverZipIncorrectException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.BrowserNotFoundException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.NotConnectedException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeAssistantException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeLockedException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.UIAutomationExeNotRunningException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNotConnectedException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNotFoundException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorUnauthorizedException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.OrchestratorNoPersonalWorkspaceException < {Modern}", Infrastructure },
+        { $"UiPath.UIAutomationNext.Exceptions.HttpServiceException < {Modern}", Infrastructure },
         {
             $"UiPath.Semantic.Activities.Exceptions.HttpRequestTimeoutException < UiPath.Semantic.Activities.Exceptions.SemaException < {Modern}",
-            FailureKind.InfrastructureFailure, null
+            Infrastructure
         },
-        { "UiPath.Semantic.Activities.Exceptions.UnavailableNetworkException < System.Net.Http.HttpRequestException", FailureKind.InfrastructureFailure, null },
-        { $"UiPath.Core.SelectorNotFoundException < UiPath.Core.FindElementException < {Classic}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.Core.FindElementException < {Classic}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { $"UiPath.Core.InvalidWindowException < {Classic}", FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { Classic, FailureKind.UiFailure, ErrorCode.UiActionFailed },
-        { $"UiPath.Core.ElementOperationException < {Classic}", FailureKind.UiFailure, ErrorCode.UiActionFailed },
-        { $"UiPath.Core.InvalidSelectorException < {Classic}", FailureKind.ProcessBug, null },
-        { $"UiPath.Core.InvalidFilterSelectorException < {Classic}", FailureKind.ProcessBug, null },
-        { $"UiPath.Core.BrowserOperationException < {Classic}", FailureKind.InfrastructureFailure, null },
-        { "UiPath.Core.Activities.FileSystemException", FailureKind.InfrastructureFailure, null },
-        { "UiPath.Core.Activities.OrchestratorHttpException", FailureKind.InfrastructureFailure, null },
-        { "System.IO.IOException", FailureKind.InfrastructureFailure, null },
-        { "System.IO.DirectoryNotFoundException", FailureKind.InfrastructureFailure, null },
-        { "System.Net.Http.HttpRequestException", FailureKind.InfrastructureFailure, null },
-        { "System.Net.WebException", FailureKind.InfrastructureFailure, null },
-        { "System.Net.Sockets.SocketException", FailureKind.InfrastructureFailure, null },
-        { "System.InvalidCastException", FailureKind.ProcessBug, null },
-        { "UiPath.Core.Activities.ElementNotSetException", FailureKind.ProcessBug, null },
+        { "UiPath.Semantic.Activities.Exceptions.UnavailableNetworkException < System.Net.Http.HttpRequestException", Infrastructure },
+        { $"UiPath.Core.SelectorNotFoundException < UiPath.Core.FindElementException < {Classic}", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (SelectorNotFoundException).") },
+        { $"UiPath.Core.FindElementException < {Classic}", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (FindElementException).") },
+        { $"UiPath.Core.InvalidWindowException < {Classic}", Ui(ErrorCode.UiElementTimeout, "The window this Event acts on was not found or is no longer open (InvalidWindowException).") },
+        { Classic, Ui(ErrorCode.UiActionFailed, "A UI action in this Event failed (CoreAPIException).") },
+        { $"UiPath.Core.ElementOperationException < {Classic}", Ui(ErrorCode.UiActionFailed, "A UI action in this Event failed (ElementOperationException).") },
+        { $"UiPath.Core.InvalidSelectorException < {Classic}", ProcessBug },
+        { $"UiPath.Core.InvalidFilterSelectorException < {Classic}", ProcessBug },
+        { $"UiPath.Core.BrowserOperationException < {Classic}", Infrastructure },
+        { "UiPath.Core.Activities.FileSystemException", Infrastructure },
+        { "UiPath.Core.Activities.OrchestratorHttpException", Infrastructure },
+        { "System.IO.IOException", Infrastructure },
+        { "System.IO.DirectoryNotFoundException", Infrastructure },
+        { "System.Net.Http.HttpRequestException", Infrastructure },
+        { "System.Net.WebException", Infrastructure },
+        { "System.Net.Sockets.SocketException", Infrastructure },
+        { "System.InvalidCastException", ProcessBug },
+        { "UiPath.Core.Activities.ElementNotSetException", ProcessBug },
     };
 
     [Theory]
     [MemberData(nameof(Types))]
-    public void EachTypeHasItsKindAndCode(string type, FailureKind kind, ErrorCode? code)
+    public void EachTypeHasItsKindCodeAndDescription(string type, Failure failure)
     {
-        Assert.Equal(new Failure(kind, code), FailureTypes.Of(StandIn.Of(type)));
+        Assert.Equal(failure, FailureTypes.Of(StandIn.Of(type)));
+    }
+
+    [Fact]
+    public void TheDescriptionNeverHoldsUiPathsMessage()
+    {
+        var thrown = StandIn.Of(NodeNotFound, new IOException(), "Could not find <wnd app='bank.exe' /><ctrl name='Card 4111 1111 1111 1111' />");
+
+        Assert.Equal("The UI element this Event acts on was not found (NodeNotFoundException).", FailureTypes.Of(thrown)!.Error!.Description);
     }
 
     [Fact]
@@ -80,39 +92,38 @@ public class FailureTypesTests
     }
 
     // As the Robot threw them on the Windows machine.
-    public static TheoryData<string, string, FailureKind, ErrorCode?> Wrapped => new()
+    public static TheoryData<string, string, Failure> Wrapped => new()
     {
-        { "System.AggregateException", "System.IO.DirectoryNotFoundException", FailureKind.InfrastructureFailure, null },
-        { "System.InvalidCastException", "System.FormatException", FailureKind.ProcessBug, null },
-        { $"UiPath.Core.InvalidSelectorException < {Classic}", "System.Xml.XmlException", FailureKind.ProcessBug, null },
-        { $"UiPath.Core.BrowserOperationException < {Classic}", "System.Runtime.InteropServices.COMException", FailureKind.InfrastructureFailure, null },
-        { Modern, "System.Runtime.InteropServices.COMException", FailureKind.UiFailure, ErrorCode.UiActionFailed },
+        { "System.AggregateException", "System.IO.DirectoryNotFoundException", Infrastructure },
+        { "System.InvalidCastException", "System.FormatException", ProcessBug },
+        { $"UiPath.Core.InvalidSelectorException < {Classic}", "System.Xml.XmlException", ProcessBug },
+        { $"UiPath.Core.BrowserOperationException < {Classic}", "System.Runtime.InteropServices.COMException", Infrastructure },
+        { Modern, "System.Runtime.InteropServices.COMException", Ui(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).") },
     };
 
     [Theory]
     [MemberData(nameof(Wrapped))]
-    public void AWrappedFailureAsTheRobotThrewItHasItsKindAndCode(string outer, string inner, FailureKind kind, ErrorCode? code)
+    public void AWrappedFailureAsTheRobotThrewItHasItsKindCodeAndDescription(string outer, string inner, Failure failure)
     {
-        Assert.Equal(new Failure(kind, code), FailureTypes.Of(StandIn.Of(outer, StandIn.Of(inner))));
+        Assert.Equal(failure, FailureTypes.Of(StandIn.Of(outer, StandIn.Of(inner))));
     }
 
-    public static TheoryData<Exception, FailureKind, ErrorCode?> Chains => new()
+    public static TheoryData<Exception, Failure> Chains => new()
     {
-        { StandIn.Of("System.InvalidCastException", StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}")), FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}", StandIn.Of("System.IO.IOException")), FailureKind.UiFailure, ErrorCode.UiElementTimeout },
-        { StandIn.Of("System.InvalidCastException", StandIn.Of("System.FormatException", StandIn.Of("System.IO.IOException"))), FailureKind.InfrastructureFailure, null },
-        {
-            new AggregateException(StandIn.Of($"UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < {Modern}"), StandIn.Of($"UiPath.UIAutomationNext.Exceptions.NodeNotFoundException < {Modern}")),
-            FailureKind.ProcessBug, null
-        },
-        { StandIn.Of(Modern, StandIn.Of("System.Net.Http.HttpRequestException")), FailureKind.InfrastructureFailure, null },
-        { StandIn.Of(Classic, StandIn.Of("System.IO.IOException")), FailureKind.InfrastructureFailure, null },
+        { StandIn.Of("System.InvalidCastException", StandIn.Of(NodeNotFound)), Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException).") },
+        { StandIn.Of(NodeNotFound, StandIn.Of("System.IO.IOException")), Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException).") },
+        { StandIn.Of("System.InvalidCastException", StandIn.Of("System.FormatException", StandIn.Of("System.IO.IOException"))), Infrastructure },
+        { new AggregateException(StandIn.Of($"UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < {Modern}"), StandIn.Of(NodeNotFound)), ProcessBug },
+        { StandIn.Of(Modern, StandIn.Of("System.Net.Http.HttpRequestException")), Infrastructure },
+        { StandIn.Of(Classic, StandIn.Of("System.IO.IOException")), Infrastructure },
     };
 
     [Theory]
     [MemberData(nameof(Chains))]
-    public void TheOutermostTypeWithARowWinsAndACatchAllOnlyWhenNoneHasOne(Exception exception, FailureKind kind, ErrorCode? code)
+    public void TheOutermostTypeWithARowWinsAndACatchAllOnlyWhenNoneHasOne(Exception exception, Failure failure)
     {
-        Assert.Equal(new Failure(kind, code), FailureTypes.Of(exception));
+        Assert.Equal(failure, FailureTypes.Of(exception));
     }
+
+    private static Failure Ui(ErrorCode code, string description) => new(FailureKind.UiFailure, new(code, description));
 }

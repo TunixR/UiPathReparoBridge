@@ -37,8 +37,10 @@ public sealed class Run
             return null;
         }
 
+        // Only a UI failure gets past the refusals, and every UI failure has its error.
+        var error = failure.Error!;
         handedOver = true;
-        return cancellation => RecoverAsync(reparo, activity, eventId, failure.Code ?? ErrorCode.UiActionFailed, cancellation);
+        return cancellation => RecoverAsync(reparo, activity, eventId, error, cancellation);
     }
 
     // An Activity or Event says so each time it starts, since its expression may give another answer in another pass.
@@ -138,7 +140,7 @@ public sealed class Run
     private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId) =>
         (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId})");
 
-    private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, ErrorCode code, CancellationToken cancellation)
+    private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, UiError error, CancellationToken cancellation)
     {
         var failedEvent = activity.Blocks.First(block => block.Id == eventId);
         var recoveryLog = RecoveryLog(activity, eventId);
@@ -148,7 +150,7 @@ public sealed class Run
         try
         {
             modalities = startModalities(recoveryLog);
-            var payload = Payload.Of(process, activity, failedEvent, code, CaseId, modalities.Names);
+            var payload = Payload.Of(process, activity, failedEvent, error, CaseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

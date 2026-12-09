@@ -54,15 +54,22 @@ The **Seen** column marks the types a Robot threw on a test machine (Robot 26.10
 
 A Modern Click whose target matches several elements doesn't fail: it clicks the first one.
 
-`error_description` is one fixed sentence per code. It never holds UiPath's message, a selector or a stack trace,
-because those can hold what the Event typed.
+`error_description` says what failed, in a sentence for the type UiPath threw, and ends with that type's name.
+It never holds UiPath's message, a selector or a stack trace, because those can hold what the Event typed or read.
+The name comes from the exception that decided, so a `SelectorNotFoundException` says so, although its row is
+`FindElementException`'s.
 
-| `error_code` | `error_description` |
-| --- | --- |
-| `UiElementTimeout` | The UI element this Event acts on did not appear in time. |
-| `UiElementAmbiguous` | More than one UI element matches the one this Event acts on. |
-| `UiActionFailed` | A UI action in this Event failed. |
-| `ExpectationNotMet` | The UI is not in the state a check in this Event expects. |
+| Exception thrown | `error_code` | `error_description` |
+| --- | --- | --- |
+| `NodeNotFoundException` (Modern), `FindElementException` (Classic) | `UiElementTimeout` | The UI element this Event acts on was not found (NodeNotFoundException). |
+| `RuntimeFindException` (Modern) | `UiElementTimeout` | The UI element this Event acts on could not be found (RuntimeFindException). |
+| `RuntimeTimeoutException` (Modern) | `UiElementTimeout` | The UI action in this Event timed out (RuntimeTimeoutException). |
+| `ApplicationNotFoundException` (Modern) | `UiElementTimeout` | The application this Event acts on was not found (ApplicationNotFoundException). |
+| `WrongTargetApplicationException` (Modern) | `UiElementTimeout` | The window this Event found belongs to another application than the one it expects (WrongTargetApplicationException). |
+| `InvalidWindowException` (Classic) | `UiElementTimeout` | The window this Event acts on was not found or is no longer open (InvalidWindowException). |
+| `NodeAmbiguousException` (Modern) | `UiElementAmbiguous` | More than one UI element matches the one this Event acts on (NodeAmbiguousException). |
+| `VerifyActivityExecutionException` (Modern) | `ExpectationNotMet` | The check after this Event's UI action found the UI in another state than it expects (VerifyActivityExecutionException). |
+| Any other Modern or Classic UI exception | `UiActionFailed` | A UI action in this Event failed (PopupDetectedException). |
 
 A failure outside every Reparo Event, such as in a condition or a loop's list, never reaches Reparo.
 

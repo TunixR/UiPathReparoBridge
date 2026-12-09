@@ -20,7 +20,7 @@ public class RunTests
         },
     });
 
-    private static readonly Failure ElementMissing = new(FailureKind.UiFailure, ErrorCode.UiElementTimeout);
+    private static readonly Failure ElementMissing = new(FailureKind.UiFailure, new(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException)."));
 
     private readonly ScriptedReparo reparo = new();
     private readonly FakeModality vision = new();
@@ -202,23 +202,23 @@ public class RunTests
         Assert.NotNull(run.RecoveryOf(Failed, ElementMissing));
     }
 
-    public static TheoryData<ErrorCode, string, string> Codes => new()
+    public static TheoryData<ErrorCode, string> Codes => new()
     {
-        { ErrorCode.UiElementTimeout, "UiElementTimeout", "The UI element this Event acts on did not appear in time." },
-        { ErrorCode.UiElementAmbiguous, "UiElementAmbiguous", "More than one UI element matches the one this Event acts on." },
-        { ErrorCode.UiActionFailed, "UiActionFailed", "A UI action in this Event failed." },
-        { ErrorCode.ExpectationNotMet, "ExpectationNotMet", "The UI is not in the state a check in this Event expects." },
+        { ErrorCode.UiElementTimeout, "UiElementTimeout" },
+        { ErrorCode.UiElementAmbiguous, "UiElementAmbiguous" },
+        { ErrorCode.UiActionFailed, "UiActionFailed" },
+        { ErrorCode.ExpectationNotMet, "ExpectationNotMet" },
     };
 
     [Theory]
     [MemberData(nameof(Codes))]
-    public async Task ReparoGetsTheFailuresCodeAndAFixedSentenceForIt(ErrorCode code, string sent, string description)
+    public async Task ReparoGetsTheFailuresCodeAndDescription(ErrorCode code, string sent)
     {
-        await NewRun().RecoveryOf(Failed, new Failure(FailureKind.UiFailure, code))!(default);
+        await NewRun().RecoveryOf(Failed, new Failure(FailureKind.UiFailure, new(code, "A UI action in this Event failed (PopupDetectedException).")))!(default);
 
         var failed = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement.GetProperty("errored_act");
         Assert.Equal(sent, failed.GetProperty("error_code").GetString());
-        Assert.Equal(description, failed.GetProperty("error_description").GetString());
+        Assert.Equal("A UI action in this Event failed (PopupDetectedException).", failed.GetProperty("error_description").GetString());
     }
 
     public static TheoryData<Exception> ReportFailures => new() { new HttpRequestException(), new TaskCanceledException() };
