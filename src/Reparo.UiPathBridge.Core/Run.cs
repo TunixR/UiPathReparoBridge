@@ -33,7 +33,7 @@ public sealed class Run
 
         if (RefusalOf(failure, activity, eventId) is { } refusal)
         {
-            log(TraceEventType.Information, $"[Reparo.recovery] Not handed to Reparo: {refusal} ({IdsOf(activity, eventId)})");
+            RecoveryLog(activity, eventId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
             return null;
         }
 
@@ -135,21 +135,21 @@ public sealed class Run
         FailureKind.UiFailure => null,
     };
 
-    private static string IdsOf(BlockDefinition activity, string eventId) => $"case_id={CaseId}, activity_id={activity.Id}, event_id={eventId}";
+    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId) =>
+        (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId})");
 
     private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, ErrorCode code, CancellationToken cancellation)
     {
         var failedEvent = activity.Blocks.First(block => block.Id == eventId);
-        var ids = IdsOf(activity, eventId);
-        void Log(TraceEventType level, string message) => log(level, $"[Reparo.recovery] {message} ({ids})");
+        var recoveryLog = RecoveryLog(activity, eventId);
 
-        Log(TraceEventType.Information, "UI failure handed to Reparo");
+        recoveryLog(TraceEventType.Information, "UI failure handed to Reparo");
         Modalities? modalities = null;
         try
         {
-            modalities = startModalities(Log);
+            modalities = startModalities(recoveryLog);
             var payload = Payload.Of(process, activity, failedEvent, code, CaseId, modalities.Names);
-            recovery = await client.RecoverAsync(payload, modalities, Log, cancellation).ConfigureAwait(false);
+            recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -158,23 +158,23 @@ public sealed class Run
         catch (Exception exception)
         {
             // However the client breaks, the author's handlers must still get the original exception.
-            Log(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
+            recoveryLog(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
             recovery = new(RecoveryEnding.Unavailable);
             return;
         }
         finally
         {
             // A key Reparo left down would stay down for the rest of the run, and for the user after it.
-            modalities?.Release(Log);
+            modalities?.Release(recoveryLog);
         }
 
         if (recovery is { Ending: RecoveryEnding.Recovered, Done: { } done })
         {
-            Follow(done, eventId, Log);
+            Follow(done, eventId, recoveryLog);
         }
         else if (recovery.Ending == RecoveryEnding.Failed)
         {
-            Log(TraceEventType.Warning, "Reparo did not recover the UI");
+            recoveryLog(TraceEventType.Warning, "Reparo did not recover the UI");
         }
     }
 
