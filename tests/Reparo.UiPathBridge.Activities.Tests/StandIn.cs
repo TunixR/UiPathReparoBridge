@@ -20,10 +20,10 @@ internal static class StandIn
         typeof(InvalidCastException), typeof(IOException), typeof(SocketException), typeof(WebException), typeof(XmlException),
     }.ToDictionary(type => type.FullName!);
 
-    // `chain` reads "Type < Base < Base's base"; the last one derives from Exception unless it's a .NET type.
-    public static Exception Of(string chain, Exception? inner = null)
+    // The last base derives from Exception unless it's a .NET type.
+    public static Exception Of(string typeThenItsBases, Exception? inner = null)
     {
-        var type = TypeOf(chain.Split(" < "));
+        var type = TypeOf(typeThenItsBases.Split(" < "));
         return inner is null ? (Exception)Activator.CreateInstance(type)! : (Exception)Activator.CreateInstance(type, "stand-in", inner)!;
     }
 
