@@ -3,12 +3,14 @@ namespace SpendApp;
 internal sealed class SpendingForm : Form
 {
     private readonly bool changedUi;
+    private readonly bool slow;
     private readonly FlowLayoutPanel page = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown };
     private readonly Label remainingBudget = new() { Name = "RemainingBudget", Text = "1000", Dock = DockStyle.Top };
 
-    public SpendingForm(bool changedUi)
+    public SpendingForm(bool changedUi, bool slow)
     {
         this.changedUi = changedUi;
+        this.slow = slow;
         Text = "Spending requests";
         ClientSize = new Size(500, 300);
         Controls.Add(page);
@@ -19,7 +21,27 @@ internal sealed class SpendingForm : Form
     private void ShowRequest()
     {
         var approve = ButtonFor("Approve", () => remainingBudget.Text = "700");
-        Show(changedUi ? SearchFor(approve) : approve);
+        if (slow)
+        {
+            ShowLater(approve);
+        }
+        else
+        {
+            Show(changedUi ? SearchFor(approve) : approve);
+        }
+    }
+
+    // A slow app shows the action only after a while, so a click with a short timeout fails until it does.
+    private void ShowLater(Control control)
+    {
+        Show(new Label { Text = "Loading the request...", AutoSize = true });
+        var timer = new System.Windows.Forms.Timer { Interval = 3000 };
+        timer.Tick += (_, _) =>
+        {
+            timer.Dispose();
+            Show(control);
+        };
+        timer.Start();
     }
 
     private void Show(Control control)

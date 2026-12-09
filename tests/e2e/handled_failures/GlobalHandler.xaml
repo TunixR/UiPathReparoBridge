@@ -1,0 +1,45 @@
+<Activity x:Class="GlobalHandler" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="GlobalHandler_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uico="http://schemas.uipath.com/workflow/activities/contracts"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="errorInfo" Type="InArgument(uico:ExceptionHandlerArgs)" />
+    <x:Property Name="result" Type="OutArgument(uico:ErrorAction)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String>
+      <x:String>UiPath.Activities.Contracts</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Activities.Contracts</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Write down where the handler runs" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Default="[Environment.GetEnvironmentVariable(&quot;REPARO_E2E_GEH_LOG&quot;, EnvironmentVariableTarget.User)]" Name="calls" />
+    </Sequence.Variables>
+    <If Condition="[calls IsNot Nothing]" sap2010:WorkflowViewState.IdRef="If_1">
+      <If.Then>
+        <ui:AppendLine DisplayName="Append the activity" FileName="[calls]" Text="[errorInfo.ActivityInfo.Name]" sap2010:WorkflowViewState.IdRef="AppendLine_1" />
+      </If.Then>
+    </If>
+    <Assign sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="uico:ErrorAction">[result]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="uico:ErrorAction">[ErrorAction.Continue]</InArgument>
+      </Assign.Value>
+    </Assign>
+  </Sequence>
+</Activity>
