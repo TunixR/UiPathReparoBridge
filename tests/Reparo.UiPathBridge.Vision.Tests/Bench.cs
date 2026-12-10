@@ -24,6 +24,7 @@ public enum BoxWay
 internal sealed class Bench : IDisposable
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DesktopPatience = TimeSpan.FromSeconds(30);
     private static readonly IntPtr PerMonitorAwareV2 = new(-4);
     private readonly Thread thread;
 
@@ -43,6 +44,7 @@ internal sealed class Bench : IDisposable
         shown.Wait();
         Board = board!;
         On(form => form.Activate());
+        WaitUntilTheDesktopTakesInput();
         Logged = new();
         Modality = new VisionModality(typeMethod, (level, message) => Logged.Add($"{level} {message}"));
     }
@@ -141,6 +143,51 @@ internal sealed class Bench : IDisposable
             && Math.Abs(int.Parse(at[1], CultureInfo.InvariantCulture) - y) <= 1;
     }
 
+    /// <summary>
+    /// The CI runner's desktop sometimes drops all input for a few seconds, so a test that acted then failed for nothing.
+    /// The pointer goes back and forth between two bare spots of the board until the board sees it at each in turn:
+    /// Windows also reports a move where the pointer already is when a window opens under it.
+    /// </summary>
+    private void WaitUntilTheDesktopTakesInput()
+    {
+        var mover = new VisionModality(TypeMethod.Keys, (_, _) => { });
+        _ = mover.Observe();
+        var spots = new[] { new Point(200, 300), new Point(260, 360) };
+        var boxes = spots.Select(spot => BoxOn(On(form => new Rectangle(form.PointToScreen(spot), new Size(1, 1))), BoxWay.Point)).ToArray();
+        var waited = Stopwatch.StartNew();
+        for (var (turn, seenInARow) = (0, 0); seenInARow < spots.Length; turn++)
+        {
+            var spot = spots[turn % spots.Length];
+            var reply = mover.Act("hover", JsonSerializer.SerializeToElement(new { start_box = boxes[turn % spots.Length] }), default);
+            var sent = Stopwatch.StartNew();
+            while (!Near(Board.LastMove, spot.X, spot.Y) && sent.Elapsed < TimeSpan.FromMilliseconds(300))
+            {
+                Thread.Sleep(20);
+            }
+
+            seenInARow = Near(Board.LastMove, spot.X, spot.Y) ? seenInARow + 1 : 0;
+            Assert.True(
+                waited.Elapsed < DesktopPatience,
+                $"the desktop took no input in {DesktopPatience.TotalSeconds} s; the last move got {reply}, and {ForegroundProcess()} holds the foreground");
+        }
+
+        mover.Release();
+    }
+
+    private static string ForegroundProcess()
+    {
+        _ = GetWindowThreadProcessId(GetForegroundWindow(), out var id);
+        try
+        {
+            using var process = Process.GetProcessById((int)id);
+            return process.ProcessName;
+        }
+        catch (ArgumentException)
+        {
+            return $"process {id}";
+        }
+    }
+
     public void Dispose()
     {
         Modality.Release();
@@ -150,4 +197,10 @@ internal sealed class Bench : IDisposable
 
     [DllImport("user32.dll")]
     private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 }

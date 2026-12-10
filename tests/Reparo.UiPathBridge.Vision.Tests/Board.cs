@@ -30,6 +30,15 @@ internal sealed class Board : Form
     public int Approvals => Volatile.Read(ref approvals);
 
     private int approvals;
+    private volatile string lastMove = "";
+
+    public string LastMove => lastMove;
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        lastMove = $"{e.X},{e.Y}";
+        base.OnMouseMove(e);
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
