@@ -1,0 +1,42 @@
+<Activity x:Class="PlainInCard" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+<Sequence DisplayName="Approve a spending request" sap2010:WorkflowViewState.IdRef="Sequence_5">
+<uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="99989d65-75ea-4487-8133-cb05f6e159ed" Version="V2">
+  <uix:NApplicationCard.TargetApp>
+    <uix:TargetApp Arguments="" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+  </uix:NApplicationCard.TargetApp>
+  <uix:NApplicationCard.Body>
+    <ActivityAction x:TypeArguments="x:Object">
+      <ActivityAction.Argument>
+        <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+      </ActivityAction.Argument>
+      <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_4">
+<Sequence DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="Sequence_3">
+<Sequence DisplayName="Fail" sap2010:WorkflowViewState.IdRef="Sequence_2">
+<Sequence DisplayName="Fail here" sap2010:WorkflowViewState.IdRef="Sequence_1">
+<Throw DisplayName="Throw" Exception="[New InvalidOperationException(&quot;planned&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
+</Sequence>
+</Sequence>
+</Sequence>
+      </Sequence>
+    </ActivityAction>
+  </uix:NApplicationCard.Body>
+</uix:NApplicationCard>
+</Sequence>
+</Activity>

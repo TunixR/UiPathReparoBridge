@@ -3,9 +3,10 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 import pytest
-from conftest import E2E, RunProcess, run_checked
+from conftest import RunProcess
 from fake_reparo import Act, Continue, DeferredPoint, FakeReparo
 from screen import centre_of, monitor_size
 
@@ -15,12 +16,8 @@ WINDOW = "Spending requests"
 
 
 @pytest.fixture(scope="module")
-def approve(
-    publish: Callable[[str], RunProcess], tmp_path_factory: pytest.TempPathFactory
-) -> RunProcess:
-    app = tmp_path_factory.mktemp("app")
-    run_checked("dotnet", "build", E2E / "SpendApp", "-o", app)
-    return partial(publish("spending_approval"), AppPath=str(app / "SpendApp.exe"))
+def approve(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess:
+    return partial(publish("spending_approval"), AppPath=str(spend_app))
 
 
 @dataclass(frozen=True)

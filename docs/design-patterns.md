@@ -66,8 +66,10 @@ Each is one row of one table, and adding one is adding a row.
   the same form.
 - **Settings:** the Reparo tab, the reading, the check and the error text all come from the row. The Robot
   key has its own code, because it is never in the tab.
-- **Failure types:** the most specific row first. One function walks the inner exceptions and their base
-  types. A test checks that no row hides a later one.
+- **Failure types:** one row per type name. One function walks the inner exceptions, outermost first, and
+  their base types. The first type with a row decides. The two UI catch-alls decide only when no type has a
+  row, and a business exception is not a Failure. A UI row also has the sentence Reparo gets, which
+  ends with the name of the type UiPath threw.
 
 ## Mouse actions: smart constructor
 

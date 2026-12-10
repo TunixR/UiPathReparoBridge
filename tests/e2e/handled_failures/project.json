@@ -1,0 +1,63 @@
+{
+  "name": "HandledFailures",
+  "projectId": "0c2ab1e2-3e48-40be-bc8d-b062fae322d4",
+  "description": "Failures the author handles, and where the Global Exception Handler runs",
+  "main": "TryCatch.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]",
+    "UiPath.WebAPI.Activities": "[2.4.1]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true,
+    "exceptionHandlerWorkflow": "GlobalHandler.xaml"
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "TryCatch.xaml",
+      "uniqueId": "b280507e-a5e5-4474-9a89-ca468b5a6837",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "RetryScope.xaml",
+      "uniqueId": "e7594748-da67-476d-92db-09c7b2095ce0",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "Blocks.xaml",
+      "uniqueId": "2b0af7c1-3015-4654-abc0-d280a100672a",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "BlocksInCard.xaml",
+      "uniqueId": "2f69dd03-71ca-49ff-ab8c-83db11ef291b",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "Plain.xaml",
+      "uniqueId": "e8fad65b-46eb-400f-a0e9-45767916dc6c",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "PlainInCard.xaml",
+      "uniqueId": "81db1825-c628-4673-965e-30fc1cd39eca",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

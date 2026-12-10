@@ -1,0 +1,34 @@
+<Activity x:Class="Blocks" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+<r:ReparoProcess DisplayName="Approve a spending request" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+<r:ReparoProcess.Body>
+<r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+<r:ReparoActivity.Body>
+<r:ReparoEvent DisplayName="Fail" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
+<r:ReparoEvent.Body>
+<Sequence DisplayName="Fail here" sap2010:WorkflowViewState.IdRef="Sequence_1">
+<Throw DisplayName="Throw" Exception="[New InvalidOperationException(&quot;planned&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
+</Sequence>
+</r:ReparoEvent.Body>
+</r:ReparoEvent>
+</r:ReparoActivity.Body>
+</r:ReparoActivity>
+</r:ReparoProcess.Body>
+</r:ReparoProcess>
+</Activity>

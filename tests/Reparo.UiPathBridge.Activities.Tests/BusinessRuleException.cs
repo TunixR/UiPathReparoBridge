@@ -1,4 +1,4 @@
-namespace UiPath.Core.Activities;
+namespace UiPath.Core;
 
 internal sealed class BusinessRuleException : Exception
 {

@@ -74,14 +74,26 @@ def publish(
         library = f"lib/{request.param}-windows7.0/{settings['name']}.dll"
         assert library in ZipFile(package).namelist()
 
-        def run(**arguments: object) -> subprocess.CompletedProcess[str]:
+        def run(
+            entry: str | None = None, **arguments: object
+        ) -> subprocess.CompletedProcess[str]:
             robot = uipath["RobotDir"] / "UiRobot.exe"
             command = (robot, "execute", "-f", package, "-i", json.dumps(arguments))
-            return subprocess.run(command, check=False, capture_output=True, text=True)
+            entry_point = ("--entry", entry) if entry else ()
+            return subprocess.run(
+                (*command, *entry_point), check=False, capture_output=True, text=True
+            )
 
         return run
 
     return publish
+
+
+@pytest.fixture(scope="session")
+def spend_app(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    app = tmp_path_factory.mktemp("app")
+    run_checked("dotnet", "build", E2E / "SpendApp", "-o", app)
+    return app / "SpendApp.exe"
 
 
 @pytest.fixture

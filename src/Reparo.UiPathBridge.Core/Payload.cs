@@ -4,7 +4,7 @@ namespace Reparo.UiPathBridge.Core;
 
 internal static class Payload
 {
-    public static string Of(BlockDefinition process, BlockDefinition activity, BlockDefinition failedEvent, string caseId, IReadOnlyList<string> modalities) =>
+    public static string Of(BlockDefinition process, BlockDefinition activity, BlockDefinition failedEvent, UiError error, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
             contract_version = 2,
@@ -24,8 +24,8 @@ internal static class Payload
                 action_type = "none",
                 application = (string?)null,
                 input = (string?)null,
-                error_code = "UiActionFailed",
-                error_description = "A UI action in this Event failed.",
+                error_code = error.Code.ToString(),
+                error_description = error.Description,
             },
             model = BpmnModel.Of(process),
             capabilities = new { modalities, ocr = false },

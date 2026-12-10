@@ -1,0 +1,81 @@
+<Activity x:Class="TryCatch" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+    <x:Property Name="Caught" Type="OutArgument(x:Boolean)" />
+  </x:Members>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+<r:ReparoProcess DisplayName="Approve with a Try Catch" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+<r:ReparoProcess.Body>
+<uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="99989d65-75ea-4487-8133-cb05f6e159ed" Version="V2">
+  <uix:NApplicationCard.TargetApp>
+    <uix:TargetApp Arguments="--changed-ui" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+  </uix:NApplicationCard.TargetApp>
+  <uix:NApplicationCard.Body>
+    <ActivityAction x:TypeArguments="x:Object">
+      <ActivityAction.Argument>
+        <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+      </ActivityAction.Argument>
+      <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_1">
+<r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+<r:ReparoActivity.Body>
+<r:ReparoEvent DisplayName="Open request 104" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
+<r:ReparoEvent.Body>
+<uix:NClick DisplayName="Click 'Open request 104'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+  <uix:NClick.Target>
+    <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openrequest104' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe502" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+  </uix:NClick.Target>
+</uix:NClick>
+</r:ReparoEvent.Body>
+</r:ReparoEvent>
+<r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
+<r:ReparoEvent.Body>
+<TryCatch DisplayName="Try the Approve button" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+  <TryCatch.Try>
+<uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="2" Version="V5">
+  <uix:NClick.Target>
+    <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe501" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+  </uix:NClick.Target>
+</uix:NClick>
+  </TryCatch.Try>
+  <TryCatch.Catches>
+    <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_1">
+      <ActivityAction x:TypeArguments="s:Exception">
+        <ActivityAction.Argument>
+          <DelegateInArgument x:TypeArguments="s:Exception" Name="exception" />
+        </ActivityAction.Argument>
+        <Assign DisplayName="Note the catch" sap2010:WorkflowViewState.IdRef="Assign_1">
+          <Assign.To>
+            <OutArgument x:TypeArguments="x:Boolean">[Caught]</OutArgument>
+          </Assign.To>
+          <Assign.Value>
+            <InArgument x:TypeArguments="x:Boolean">[True]</InArgument>
+          </Assign.Value>
+        </Assign>
+      </ActivityAction>
+    </Catch>
+  </TryCatch.Catches>
+</TryCatch>
+</r:ReparoEvent.Body>
+</r:ReparoEvent>
+</r:ReparoActivity.Body>
+</r:ReparoActivity>
+      </Sequence>
+    </ActivityAction>
+  </uix:NApplicationCard.Body>
+</uix:NApplicationCard>
+</r:ReparoProcess.Body>
+</r:ReparoProcess>
+</Activity>

@@ -9,6 +9,7 @@ public sealed class Run
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
+    private readonly HashSet<string> notRecoverable = new();
     private bool handedOver;
     private RecoveryEnd? recovery;
     private ResumePoint? resumePoint;
@@ -22,16 +23,37 @@ public sealed class Run
         this.log = log;
     }
 
-    public Func<CancellationToken, Task>? RecoveryOf(string eventId)
+    public Func<CancellationToken, Task>? RecoveryOf(string eventId, Failure failure)
     {
         // The definition doesn't look inside every UiPath activity, such as a Switch.
-        if (reparo is null || handedOver || process.ParentOf(eventId) is not { } activity)
+        if (reparo is null || process.ParentOf(eventId) is not { } activity)
         {
             return null;
         }
 
+        if (RefusalOf(failure, activity, eventId) is { } refusal)
+        {
+            RecoveryLog(activity, eventId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
+            return null;
+        }
+
+        // Only a UI failure gets past the refusals, and every UI failure has its error.
+        var error = failure.Error!;
         handedOver = true;
-        return cancellation => RecoverAsync(reparo, activity, eventId, cancellation);
+        return cancellation => RecoverAsync(reparo, activity, eventId, error, cancellation);
+    }
+
+    // An Activity or Event says so each time it starts, since its expression may give another answer in another pass.
+    public void SetRecoverable(string blockId, bool recoverable)
+    {
+        if (recoverable)
+        {
+            notRecoverable.Remove(blockId);
+        }
+        else
+        {
+            notRecoverable.Add(blockId);
+        }
     }
 
     public NextStep StepFor(string blockId)
@@ -105,19 +127,31 @@ public sealed class Run
         RecoveryEnding.SessionLost => Outcome.Local,
     };
 
-    private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, CancellationToken cancellation)
+    private string? RefusalOf(Failure failure, BlockDefinition activity, string eventId) => failure.Kind switch
+    {
+        FailureKind.ProcessBug => "it is a Process bug",
+        FailureKind.InfrastructureFailure => "it is an Infrastructure failure",
+        FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
+        FailureKind.UiFailure when notRecoverable.Contains(eventId) => "the Event is not recoverable",
+        FailureKind.UiFailure when handedOver => "the run already had its one Recovery",
+        FailureKind.UiFailure => null,
+    };
+
+    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId) =>
+        (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId})");
+
+    private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, UiError error, CancellationToken cancellation)
     {
         var failedEvent = activity.Blocks.First(block => block.Id == eventId);
-        var ids = $"case_id={CaseId}, activity_id={activity.Id}, event_id={eventId}";
-        void Log(TraceEventType level, string message) => log(level, $"[Reparo.recovery] {message} ({ids})");
+        var recoveryLog = RecoveryLog(activity, eventId);
 
-        Log(TraceEventType.Information, "UI failure handed to Reparo");
+        recoveryLog(TraceEventType.Information, "UI failure handed to Reparo");
         Modalities? modalities = null;
         try
         {
-            modalities = startModalities(Log);
-            var payload = Payload.Of(process, activity, failedEvent, CaseId, modalities.Names);
-            recovery = await client.RecoverAsync(payload, modalities, Log, cancellation).ConfigureAwait(false);
+            modalities = startModalities(recoveryLog);
+            var payload = Payload.Of(process, activity, failedEvent, error, CaseId, modalities.Names);
+            recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -126,23 +160,23 @@ public sealed class Run
         catch (Exception exception)
         {
             // However the client breaks, the author's handlers must still get the original exception.
-            Log(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
+            recoveryLog(TraceEventType.Warning, $"No Recovery: {exception.GetType().Name}");
             recovery = new(RecoveryEnding.Unavailable);
             return;
         }
         finally
         {
             // A key Reparo left down would stay down for the rest of the run, and for the user after it.
-            modalities?.Release(Log);
+            modalities?.Release(recoveryLog);
         }
 
         if (recovery is { Ending: RecoveryEnding.Recovered, Done: { } done })
         {
-            Follow(done, eventId, Log);
+            Follow(done, eventId, recoveryLog);
         }
         else if (recovery.Ending == RecoveryEnding.Failed)
         {
-            Log(TraceEventType.Warning, "Reparo did not recover the UI");
+            recoveryLog(TraceEventType.Warning, "Reparo did not recover the UI");
         }
     }
 

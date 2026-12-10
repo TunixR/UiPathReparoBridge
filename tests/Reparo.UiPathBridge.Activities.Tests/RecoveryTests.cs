@@ -1,8 +1,9 @@
 using System.Activities;
+using System.Activities.Expressions;
 using System.Activities.Statements;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
-using UiPath.Core.Activities;
+using UiPath.Core;
 using UiPath.UIAutomationNext.Exceptions;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
@@ -100,6 +101,37 @@ public class RecoveryTests
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
         reparo.Received(1).ReportAsync("recovery-1", false);
         Assert.Equal("[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", OutcomeLine());
+    }
+
+    public static TheoryData<string> OptedOut => new() { "Activity", "Event" };
+
+    [Theory]
+    [MemberData(nameof(OptedOut))]
+    public void AUiFailureWhereRecoverableGivesFalseIsNeverHandedOver(string block)
+    {
+        var no = new InArgument<bool>(new LambdaValue<bool>(_ => false));
+        if (block == "Activity")
+        {
+            ((ReparoActivity)process.Body[0]).Recoverable = no;
+        }
+        else
+        {
+            approve.Recoverable = no;
+        }
+
+        Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public void AProcessBugInAnEventIsNeverHandedOver()
+    {
+        var bug = StandIn.Of("UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < UiPath.UIAutomationNext.Exceptions.UiAutomationException");
+        var failing = new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => throw bug) } } } } };
+
+        Assert.Same(bug, Record.Exception(() => CompiledWorkflow.Run(failing, reparo: reparo, logged: logged)));
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+        Assert.Contains(logged, line => line.StartsWith("[Reparo.recovery] Not handed to Reparo: it is a Process bug", StringComparison.Ordinal));
     }
 
     [Fact]

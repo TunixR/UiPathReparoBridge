@@ -20,6 +20,8 @@ public class RunTests
         },
     });
 
+    private static readonly Failure ElementMissing = new(FailureKind.UiFailure, new(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException)."));
+
     private readonly ScriptedReparo reparo = new();
     private readonly FakeModality vision = new();
     private readonly List<string> logged = new();
@@ -30,7 +32,7 @@ public class RunTests
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
 
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
 
         Assert.Equal(NextStep.RunFromStart, run.StepFor(Failed));
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
@@ -57,7 +59,7 @@ public class RunTests
         reparo.Answer = answer;
         var run = NewRun();
 
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
     }
@@ -89,7 +91,7 @@ public class RunTests
         if (answer is not null)
         {
             reparo.Answer = answer;
-            await run.RecoveryOf(Failed)!(default);
+            await run.RecoveryOf(Failed, ElementMissing)!(default);
         }
 
         await run.EndAsync(end);
@@ -104,7 +106,7 @@ public class RunTests
         reparo.RecoveryThrows = new InvalidOperationException();
         var run = NewRun();
 
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
         await run.EndAsync(RunEnd.Failure);
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
@@ -121,7 +123,7 @@ public class RunTests
         reparo.RecoveryThrows = end == "client threw" ? new InvalidOperationException() : null;
         var run = NewRun();
 
-        await run.RecoveryOf(Failed)!(new CancellationToken(canceled: end == "canceled"));
+        await run.RecoveryOf(Failed, ElementMissing)!(new CancellationToken(canceled: end == "canceled"));
 
         Assert.Equal(1, vision.Released);
     }
@@ -131,7 +133,7 @@ public class RunTests
     {
         var run = new Run(Process, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
 
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
         await run.EndAsync(RunEnd.Failure);
 
         Assert.Empty(reparo.Payloads);
@@ -142,7 +144,7 @@ public class RunTests
     [Fact]
     public void AnEventMissingFromTheDefinitionIsNotHandedOver()
     {
-        Assert.Null(NewRun().RecoveryOf("Main-ReparoEvent_9"));
+        Assert.Null(NewRun().RecoveryOf("Main-ReparoEvent_9", ElementMissing));
     }
 
     [Fact]
@@ -150,9 +152,73 @@ public class RunTests
     {
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
 
-        Assert.Null(run.RecoveryOf(Failed));
+        Assert.Null(run.RecoveryOf(Failed, ElementMissing));
+        Assert.Equal($"Information [Reparo.recovery] Not handed to Reparo: the run already had its one Recovery {Where}", logged.Last());
+    }
+
+    public static TheoryData<FailureKind, string> KindsReparoNeverGets => new()
+    {
+        { FailureKind.ProcessBug, "it is a Process bug" },
+        { FailureKind.InfrastructureFailure, "it is an Infrastructure failure" },
+    };
+
+    [Theory]
+    [MemberData(nameof(KindsReparoNeverGets))]
+    public void OnlyAUiFailureIsHandedOver(FailureKind kind, string reason)
+    {
+        var run = NewRun();
+
+        Assert.Null(run.RecoveryOf(Failed, new Failure(kind)));
+        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
+    }
+
+    public static TheoryData<bool, bool, string> NotRecoverable => new()
+    {
+        { false, true, "Activity 'Approve the request' is not recoverable" },
+        { true, false, "the Event is not recoverable" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotRecoverable))]
+    public void AnEventCantOptBackInInsideAnActivityThatOptedOut(bool activity, bool failedEvent, string reason)
+    {
+        var run = NewRun();
+        run.SetRecoverable("Main-ReparoActivity_1", activity);
+        run.SetRecoverable(Failed, failedEvent);
+
+        Assert.Null(run.RecoveryOf(Failed, ElementMissing));
+        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
+    }
+
+    [Fact]
+    public void AnActivityThatStartsAgainRecoverableHandsOverAgain()
+    {
+        var run = NewRun();
+        run.SetRecoverable("Main-ReparoActivity_1", false);
+        run.SetRecoverable("Main-ReparoActivity_1", true);
+
+        Assert.NotNull(run.RecoveryOf(Failed, ElementMissing));
+    }
+
+    public static TheoryData<ErrorCode, string> Codes => new()
+    {
+        { ErrorCode.UiElementTimeout, "UiElementTimeout" },
+        { ErrorCode.UiElementAmbiguous, "UiElementAmbiguous" },
+        { ErrorCode.UiActionFailed, "UiActionFailed" },
+        { ErrorCode.ExpectationNotMet, "ExpectationNotMet" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Codes))]
+    public async Task ReparoGetsTheFailuresCodeAndDescription(ErrorCode code, string sent)
+    {
+        await NewRun().RecoveryOf(Failed, new Failure(FailureKind.UiFailure, new(code, "A UI action in this Event failed (PopupDetectedException).")))!(default);
+
+        var failed = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement.GetProperty("errored_act");
+        Assert.Equal(sent, failed.GetProperty("error_code").GetString());
+        Assert.Equal("A UI action in this Event failed (PopupDetectedException).", failed.GetProperty("error_description").GetString());
     }
 
     public static TheoryData<Exception> ReportFailures => new() { new HttpRequestException(), new TaskCanceledException() };
@@ -163,7 +229,7 @@ public class RunTests
     {
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
         reparo.ReportThrows = failure;
 
         await run.EndAsync(RunEnd.ReachedEnd);
@@ -181,7 +247,7 @@ public class RunTests
     [Fact]
     public async Task ReparoGetsWhatFailedAndTheModelOfTheProcess()
     {
-        await NewRun().RecoveryOf(Failed)!(default);
+        await NewRun().RecoveryOf(Failed, ElementMissing)!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
         Assert.Equal(2, payload.GetProperty("contract_version").GetInt32());
@@ -213,7 +279,7 @@ public class RunTests
         reparo.Says = (TraceEventType.Warning, "Reparo sent a message the Bridge doesn't know (news); skipped");
         var run = NewRun();
 
-        await run.RecoveryOf(Failed)!(default);
+        await run.RecoveryOf(Failed, ElementMissing)!(default);
         await run.EndAsync(RunEnd.ReachedEnd);
 
         Assert.Equal(

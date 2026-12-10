@@ -11,6 +11,7 @@
     <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" PrivateAssets="all" />
     <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" PrivateAssets="all" />
     <ProjectReference Include="../Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" PrivateAssets="all" />
+    <InternalsVisibleTo Include="Reparo.UiPathBridge.Activities.Tests" />
   </ItemGroup>
   <Target Name="PackCore">
     <ItemGroup>
