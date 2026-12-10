@@ -17,6 +17,7 @@ public sealed class ReparoEvent : ReparoBlock
     {
         var (run, ids) = CurrentRun.Of(context);
         run.SetRecoverable(ids.Of(this), Recoverable.Get(context));
+        context.GetExtension<UiTracker>().Watch(this, run.EnterEvent());
         base.Execute(context);
     }
 
@@ -25,9 +26,15 @@ public sealed class ReparoEvent : ReparoBlock
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
         var (run, ids) = CurrentRun.Of(context);
-        if (FailureTypes.Of(exception) is { } failure && run.RecoveryOf(ids.Of(this), failure) is { } recovery)
+        if (FailureTypes.Of(exception) is { } failure && run.RecoveryOf(ids.Of(this), failure, context.GetExtension<UiTracker>().Application()) is { } recovery)
         {
             HoldFailure(context, exception, child, recovery);
         }
+    }
+
+    private protected override void Completing(NativeActivityContext context)
+    {
+        var (run, ids) = CurrentRun.Of(context);
+        run.CloseEvent(ids.Of(this), DateTimeOffset.UtcNow);
     }
 }

@@ -20,7 +20,9 @@ internal sealed class CompiledWorkflow : Activity
         string file = "Main.xaml",
         Dictionary<object, string>? idRefs = null,
         IRecoveryClient? reparo = null,
-        List<string>? logged = null)
+        List<string>? logged = null,
+        string? foreground = null,
+        ReadElementState? states = null)
     {
         var runtime = Substitute.For<IExecutorRuntime>();
         runtime.When(robot => robot.LogMessage(Arg.Any<LogMessage>())).Do(call => logged?.Add(call.Arg<LogMessage>().Message));
@@ -30,6 +32,8 @@ internal sealed class CompiledWorkflow : Activity
         invoker.Extensions.Add(runtime);
         invoker.Extensions.Add(reparo ?? Substitute.For<IRecoveryClient>());
         invoker.Extensions.Add((StartModalities)(_ => new Modalities()));
+        invoker.Extensions.Add((ForegroundApplication)(() => foreground));
+        invoker.Extensions.Add(states ?? (_ => null));
         invoker.Invoke();
     }
 }

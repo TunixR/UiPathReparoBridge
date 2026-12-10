@@ -1,0 +1,271 @@
+using System.Activities;
+using System.Activities.Expressions;
+using System.Activities.Statements;
+using System.Data;
+using Stopwatch = System.Diagnostics.Stopwatch;
+using System.Globalization;
+using System.Security;
+using System.Text.Json;
+using NSubstitute;
+using Reparo.UiPathBridge.Core;
+using UiPath.UIAutomationNext;
+using UiPath.UIAutomationNext.Activities;
+using UiPath.UIAutomationNext.Exceptions;
+using Classic = UiPath.Core.Activities;
+
+namespace Reparo.UiPathBridge.Activities.Tests;
+
+public class UiLogTests
+{
+    private const string Window = "<wnd app='spendapp.exe' title='Spending requests' />";
+    private const string Reason = "<wnd aaname='Decision' /><wnd ctrlname='Reason' />";
+
+    private readonly IRecoveryClient reparo = Substitute.For<IRecoveryClient>();
+    private readonly ReparoEvent first = new() { DisplayName = "Write the reason" };
+    private readonly ReparoEvent failing = new()
+    {
+        DisplayName = "Confirm the approval",
+        Body = new NTypeInto { Target = new() { FriendlyName = "'Approver'" }, Text = Computed("The Robot"), Fails = new NodeNotFoundException() },
+    };
+
+    private ReadElementState states = _ => null;
+    private JsonElement payload;
+    private readonly List<string> log = new();
+    private Activity? betweenTheEvents;
+    private int passes;
+
+    public UiLogTests() =>
+        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        {
+            payload = JsonDocument.Parse(call.ArgAt<string>(0)).RootElement;
+            return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+        });
+
+    [Fact]
+    public void TheUiLogSaysWhatAUiPathActivityDidAndTheErroredActivityWhatFailed()
+    {
+        var started = DateTime.UtcNow.AddMilliseconds(-1);
+
+        var logged = TheLoggedEvent(new Sequence
+        {
+            Activities = { new NTypeInto { Target = new() { FriendlyName = "'Reason'", ScopeSelectorArgument = Window, FullSelectorArgument = Reason }, Text = Computed("Over budget") } },
+        });
+
+        var at = DateTime.ParseExact(logged["timestamp"]!, "yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+        Assert.InRange(at, started, DateTime.UtcNow);
+        Assert.Equal(
+            ("Main-ReparoEvent_1", "type_into", "Spending requests", "Over budget", "'Reason'", "Decision"),
+            (logged["model_event_id"], logged["action_type"], logged["application"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
+        var errored = payload.GetProperty("errored_act");
+        Assert.Equal(
+            ("2", "type_into", "The Robot", "Spending requests"),
+            (errored.GetProperty("event_id").GetString(), errored.GetProperty("action_type").GetString(), errored.GetProperty("input").GetString(), errored.GetProperty("application").GetString()));
+    }
+
+    [Fact]
+    public void AClassicUiPathActivityIsKnownByItsSelector()
+    {
+        var click = new Classic.Click
+        {
+            Target = new() { Selector = "<wnd app='spendapp.exe' /><wnd aaname='Decision' /><ctrl name='Approve' role='push button' />" },
+            ClickType = UiPath.Core.ClickType.CLICK_DOUBLE,
+        };
+
+        var logged = TheLoggedEvent(click);
+
+        Assert.Equal(("click", "CLICK_DOUBLE", "Approve", "Decision"), (logged["action_type"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
+    }
+
+    [Fact]
+    public void ASelectorTheAuthorComputesIsSentAsTheExpressionTheyWrote()
+    {
+        var selector = new WrittenExpression { ExpressionText = "\"<ctrl name='\" + requester + \"' />\"" };
+
+        var logged = TheLoggedEvent(new Classic.Click { Target = new() { Selector = new InArgument<string>(selector) } });
+
+        Assert.Equal(("\"<ctrl name='\" + requester + \"' />\"", "root"), (logged["ui_element_target"], logged["ui_group"]));
+    }
+
+    [Fact]
+    public void AReadIsLoggedWithWhatItReadAndACheckNever()
+    {
+        var budget = new Variable<string>();
+
+        var logged = TheLoggedEvent(new Sequence
+        {
+            Variables = { budget },
+            Activities =
+            {
+                new NGetText { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='RemainingBudget' />" }, TextString = budget, Reads = "12 EUR" },
+                new NCheckState { Target = new() { FriendlyName = "'Approve'" } },
+            },
+        });
+
+        Assert.Equal(
+            ("get_text", Window + "<wnd ctrlname='RemainingBudget' />", "root", "12 EUR", "12 EUR"),
+            (logged["action_type"], logged["ui_element_target"], logged["ui_group"], logged["previous_state"], logged["current_state"]));
+    }
+
+    [Fact]
+    public void AUiPathActivityThatFillsAnInOutArgumentIsARead()
+    {
+        var requests = new Variable<DataTable>();
+
+        var logged = TheLoggedEvent(new Sequence
+        {
+            Variables = { requests },
+            Activities = { new Classic.ExtractData { Target = new() { Selector = "<webctrl tag='TABLE' />" }, DataTable = requests } },
+        });
+
+        Assert.Equal(("extract_data", "Request,Amount\n104,12.5\n105,7"), (logged["action_type"], logged["current_state"]));
+    }
+
+    [Fact]
+    public void WhatAUiPathActivityIsBuiltFromIsNotLogged()
+    {
+        var logged = TheLoggedEvent(new Classic.SetValue { Target = new() { Selector = "<wnd aaname='Decision' /><wnd aaname='Reason' />" }, Text = "Over budget" });
+
+        Assert.Equal(("set_value", "Over budget", "Reason"), (logged["action_type"], logged["input"], logged["ui_element_target"]));
+    }
+
+    [Fact]
+    public void AFailureTheAuthorHandledNeverShowsAndItsFallbackIsTheEventsOneAction()
+    {
+        var fallback = new TryCatch
+        {
+            Try = new NClick { Target = new() { FriendlyName = "'Approve'" }, Fails = new InvalidOperationException() },
+            Catches = { new Catch<InvalidOperationException> { Action = new() { Handler = new NClick { Target = new() { Text = "Approve anyway" }, ClickType = NClickType.Double } } } },
+        };
+
+        var logged = TheLoggedEvent(fallback);
+
+        Assert.Equal(("click", "Double", "Approve anyway"), (logged["action_type"], logged["input"], logged["ui_element_target"]));
+        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public void AnActionThatRunsAgainIsStillTheEventsOneAction()
+    {
+        var logged = TheLoggedEvent(new DoWhile { Body = new NClick { Target = new() { FriendlyName = "'Approve'" } }, Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+
+        Assert.Equal("click", logged["action_type"]);
+    }
+
+    [Fact]
+    public void SecureTextIsNeverRead()
+    {
+        var password = new SecureString();
+        password.AppendChar('x');
+
+        var logged = TheLoggedEvent(new NTypeInto { Target = new() { FriendlyName = "'Password'" }, SecureText = new LambdaValue<SecureString>(_ => password) });
+
+        Assert.Equal(("type_into", "***"), (logged["action_type"], logged["input"]));
+    }
+
+    [Fact]
+    public void AnActionIsLoggedWithItsElementsStateBeforeAndAfterIt()
+    {
+        var status = "Open";
+        states = _ => status;
+
+        var logged = TheLoggedEvent(new NClick { Target = new() { FriendlyName = "'Approve'" }, Does = () => status = "Approved" });
+
+        Assert.Equal(("Open", "Approved"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    public static TheoryData<string> StatesNobodyCanRead => new() { "throws", "never answers" };
+
+    [Theory]
+    [MemberData(nameof(StatesNobodyCanRead))]
+    public void AStateThatCannotBeReadGivesAPlaceholderAndHoldsTheActionHalfASecondAtMost(string read)
+    {
+        using var testEnded = new ManualResetEventSlim();
+        states = _ => read == "throws" ? throw new InvalidOperationException() : testEnded.Wait(TimeSpan.FromSeconds(30)).ToString();
+        var clock = Stopwatch.StartNew();
+
+        var logged = TheLoggedEvent(new NClick { Target = new() { FriendlyName = "'Approve'" } });
+
+        testEnded.Set();
+        Assert.Equal(("[Previous state unavailable]", "[Current state unavailable]"), (logged["previous_state"], logged["current_state"]));
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
+    public void TwoUiActionsThatSucceedInOneEventAreAProcessBugThatReparoNeverGets()
+    {
+        first.Body = new Sequence
+        {
+            Activities = { new NClick { Target = new() { FriendlyName = "'Approve'" } }, new NTypeInto { Target = new() { FriendlyName = "'Reason'" }, Text = "Over budget" } },
+        };
+
+        Assert.Throws<ProcessBugException>(Run);
+
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public void OutsideAnEventNoUiPathActivityWaitsForItsElementsStateToBeRead()
+    {
+        var read = new List<string>();
+        states = activity =>
+        {
+            read.Add(activity.TypeName);
+            return null;
+        };
+        betweenTheEvents = new NClick { Target = new() { FriendlyName = "'Refresh'" } };
+
+        TheLoggedEvent(new NCheckState { Target = new() { FriendlyName = "'Approve'" } });
+
+        Assert.Equal(new[] { "NTypeInto" }, read);
+    }
+
+    [Fact]
+    public void AUiPathActivityThatCannotBeReadIsLeftOutAndTheRunGoesOn()
+    {
+        var logged = TheLoggedEvent(new DoWhile { Body = new Unreadable(), Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+
+        Assert.Equal("none", logged["action_type"]);
+        Assert.Equal(
+            "[Reparo.run] The UI log misses a UiPath activity that couldn't be read: TargetInvocationException (case_id=1)",
+            Assert.Single(log, line => line.Contains("UI log", StringComparison.Ordinal)));
+    }
+
+    private bool OneMorePass() => ++passes < 2;
+
+    private static InArgument<string> Computed(string text) => new LambdaValue<string>(_ => text);
+
+    private Dictionary<string, string?> TheLoggedEvent(Activity body)
+    {
+        first.Body = body;
+        Assert.Throws<NodeNotFoundException>(Run);
+        return Assert.Single(payload.GetProperty("ui_log").EnumerateArray()).Deserialize<Dictionary<string, string?>>()!;
+    }
+
+    private void Run()
+    {
+        var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, betweenTheEvents ?? new Sequence(), failing } };
+        var idRefs = new Dictionary<object, string> { [activity] = "ReparoActivity_1", [first] = "ReparoEvent_1", [failing] = "ReparoEvent_2" };
+        var process = new ReparoProcess { Body = { activity } };
+        CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: log, foreground: "Spending requests", states: states);
+    }
+
+    private sealed class Unreadable : CodeActivity
+    {
+        public static object Target => throw new InvalidOperationException();
+
+        protected override void Execute(CodeActivityContext context)
+        {
+        }
+    }
+
+    private sealed class WrittenExpression : CodeActivity<string>, ITextExpression
+    {
+        public string ExpressionText { get; init; } = "";
+
+        public string Language => "VB";
+
+        public System.Linq.Expressions.Expression GetExpressionTree() => throw new NotSupportedException();
+
+        protected override string Execute(CodeActivityContext context) => "<ctrl name='Ana' />";
+    }
+}

@@ -10,6 +10,9 @@ public sealed class Run
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
     private readonly HashSet<string> notRecoverable = new();
+    private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
+    private readonly List<LoggedEvent> uiLog = new();
+    private EventPerformance performance = new();
     private bool handedOver;
     private RecoveryEnd? recovery;
     private ResumePoint? resumePoint;
@@ -21,16 +24,48 @@ public sealed class Run
         this.reparo = reparo;
         this.startModalities = startModalities;
         this.log = log;
+        events = process.Blocks.Prepend(process)
+            .SelectMany(parent => parent.Arms.SelectMany(arm => arm).Where(child => child.Shape == Shape.Event).Select(child => (Activity: parent, Event: child)))
+            .ToDictionary(found => found.Event.Id);
     }
 
-    public Func<CancellationToken, Task>? RecoveryOf(string eventId, Failure failure)
+    /// <summary>Starts a performance of an Event, to be told what the Event's UiPath UI activities do.</summary>
+    public EventPerformance EnterEvent()
     {
-        // The definition doesn't look inside every UiPath activity, such as a Switch.
-        if (reparo is null || process.ParentOf(eventId) is not { } activity)
+        performance = new();
+        return performance;
+    }
+
+    /// <summary>Adds the Event that ran to its end to the UI log. Throws when more than one of its UI actions succeeded.</summary>
+    public void CloseEvent(string eventId, DateTimeOffset at)
+    {
+        // The definition doesn't look inside every UiPath activity, such as a Switch. And a Continuation that goes on
+        // elsewhere completes the failed Event without running it to its end.
+        if (resumePoint is not null || !events.TryGetValue(eventId, out var closed))
+        {
+            return;
+        }
+
+        if (performance.TwoActions is { } actions)
+        {
+            throw new ProcessBugException($"Event '{closed.Event.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. An Event holds one UI action: give each its own Reparo Event.");
+        }
+
+        uiLog.Add(new(closed.Activity, closed.Event, performance.Logged, at));
+    }
+
+    /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
+    public void MissedUiPathActivity(Exception exception) =>
+        log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={CaseId})");
+
+    public Func<CancellationToken, Task>? RecoveryOf(string eventId, Failure failure, string? application)
+    {
+        if (reparo is null || !events.TryGetValue(eventId, out var failed))
         {
             return null;
         }
 
+        var activity = failed.Activity;
         if (RefusalOf(failure, activity, eventId) is { } refusal)
         {
             RecoveryLog(activity, eventId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
@@ -38,9 +73,9 @@ public sealed class Run
         }
 
         // Only a UI failure gets past the refusals, and every UI failure has its error.
-        var error = failure.Error!;
+        var errored = new ErroredActivity(activity, failed.Event, performance.Attempt, application, failure.Error!);
         handedOver = true;
-        return cancellation => RecoverAsync(reparo, activity, eventId, error, cancellation);
+        return cancellation => RecoverAsync(reparo, errored, cancellation);
     }
 
     // An Activity or Event says so each time it starts, since its expression may give another answer in another pass.
@@ -69,6 +104,7 @@ public sealed class Run
         }
 
         resumePoint = null;
+        performance.StartOver();
         return NextStep.RunFromStart;
     }
 
@@ -140,17 +176,17 @@ public sealed class Run
     private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId) =>
         (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId})");
 
-    private async Task RecoverAsync(IRecoveryClient client, BlockDefinition activity, string eventId, UiError error, CancellationToken cancellation)
+    private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
-        var failedEvent = activity.Blocks.First(block => block.Id == eventId);
-        var recoveryLog = RecoveryLog(activity, eventId);
+        var eventId = errored.Event.Id;
+        var recoveryLog = RecoveryLog(errored.Activity, eventId);
 
         recoveryLog(TraceEventType.Information, "UI failure handed to Reparo");
         Modalities? modalities = null;
         try
         {
             modalities = startModalities(recoveryLog);
-            var payload = Payload.Of(process, activity, failedEvent, error, CaseId, modalities.Names);
+            var payload = Payload.Of(process, uiLog, errored, CaseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -197,7 +233,7 @@ public sealed class Run
     {
         { ProcessFinished: true } => null,
         { EventId: null } => "it names no Event",
-        _ when !process.Blocks.Any(block => block.Shape == Shape.Event && block.Id == done.EventId) => "it names an Event this Process doesn't have",
+        _ when !events.ContainsKey(done.EventId) => "it names an Event this Process doesn't have",
         { LoopIteration.Count: > 0 } => "it gives loop passes for an Event in no loop",
         _ when done.EventId != failedEventId => "the Bridge can only run the failed Event again",
         _ => null,

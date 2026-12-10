@@ -1,10 +1,13 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace Reparo.UiPathBridge.Core;
 
 internal static class Payload
 {
-    public static string Of(BlockDefinition process, BlockDefinition activity, BlockDefinition failedEvent, UiError error, string caseId, IReadOnlyList<string> modalities) =>
+    private const string NoUiActivity = "none";
+
+    public static string Of(BlockDefinition process, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
             contract_version = 2,
@@ -12,23 +15,41 @@ internal static class Payload
             platform = "uipath",
             os = "Windows",
             variables = new { },
-            ui_log = Array.Empty<object>(),
+            ui_log = uiLog.Select((logged, index) => new
+            {
+                case_id = caseId,
+                activity_id = logged.Activity.Id,
+                activity_name = logged.Activity.Name,
+                event_id = Number(index + 1),
+                event_name = logged.Event.Name,
+                model_event_id = logged.Event.Id,
+                action_type = logged.Did?.ActionType ?? NoUiActivity,
+                application = logged.Did?.Application,
+                input = logged.Did?.Input,
+                ui_element_target = logged.Did?.Target,
+                ui_group = logged.Did?.Group,
+                timestamp = (logged.Did?.At ?? logged.ClosedAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+                previous_state = logged.Did?.PreviousState,
+                current_state = logged.Did?.CurrentState,
+            }),
             errored_act = new
             {
                 case_id = caseId,
-                activity_id = activity.Id,
-                activity_name = activity.Name,
-                event_id = "1",
-                event_name = failedEvent.Name,
-                model_event_id = failedEvent.Id,
-                action_type = "none",
-                application = (string?)null,
-                input = (string?)null,
-                error_code = error.Code.ToString(),
-                error_description = error.Description,
+                activity_id = errored.Activity.Id,
+                activity_name = errored.Activity.Name,
+                event_id = Number(uiLog.Count + 1),
+                event_name = errored.Event.Name,
+                model_event_id = errored.Event.Id,
+                action_type = errored.Attempt?.ActionType ?? NoUiActivity,
+                application = errored.Application,
+                input = errored.Attempt?.Input,
+                error_code = errored.Error.Code.ToString(),
+                error_description = errored.Error.Description,
             },
             model = BpmnModel.Of(process),
             capabilities = new { modalities, ocr = false },
-            recovery_task = activity.Name,
+            recovery_task = errored.Activity.Name,
         });
+
+    private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
 }
