@@ -117,7 +117,8 @@ For example, the same thrown failure calls the handler at these levels:
   application ends in the wrong state. Your own Throw is a Process bug, and Reparo never sees it.
 - **Turn on Healing Agent.** It repairs a target before the failure reaches Reparo.
 - **ContinueOnError hides failures.** An activity with ContinueOnError True never fails, so Reparo never sees it,
-  and the Event goes on as if it had succeeded.
+  and the Event goes on as if it had succeeded. The UI log Reparo gets shows a Modern activity only when it found
+  its element, and never shows a Classic one, as the Bridge can't tell whether it failed.
 - **Keep a Try Catch inside the Event, around one action.** A Try Catch around several Activities gets a UI failure
   only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
   inside it.

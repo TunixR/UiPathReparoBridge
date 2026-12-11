@@ -101,8 +101,8 @@ async def test_reparo_gets_the_ui_log_of_the_run_up_to_its_failure(
         "input": None,
         "ui_element_target": WINDOW_SELECTOR + "<wnd ctrlname='Openrequest104' />",
         "ui_group": "root",
-        "previous_state": "[Previous state unavailable]",
-        "current_state": "[Current state unavailable]",
+        "previous_state": "Open request 104",
+        "current_state": "Open request 104",
     }
     errored = payload["errored_act"]
     assert (errored["event_id"], errored["action_type"], errored["input"]) == ("2", "click", None)

@@ -34,7 +34,10 @@ namespace UiPath.UIAutomationNext.Activities
     {
         public TargetAnchorable? Target { get; set; }
 
-        public OutArgument<UiElement>? OutUiElement { get; set; }
+        // UiPath sets it whether or not the author uses it.
+        public OutArgument<UiElement>? OutUiElement { get; set; } = new();
+
+        public InArgument<bool>? ContinueOnError { get; set; }
 
         internal Exception? Fails { get; set; }
 
@@ -61,11 +64,17 @@ namespace UiPath.UIAutomationNext.Activities
         {
             if (Fails is not null)
             {
+                if (ContinueOnError?.Get(context) == true)
+                {
+                    return;
+                }
+
                 throw Fails;
             }
 
             Does?.Invoke();
             Perform(context);
+            OutUiElement?.Set(context, UiElement.At(Target?.ScopeSelectorArgument?.Get(context) + Target?.FullSelectorArgument?.Get(context))!);
         }
 
         protected virtual void Perform(NativeActivityContext context)

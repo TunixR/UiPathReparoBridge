@@ -1,0 +1,88 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="Decide on a spending request" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Body>
+      <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="99989d65-75ea-4487-8133-cb05f6e159ed" Version="V2">
+        <uix:NApplicationCard.TargetApp>
+          <uix:TargetApp Arguments="--decision" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+        </uix:NApplicationCard.TargetApp>
+        <uix:NApplicationCard.Body>
+          <ActivityAction x:TypeArguments="x:Object">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+            </ActivityAction.Argument>
+            <r:ReparoActivity DisplayName="Decide" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+              <r:ReparoActivity.Body>
+                <Sequence DisplayName="Events" sap2010:WorkflowViewState.IdRef="Sequence_1">
+                  <r:ReparoEvent DisplayName="Write the reason" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
+                    <r:ReparoEvent.Body>
+                      <uix:NTypeInto DisplayName="Type Into 'Reason'" sap2010:WorkflowViewState.IdRef="NTypeInto_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Text="Over budget" Timeout="5" Version="V5">
+                        <uix:NTypeInto.Target>
+                          <uix:TargetAnchorable ElementType="InputBox" FullSelectorArgument="&lt;wnd ctrlname='Reason' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe601" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NTypeInto.Target>
+                      </uix:NTypeInto>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Mark it urgent" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
+                    <r:ReparoEvent.Body>
+                      <uix:NClick DisplayName="Click 'Urgent'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5" ContinueOnError="True">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="CheckBox" FullSelectorArgument="&lt;wnd ctrlname='Urgent' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe602" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Clear the urgency" sap2010:WorkflowViewState.IdRef="ReparoEvent_6">
+                    <r:ReparoEvent.Body>
+                      <ui:Click DisplayName="Click 'Urgent' (Classic)" sap2010:WorkflowViewState.IdRef="Click_1" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+                        <ui:Click.Target>
+                          <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;&lt;wnd ctrlname='Urgent' /&gt;" TimeoutMS="5000" WaitForReady="INTERACTIVE" />
+                        </ui:Click.Target>
+                      </ui:Click>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Enter the PIN" sap2010:WorkflowViewState.IdRef="ReparoEvent_3">
+                    <r:ReparoEvent.Body>
+                      <uix:NTypeInto DisplayName="Type Into 'PIN'" sap2010:WorkflowViewState.IdRef="NTypeInto_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Text="4321" Timeout="5" Version="V5">
+                        <uix:NTypeInto.Target>
+                          <uix:TargetAnchorable ElementType="InputBox" FullSelectorArgument="&lt;wnd ctrlname='Pin' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe603" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NTypeInto.Target>
+                      </uix:NTypeInto>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Click what isn't there" sap2010:WorkflowViewState.IdRef="ReparoEvent_4">
+                    <r:ReparoEvent.Body>
+                      <uix:NClick DisplayName="Click 'Missing'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="1" Version="V5" ContinueOnError="True">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Missing' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe604" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                  <r:ReparoEvent DisplayName="Send the decision" sap2010:WorkflowViewState.IdRef="ReparoEvent_5">
+                    <r:ReparoEvent.Body>
+                      <uix:NClick DisplayName="Click 'Send'" sap2010:WorkflowViewState.IdRef="NClick_3" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Send' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe605" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                    </r:ReparoEvent.Body>
+                  </r:ReparoEvent>
+                </Sequence>
+              </r:ReparoActivity.Body>
+            </r:ReparoActivity>
+          </ActivityAction>
+        </uix:NApplicationCard.Body>
+      </uix:NApplicationCard>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

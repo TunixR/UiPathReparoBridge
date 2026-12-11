@@ -8,6 +8,8 @@ internal sealed class ProbeClick : IUiPathActivity
 
     public bool HasOutput => false;
 
+    public bool? FoundItsElement => true;
+
     public string? TextOf(string name) => null;
 
     public bool IsSet(string name) => false;

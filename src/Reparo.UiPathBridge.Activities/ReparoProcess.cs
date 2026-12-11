@@ -31,7 +31,7 @@ public sealed class ReparoProcess : ReparoContainer
         context.GetExtension<UiTracker>().Follow(
             root!,
             context.GetExtension<ForegroundApplication>() ?? ForegroundWindow.Application,
-            context.GetExtension<ReadElementState>() ?? (_ => null),
+            context.GetExtension<ReadElementState>() ?? ElementState.Read,
             run.MissedUiPathActivity);
         base.Execute(context);
 
