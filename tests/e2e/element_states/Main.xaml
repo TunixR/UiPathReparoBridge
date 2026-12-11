@@ -34,7 +34,7 @@
                   </r:ReparoEvent>
                   <r:ReparoEvent DisplayName="Mark it urgent" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
                     <r:ReparoEvent.Body>
-                      <uix:NClick DisplayName="Click 'Urgent'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+                      <uix:NClick DisplayName="Click 'Urgent'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5" ContinueOnError="True">
                         <uix:NClick.Target>
                           <uix:TargetAnchorable ElementType="CheckBox" FullSelectorArgument="&lt;wnd ctrlname='Urgent' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe602" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
                         </uix:NClick.Target>

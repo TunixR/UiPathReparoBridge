@@ -43,8 +43,9 @@ public static class UiPathActivities
         _ => UiPathActivityKind.Action,
     };
 
-    // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded.
-    public static bool MayHaveFailed(IUiPathActivity activity) => activity.TextOf("ContinueOnError") == bool.TrueString;
+    // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded. Only one that found
+    // its element surely didn't fail.
+    public static bool MayHaveFailed(IUiPathActivity activity) => activity.TextOf("ContinueOnError") == bool.TrueString && activity.FoundItsElement != true;
 
     public static string ActionTypeOf(IUiPathActivity activity)
     {

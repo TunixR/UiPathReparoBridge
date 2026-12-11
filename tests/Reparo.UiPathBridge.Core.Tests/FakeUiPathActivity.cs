@@ -4,6 +4,8 @@ internal sealed record FakeUiPathActivity(string TypeName, UiTarget? Target = nu
 {
     public Dictionary<string, string> Properties { get; init; } = new();
 
+    public bool? FoundItsElement => null;
+
     public static FakeUiPathActivity Modern(string typeName, string? friendlyName = null, string? selector = null, bool hasOutput = false) =>
         new(typeName, new ModernTarget(friendlyName, Text: null, selector), hasOutput);
 

@@ -65,6 +65,8 @@ namespace UiPath.Core.Activities
 
         public InArgument<ClickType>? ClickType { get; set; }
 
+        public InArgument<bool>? ContinueOnError { get; set; }
+
         protected override void CacheMetadata(CodeActivityMetadata metadata)
         {
             base.CacheMetadata(metadata);

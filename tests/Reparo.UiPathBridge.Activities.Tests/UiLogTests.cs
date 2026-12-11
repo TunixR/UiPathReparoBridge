@@ -144,17 +144,32 @@ public class UiLogTests
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
     }
 
-    public static TheoryData<string> ActivitiesThatContinueOnError => new() { "action", "read" };
+    public static TheoryData<string> ActivitiesThatMayHaveFailed => new() { "Modern action that failed", "Modern read that failed", "Classic action" };
 
     [Theory]
-    [MemberData(nameof(ActivitiesThatContinueOnError))]
-    public void AUiPathActivityThatContinuesOnErrorIsNeverLoggedAsItMayHaveFailed(string kind)
+    [MemberData(nameof(ActivitiesThatMayHaveFailed))]
+    public void AUiPathActivityThatContinuesOnErrorIsNeverLoggedWhenItMayHaveFailed(string kind)
     {
-        var logged = TheLoggedEvent(kind == "action"
-            ? new NClick { Target = new() { FriendlyName = "'Approve'" }, ContinueOnError = true, Fails = new NodeNotFoundException() }
-            : new NGetText { Target = new() { FriendlyName = "'Remaining budget'" }, ContinueOnError = true, Fails = new NodeNotFoundException() });
+        Activity activity = kind switch
+        {
+            "Modern action that failed" => new NClick { Target = new() { FriendlyName = "'Approve'" }, ContinueOnError = true, Fails = new NodeNotFoundException() },
+            "Modern read that failed" => new NGetText { Target = new() { FriendlyName = "'Remaining budget'" }, ContinueOnError = true, Fails = new NodeNotFoundException() },
+            _ => new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Approve' />" }, ContinueOnError = true },
+        };
+
+        var logged = TheLoggedEvent(activity);
 
         Assert.Equal("none", logged["action_type"]);
+    }
+
+    [Fact]
+    public void AModernUiPathActivityThatContinuesOnErrorAndOutputsItsElementSucceeded()
+    {
+        UiElement.Show(Window + "<wnd ctrlname='Urgent' />", ("aastate", "focusable"), ("text", "checked"));
+
+        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='Urgent' />" }, ContinueOnError = true });
+
+        Assert.Equal("click", logged["action_type"]);
     }
 
     [Fact]

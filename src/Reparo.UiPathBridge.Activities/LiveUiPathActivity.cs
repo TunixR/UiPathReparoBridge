@@ -55,6 +55,9 @@ internal sealed class LiveUiPathActivity : IUiPathActivity
 
     public object? Element => arguments.TryGetValue(ElementOutput, out var element) ? element : null;
 
+    // A Modern UiPath activity outputs the element it acted on, and only when it found it.
+    public bool? FoundItsElement => activity.GetType().GetProperty(ElementOutput) is null ? null : Element is not null;
+
     public string? SearchSelector => (UiPathTarget switch
     {
         (var target, Modern: true) => Known(target, ScopeSelector) is { } scope && Known(target, FullSelector) is { } full ? scope + full : null,
