@@ -1,15 +1,20 @@
 using System.Globalization;
 using Reparo.UiPathBridge.Core;
 
-const string Failed = "Main-ReparoEvent_1";
+const string Opened = "Main-ReparoEvent_1";
+const string Failed = "Main-ReparoEvent_2";
+var open = new BlockDefinition(Opened, "Open the request", Shape.Event, []);
 var approve = new BlockDefinition(Failed, "Confirm the approval", Shape.Event, []);
-var activity = new BlockDefinition("Main-ReparoActivity_1", "Approve the request", Shape.Sequence, [[approve]]);
+var activity = new BlockDefinition("Main-ReparoActivity_1", "Approve the request", Shape.Sequence, [[open, approve]]);
 var process = new BlockDefinition("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, [[activity]]);
 var limits = new RecoveryLimits(int.Parse(args[0], CultureInfo.InvariantCulture), Seconds(args[1]), args.Length > 2 ? Seconds(args[2]) : RecoveryLimits.Default.Deadline);
 var reparo = new RecoveryClient(new(Environment.GetEnvironmentVariable("REPARO_BASE_URL")!), Environment.GetEnvironmentVariable("REPARO_ROBOT_KEY")!, limits);
 var run = new Run(process, reparo, _ => new Modalities(new ProbeModality()), Log);
 
-await run.RecoveryOf(Failed, new(FailureKind.UiFailure, new(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).")))!(default);
+run.EnterEvent().ActionSucceeded("1.4", new ProbeClick(), stateBefore: "Pending", stateAfter: null, "Spending requests", DateTimeOffset.UtcNow);
+run.CloseEvent(Opened, DateTimeOffset.UtcNow);
+run.EnterEvent().Started(new ProbeClick());
+await run.RecoveryOf(Failed, new(FailureKind.UiFailure, new(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).")), "Spending requests")!(default);
 var recovered = run.StepFor(Failed) == NextStep.RunFromStart;
 await run.EndAsync(recovered ? RunEnd.ReachedEnd : RunEnd.Failure);
 return recovered ? 0 : 1;

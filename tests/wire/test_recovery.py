@@ -25,7 +25,7 @@ from fake_reparo import (
 
 PROBE = Path(__file__).parent / "Probe"
 SCREENSHOT_SIZE = (8, 6)
-FAILED_EVENT = "Main-ReparoEvent_1"
+FAILED_EVENT = "Main-ReparoEvent_2"
 OUTCOME_LINE = "[Reparo.run] The run ended: "
 
 
@@ -142,7 +142,11 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
     assert run.outcome == outcome
     assert not any("skipped" in line for line in run.lines)
     assert run.exit_code == (0 if success else 1)
-    assert len(reparo.payloads) == 1
+    [payload] = reparo.payloads
+    [logged] = payload["ui_log"]
+    assert (logged["event_id"], logged["action_type"], logged["ui_group"]) == ("1", "click", "Pending")
+    assert (logged["previous_state"], logged["current_state"]) == ("Pending", "[Current state unavailable]")
+    assert (payload["errored_act"]["event_id"], payload["errored_act"]["action_type"]) == ("2", "click")
     assert [report.body for report in reparo.reports] == [{"success": success}]
 
 

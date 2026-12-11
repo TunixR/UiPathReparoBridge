@@ -2,17 +2,19 @@ import asyncio
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
 import pytest
 from conftest import RunProcess
-from fake_reparo import Act, Continue, DeferredPoint, FakeReparo
+from fake_reparo import Act, Continue, DeferredPoint, FakeReparo, Fail
 from screen import centre_of, monitor_size
 
 pytestmark = pytest.mark.e2e
 
 WINDOW = "Spending requests"
+WINDOW_SELECTOR = "<wnd app='spendapp.exe' title='Spending requests' />"
 
 
 @pytest.fixture(scope="module")
@@ -72,3 +74,36 @@ async def test_reparo_repairs_the_changed_ui_and_the_run_completes(
         {"success": True, "action_type": "type"},
     ]
     assert [report.body for report in reparo.reports] == [{"success": True}]
+
+
+async def test_reparo_gets_the_ui_log_of_the_run_up_to_its_failure(
+    approve: RunProcess, robot_environment: Callable[..., None]
+) -> None:
+    started = datetime.now(UTC)
+    async with SpendingReparo([Fail("the UI log is all this test reads")]) as reparo:
+        robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
+        run = await asyncio.to_thread(approve, AppArguments="--changed-ui")
+
+    assert run.returncode == 1
+    [payload] = reparo.payloads
+    [opened] = payload["ui_log"]
+    closed = datetime.fromisoformat(opened.pop("timestamp"))
+    assert started - timedelta(seconds=1) <= closed <= datetime.now(UTC)
+    assert opened == {
+        "case_id": "1",
+        "activity_id": "Main-ReparoActivity_1",
+        "activity_name": "Open the request",
+        "event_id": "1",
+        "event_name": "Open request 104",
+        "model_event_id": "Main-ReparoEvent_1",
+        "action_type": "click",
+        "application": WINDOW,
+        "input": None,
+        "ui_element_target": WINDOW_SELECTOR + "<wnd ctrlname='Openrequest104' />",
+        "ui_group": "root",
+        "previous_state": "[Previous state unavailable]",
+        "current_state": "[Current state unavailable]",
+    }
+    errored = payload["errored_act"]
+    assert (errored["event_id"], errored["action_type"], errored["input"]) == ("2", "click", None)
+    assert errored["application"] == WINDOW

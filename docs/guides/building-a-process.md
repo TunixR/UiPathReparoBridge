@@ -57,7 +57,28 @@ Reparo Event "Log in"                     Reparo Event "Enter the user name"
                                             Click 'Log in'
 ```
 
-Checks, such as Check App State, can go in the same Event as the action they belong to.
+Checks, such as Check App State, can go in the same Event as the action they belong to. So can UiPath
+activities that read from the application, such as Get Text.
+
+Reparo is told one thing about each Event that ran: its action, or else the last value it read. An Event where
+two different actions succeed is a Process bug. It fails as it ends, with this message:
+
+```
+Event 'Log in' did two UI actions, 'type_into' and then 'click'. An Event holds one UI action: give each its own Reparo Event.
+```
+
+The same action may run again in a Retry Scope, and a Try Catch may do it another way in its Catch, because only
+one of the two succeeds:
+
+```
+Reparo Event "Confirm the approval"
+  Try Catch
+    Try:   Click 'Approve'
+    Catch: Keyboard Shortcuts 'Alt+A'
+```
+
+A UiPath activity counts as an action, a read or a check when it has a target on the screen. One that a UiPath
+package builds from other UiPath activities counts once.
 
 ## Names
 

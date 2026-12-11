@@ -14,6 +14,7 @@ public sealed class ReparoProcess : ReparoContainer
     {
         base.CacheMetadata(metadata);
         root = metadata.Environment.Root;
+        metadata.AddDefaultExtensionProvider(() => new UiTracker());
     }
 
     protected override void Execute(NativeActivityContext context)
@@ -27,6 +28,11 @@ public sealed class ReparoProcess : ReparoContainer
         var startModalities = context.GetExtension<StartModalities>() ?? (log => new Modalities(new VisionModality(typeMethod, log)));
         var run = new Run(BlockTree.DefinitionOf(this, ids), injected ?? settings?.Client(), startModalities, Log);
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids));
+        context.GetExtension<UiTracker>().Follow(
+            root!,
+            context.GetExtension<ForegroundApplication>() ?? ForegroundWindow.Application,
+            context.GetExtension<ReadElementState>() ?? (_ => null),
+            run.MissedUiPathActivity);
         base.Execute(context);
 
         void Log(TraceEventType level, string message) => runtime.LogMessage(new() { EventType = level, Message = message });
