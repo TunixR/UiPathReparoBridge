@@ -6,7 +6,7 @@ using Reparo.UiPathBridge.Core;
 namespace Reparo.UiPathBridge.Activities;
 
 /// <summary>What the element a UiPath UI activity acts on shows now, or null when nobody can tell.</summary>
-internal delegate string? ReadElementState(IUiPathActivity activity);
+internal delegate string? ReadElementState(LiveUiPathActivity activity);
 
 // Tells the Event that is running what its UiPath activities do. Workflow tells a participant with no profile about
 // every UiPath activity that starts and ends, and only that sees one the author nested in a Try Catch or a Retry Scope.
@@ -112,7 +112,7 @@ internal sealed class UiTracker : TrackingParticipant
     // from isn't the author's, and would count as more UI actions.
     private static int DepthOf(string activityId) => activityId.Count(character => character == '.');
 
-    private string? StateOf(IUiPathActivity activity)
+    private string? StateOf(LiveUiPathActivity activity)
     {
         var reading = Task.Run(() => readState(activity));
         try

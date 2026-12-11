@@ -27,12 +27,22 @@ public sealed class EventPerformance
     public void ReadSucceeded(IUiPathActivity read, string? value, string? application, DateTimeOffset at)
     {
         Attempt = null;
+        if (UiPathActivities.MayHaveFailed(read))
+        {
+            return;
+        }
+
         lastRead = LoggedFrom(read, value ?? "", value ?? "", application, at);
     }
 
     public void ActionSucceeded(string activityId, IUiPathActivity activity, string? stateBefore, string? stateAfter, string? application, DateTimeOffset at)
     {
         Attempt = null;
+        if (UiPathActivities.MayHaveFailed(activity))
+        {
+            return;
+        }
+
         var succeeded = LoggedFrom(activity, stateBefore ?? PreviousUnavailable, stateAfter ?? CurrentUnavailable, application, at);
         if (action is null || actionId == activityId)
         {

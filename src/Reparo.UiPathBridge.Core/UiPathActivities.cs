@@ -5,8 +5,8 @@ namespace Reparo.UiPathBridge.Core;
 
 public static class UiPathActivities
 {
+    public const string Masked = "***";
     private const int FieldLimit = 200;
-    private const string Masked = "***";
 
     // A check missing from here is logged as a read or an action, so Reparo sees it rather than loses it.
     private static readonly HashSet<string> Checks = new()
@@ -42,6 +42,9 @@ public static class UiPathActivities
         { HasOutput: true } => UiPathActivityKind.Read,
         _ => UiPathActivityKind.Action,
     };
+
+    // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded.
+    public static bool MayHaveFailed(IUiPathActivity activity) => activity.TextOf("ContinueOnError") == bool.TrueString;
 
     public static string ActionTypeOf(IUiPathActivity activity)
     {

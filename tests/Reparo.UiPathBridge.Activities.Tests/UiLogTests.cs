@@ -8,6 +8,7 @@ using System.Security;
 using System.Text.Json;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
+using UiPath.Core;
 using UiPath.UIAutomationNext;
 using UiPath.UIAutomationNext.Activities;
 using UiPath.UIAutomationNext.Exceptions;
@@ -28,7 +29,7 @@ public class UiLogTests
         Body = new NTypeInto { Target = new() { FriendlyName = "'Approver'" }, Text = Computed("The Robot"), Fails = new NodeNotFoundException() },
     };
 
-    private ReadElementState states = _ => null;
+    private ReadElementState? states;
     private JsonElement payload;
     private readonly List<string> log = new();
     private Activity? betweenTheEvents;
@@ -143,6 +144,19 @@ public class UiLogTests
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
     }
 
+    public static TheoryData<string> ActivitiesThatContinueOnError => new() { "action", "read" };
+
+    [Theory]
+    [MemberData(nameof(ActivitiesThatContinueOnError))]
+    public void AUiPathActivityThatContinuesOnErrorIsNeverLoggedAsItMayHaveFailed(string kind)
+    {
+        var logged = TheLoggedEvent(kind == "action"
+            ? new NClick { Target = new() { FriendlyName = "'Approve'" }, ContinueOnError = true, Fails = new NodeNotFoundException() }
+            : new NGetText { Target = new() { FriendlyName = "'Remaining budget'" }, ContinueOnError = true, Fails = new NodeNotFoundException() });
+
+        Assert.Equal("none", logged["action_type"]);
+    }
+
     [Fact]
     public void AnActionThatRunsAgainIsStillTheEventsOneAction()
     {
@@ -163,14 +177,76 @@ public class UiLogTests
     }
 
     [Fact]
-    public void AnActionIsLoggedWithItsElementsStateBeforeAndAfterIt()
+    public void AnActionIsLoggedWithWhatItsElementShowsBeforeAndAfterIt()
     {
-        var status = "Open";
-        states = _ => status;
+        var urgent = UiElement.Show(Window + "<wnd ctrlname='Urgent' />", ("aastate", "focusable"), ("text", "unchecked"));
 
-        var logged = TheLoggedEvent(new NClick { Target = new() { FriendlyName = "'Approve'" }, Does = () => status = "Approved" });
+        var logged = TheLoggedEvent(new NClick
+        {
+            Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='Urgent' />" },
+            Does = () => urgent.Shows("text", "checked"),
+        });
 
-        Assert.Equal(("Open", "Approved"), (logged["previous_state"], logged["current_state"]));
+        Assert.Equal(("unchecked", "checked"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    [Fact]
+    public void AClassicActionIsLoggedWithWhatTheElementItsSelectorFindsShows()
+    {
+        UiElement.Show(Window + "<wnd ctrlname='Send' />", ("aastate", "focusable"), ("text", "Send"));
+
+        var logged = TheLoggedEvent(new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Send' />" } });
+
+        Assert.Equal(("Send", "Send"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    public static TheoryData<string, (string, object)[]> ElementsThatCannotBeRead => new()
+    {
+        { "<wnd ctrlname='Missing' />", Array.Empty<(string, object)>() },
+        { "<wnd ctrlname='Blank' />", new (string, object)[] { ("aastate", "focusable") } },
+        { "<wnd ctrlname='Hidden' />", new (string, object)[] { ("text", "4321") } },
+    };
+
+    [Theory]
+    [MemberData(nameof(ElementsThatCannotBeRead))]
+    public void AnElementThatCannotBeReadGivesAPlaceholder(string field, (string, object)[] attributes)
+    {
+        if (attributes.Length > 0)
+        {
+            UiElement.Show(Window + field, attributes);
+        }
+
+        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field } });
+
+        Assert.Equal(("[Previous state unavailable]", "[Current state unavailable]"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    [Fact]
+    public void AnElementTheAuthorFindsWithAnExpressionHasAStateOnlyOnceTheActionFoundIt()
+    {
+        UiElement.Show(Window, ("aastate", "focusable"), ("text", "Spending requests"));
+        UiElement.Show(Window + "<wnd ctrlname='Approve' />", ("aastate", "focusable"), ("text", "Approve"));
+
+        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = Computed("<wnd ctrlname='Approve' />") } });
+
+        Assert.Equal(("[Previous state unavailable]", "Approve"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    public static TheoryData<string, (string, object)> PasswordFields => new()
+    {
+        { "<wnd ctrlname='Pin' />", ("aastate", "focusable, protected") },
+        { "<webctrl id='password' tag='INPUT' />", ("type", "password") },
+    };
+
+    [Theory]
+    [MemberData(nameof(PasswordFields))]
+    public void APasswordFieldsTextIsNeverRead(string field, (string, object) says)
+    {
+        var password = UiElement.Show(Window + field, ("aastate", "enabled"), ("text", ""), says);
+
+        var logged = TheLoggedEvent(new NTypeInto { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field }, Text = "4321", Does = () => password.Shows("text", "4321") });
+
+        Assert.Equal(("***", "***"), (logged["previous_state"], logged["current_state"]));
     }
 
     public static TheoryData<string> StatesNobodyCanRead => new() { "throws", "never answers" };

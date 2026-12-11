@@ -33,7 +33,11 @@ internal sealed class CompiledWorkflow : Activity
         invoker.Extensions.Add(reparo ?? Substitute.For<IRecoveryClient>());
         invoker.Extensions.Add((StartModalities)(_ => new Modalities()));
         invoker.Extensions.Add((ForegroundApplication)(() => foreground));
-        invoker.Extensions.Add(states ?? (_ => null));
+        if (states is not null)
+        {
+            invoker.Extensions.Add(states);
+        }
+
         invoker.Invoke();
     }
 }
