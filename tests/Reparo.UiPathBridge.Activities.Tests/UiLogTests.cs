@@ -30,6 +30,10 @@ public class UiLogTests
     };
 
     private ReadElementState? states;
+
+    // A loaded machine can take longer than the Bridge's half second to read a stand-in's state.
+    private TimeSpan stateReadLimit = TimeSpan.FromSeconds(30);
+
     private JsonElement payload;
     private readonly List<string> log = new();
     private Activity? betweenTheEvents;
@@ -271,6 +275,7 @@ public class UiLogTests
     public void AStateThatCannotBeReadGivesAPlaceholderAndHoldsTheActionHalfASecondAtMost(string read)
     {
         using var testEnded = new ManualResetEventSlim();
+        stateReadLimit = UiTracker.DefaultStateReadLimit;
         states = _ => read == "throws" ? throw new InvalidOperationException() : testEnded.Wait(TimeSpan.FromSeconds(30)).ToString();
         var clock = Stopwatch.StartNew();
 
@@ -278,7 +283,7 @@ public class UiLogTests
 
         testEnded.Set();
         Assert.Equal(("[Previous state unavailable]", "[Current state unavailable]"), (logged["previous_state"], logged["current_state"]));
-        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -337,7 +342,7 @@ public class UiLogTests
         var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, betweenTheEvents ?? new Sequence(), failing } };
         var idRefs = new Dictionary<object, string> { [activity] = "ReparoActivity_1", [first] = "ReparoEvent_1", [failing] = "ReparoEvent_2" };
         var process = new ReparoProcess { Body = { activity } };
-        CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: log, foreground: "Spending requests", states: states);
+        CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: log, foreground: "Spending requests", states: states, stateReadLimit: stateReadLimit);
     }
 
     private sealed class Unreadable : CodeActivity

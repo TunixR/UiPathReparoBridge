@@ -12,8 +12,9 @@ internal delegate string? ReadElementState(LiveUiPathActivity activity);
 // every UiPath activity that starts and ends, and only that sees one the author nested in a Try Catch or a Retry Scope.
 internal sealed class UiTracker : TrackingParticipant
 {
-    private static readonly TimeSpan StateReadLimit = TimeSpan.FromMilliseconds(500);
+    public static readonly TimeSpan DefaultStateReadLimit = TimeSpan.FromMilliseconds(500);
 
+    private readonly TimeSpan stateReadLimit;
     private readonly Dictionary<string, string?> statesBefore = new();
     private readonly HashSet<Type> missed = new();
     private Activity? root;
@@ -21,6 +22,13 @@ internal sealed class UiTracker : TrackingParticipant
     private ReadElementState readState = _ => null;
     private Action<Exception> miss = _ => { };
     private (string Id, EventPerformance Performance)? watched;
+
+    public UiTracker()
+        : this(DefaultStateReadLimit)
+    {
+    }
+
+    public UiTracker(TimeSpan stateReadLimit) => this.stateReadLimit = stateReadLimit;
 
     public void Follow(Activity root, ForegroundApplication application, ReadElementState readState, Action<Exception> miss) =>
         (this.root, this.application, this.readState, this.miss) = (root, application, readState, miss);
@@ -117,7 +125,7 @@ internal sealed class UiTracker : TrackingParticipant
         var reading = Task.Run(() => readState(activity));
         try
         {
-            return reading.Wait(StateReadLimit) ? reading.Result : null;
+            return reading.Wait(stateReadLimit) ? reading.Result : null;
         }
         catch (AggregateException)
         {

@@ -23,6 +23,7 @@ internal sealed class CompiledWorkflow : Activity
         List<string>? logged = null,
         string? foreground = null,
         ReadElementState? states = null,
+        TimeSpan? stateReadLimit = null,
         string project = @"C:\project")
     {
         var runtime = Substitute.For<IExecutorRuntime>();
@@ -37,6 +38,11 @@ internal sealed class CompiledWorkflow : Activity
         if (states is not null)
         {
             invoker.Extensions.Add(states);
+        }
+
+        if (stateReadLimit is { } limit)
+        {
+            invoker.Extensions.Add(new UiTracker(limit));
         }
 
         invoker.Invoke();
