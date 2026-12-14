@@ -150,6 +150,23 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
     assert [report.body for report in reparo.reports] == [{"success": success}]
 
 
+async def test_reparo_sees_the_carried_variables_and_changes_them(
+    probe_dll: Path,
+) -> None:
+    answer = Continue(FAILED_EVENT, [], {"budget": 500, "rate": 1.2345678901234567890123})
+    async with FakeReparo([answer]) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
+
+    assert run.outcome == "completed"
+    [payload] = reparo.payloads
+    assert payload["variables"] == {"budget": 400, "rate": 1.2345678901234567890123}
+    assert [line for line in run.lines if line.startswith("Resumed ")] == [
+        "Resumed budget 500",
+        "Resumed rate 1.2345678901234567890123",
+        "Resumed password System.Security.SecureString",
+    ]
+
+
 @pytest.mark.parametrize(
     ("script", "outcome"),
     [

@@ -45,7 +45,7 @@ public abstract class ReparoBlock : NativeActivity
 
     private void ScheduleNext(NativeActivityContext context, Activity? ended)
     {
-        var (run, ids) = CurrentRun.Of(context);
+        var (run, ids, variables) = CurrentRun.Of(context);
         var step = run.StepFor(ids.Of(this));
         if (step == NextStep.RunNextChild)
         {
@@ -55,6 +55,11 @@ public abstract class ReparoBlock : NativeActivity
         }
 
         failure.Set(context, null);
+        if (step == NextStep.RunFromStart)
+        {
+            variables.Write(run.ResumeVariables);
+        }
+
         var child = step switch
         {
             NextStep.RunNextChild => ChildAfter(ended),

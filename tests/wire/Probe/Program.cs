@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security;
 using Reparo.UiPathBridge.Core;
 
 const string Opened = "Main-ReparoEvent_1";
@@ -13,9 +14,14 @@ var run = new Run(process, reparo, _ => new Modalities(new ProbeModality()), Log
 
 run.EnterEvent().ActionSucceeded("1.4", new ProbeClick(), stateBefore: "Pending", stateAfter: null, "Spending requests", DateTimeOffset.UtcNow);
 run.CloseEvent(Opened, DateTimeOffset.UtcNow);
-run.EnterEvent().Started(new ProbeClick());
+run.EnterEvent(new("budget", typeof(int), 400), new("rate", typeof(decimal), 1.2345678901234567890123m), new("password", typeof(SecureString), new SecureString())).Started(new ProbeClick());
 await run.RecoveryOf(Failed, new(FailureKind.UiFailure, new(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).")), "Spending requests")!(default);
 var recovered = run.StepFor(Failed) == NextStep.RunFromStart;
+foreach (var (name, value) in run.ResumeVariables)
+{
+    Console.WriteLine(FormattableString.Invariant($"Resumed {name} {value}"));
+}
+
 await run.EndAsync(recovered ? RunEnd.ReachedEnd : RunEnd.Failure);
 return recovered ? 0 : 1;
 

@@ -2,6 +2,7 @@
   xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System.Security;assembly=System.Private.CoreLib"
   xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
   xmlns:ui="http://schemas.uipath.com/workflow/activities"
   xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
@@ -10,8 +11,14 @@
     <x:Property Name="AppPath" Type="InArgument(x:String)" />
     <x:Property Name="AppArguments" Type="InArgument(x:String)" />
     <x:Property Name="RemainingBudget" Type="OutArgument(x:Int32)" />
+    <x:Property Name="ApprovalAttempts" Type="OutArgument(x:Int32)" />
   </x:Members>
   <r:ReparoProcess DisplayName="Approve a spending request" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Variables>
+      <Variable x:TypeArguments="x:Int32" Default="0" Name="attempts" />
+      <Variable x:TypeArguments="s:SecureString" Name="password" />
+      <Variable x:TypeArguments="ui:UiElement" Name="window" />
+    </r:ReparoProcess.Variables>
     <r:ReparoProcess.Body>
       <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="99989d65-75ea-4487-8133-cb05f6e159ed" Version="V2">
         <uix:NApplicationCard.TargetApp>
@@ -40,11 +47,21 @@
                 <r:ReparoActivity.Body>
                   <r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
                     <r:ReparoEvent.Body>
-                      <uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
-                        <uix:NClick.Target>
-                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe502" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
-                        </uix:NClick.Target>
-                      </uix:NClick>
+                      <Sequence DisplayName="Approve" sap2010:WorkflowViewState.IdRef="Sequence_3">
+                        <Assign DisplayName="Count the attempt" sap2010:WorkflowViewState.IdRef="Assign_1">
+                          <Assign.To>
+                            <OutArgument x:TypeArguments="x:Int32">[attempts]</OutArgument>
+                          </Assign.To>
+                          <Assign.Value>
+                            <InArgument x:TypeArguments="x:Int32">[attempts + 1]</InArgument>
+                          </Assign.Value>
+                        </Assign>
+                        <uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
+                          <uix:NClick.Target>
+                            <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe502" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NClick.Target>
+                        </uix:NClick>
+                      </Sequence>
                     </r:ReparoEvent.Body>
                   </r:ReparoEvent>
                   <r:ReparoEvent DisplayName="Read the remaining budget" sap2010:WorkflowViewState.IdRef="ReparoEvent_3">
@@ -59,6 +76,14 @@
                           </uix:NGetText.Target>
                         </uix:NGetText>
                         <ui:DeserializeJson x:TypeArguments="x:Int32" DisplayName="Deserialize JSON" sap2010:WorkflowViewState.IdRef="DeserializeJson`1_1" JsonObject="[RemainingBudget]" JsonString="[budget]" />
+                        <Assign DisplayName="Return the attempts" sap2010:WorkflowViewState.IdRef="Assign_2">
+                          <Assign.To>
+                            <OutArgument x:TypeArguments="x:Int32">[ApprovalAttempts]</OutArgument>
+                          </Assign.To>
+                          <Assign.Value>
+                            <InArgument x:TypeArguments="x:Int32">[attempts]</InArgument>
+                          </Assign.Value>
+                        </Assign>
                       </Sequence>
                     </r:ReparoEvent.Body>
                   </r:ReparoEvent>

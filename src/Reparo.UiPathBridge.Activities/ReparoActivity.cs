@@ -8,7 +8,7 @@ public sealed class ReparoActivity : ReparoContainer
 
     protected override void Execute(NativeActivityContext context)
     {
-        var (run, ids) = CurrentRun.Of(context);
+        var (run, ids, _) = CurrentRun.Of(context);
         run.SetRecoverable(ids.Of(this), Recoverable.Get(context));
         base.Execute(context);
     }

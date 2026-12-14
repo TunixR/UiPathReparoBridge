@@ -237,7 +237,7 @@ public sealed class RecoveryClient : IRecoveryClient
             && PassesIn(content) is { } passes
             && content.TryGetProperty("variables", out var variables) && variables.ValueKind == JsonValueKind.Object)
         {
-            return new(success ? RecoveryEnding.Recovered : RecoveryEnding.Failed, new Done(recoveryId, processFinished, eventId.GetString(), passes));
+            return new(success ? RecoveryEnding.Recovered : RecoveryEnding.Failed, new Done(recoveryId, processFinished, eventId.GetString(), passes, variables.Deserialize<Dictionary<string, JsonElement>>()!));
         }
 
         log(TraceEventType.Warning, "Reparo sent a done the Bridge can't read");
