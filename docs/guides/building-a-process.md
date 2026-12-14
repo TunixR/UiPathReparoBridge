@@ -119,7 +119,16 @@ same object:
 - A Decimal that Reparo changes comes back with about 15 digits.
 - When a run starts, one Warning in the log names the Variables that stay in it, with their types.
 
-Keep a password in a SecureString. A String Variable on Reparo Process is sent as it is.
+**Don't declare a password on Reparo Process.** A String Variable there is sent as it is. A SecureString stays in the
+run, but Studio's Workflow Analyzer reports an Error (ST-SEC-008) when an Event uses it. Fetch the password in the Event
+that types it, into a SecureString declared on a Sequence inside that Event:
+
+```
+Reparo Event "Enter the password"
+  Sequence                          declares password, a SecureString
+    Get Credential                  fills password
+    Type Into 'Password'            types password
+```
 
 If Reparo returns a value that doesn't fit the Variable's type, the run ends with the original exception, as when
 Reparo can't repair the screen.
