@@ -17,7 +17,8 @@ there.
 
 ## Guide
 
-- [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, and what to name them
+- [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, what to name them, and
+  what Reparo reads
 - [Failures](docs/guides/failures.md): which failures reach Reparo, what acts first, and how to keep one from it
 - [The Robot machine](docs/guides/robot-machine.md): the session, elevated applications, typing, and what Reparo
   sees

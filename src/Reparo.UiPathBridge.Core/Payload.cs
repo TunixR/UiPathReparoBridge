@@ -7,7 +7,7 @@ internal static class Payload
 {
     private const string NoUiActivity = "none";
 
-    public static string Of(BlockDefinition process, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
+    public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
             contract_version = 2,
@@ -46,7 +46,7 @@ internal static class Payload
                 error_code = errored.Error.Code.ToString(),
                 error_description = errored.Error.Description,
             },
-            model = BpmnModel.Of(process),
+            model,
             capabilities = new { modalities, ocr = false },
             recovery_task = errored.Activity.Name,
         });

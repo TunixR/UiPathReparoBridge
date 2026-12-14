@@ -57,14 +57,32 @@ public class ProcessDefinitionTests
         Assert.Equal(new[] { "In a card", "In a try", "In a catch", "Failing" }, EventsIn(payload, "name"));
     }
 
+    [Fact]
+    public void ReparoGetsTheWorkflowFileThatRuns()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())).FullName;
+        Directory.CreateDirectory(Path.Combine(project, "Framework"));
+        File.WriteAllText(
+            Path.Combine(project, @"Framework\Process.xaml"),
+            @"<Activity xmlns='http://schemas.microsoft.com/netfx/2009/xaml/activities' xmlns:sap2010='http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation'>
+                <ReparoEvent sap2010:WorkflowViewState.IdRef='ReparoEvent_5' />
+              </Activity>");
+
+        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { failing } } } }, @"Framework\Process.xaml", new() { [failing] = "ReparoEvent_5" }, project);
+
+        var block = Assert.Single(XElement.Parse(payload.GetProperty("model").GetString()!).Elements());
+        Assert.Equal("Framework_x002F_Process-ReparoEvent_5", Assert.Single(block.Attributes()).Value);
+        Directory.Delete(project, recursive: true);
+    }
+
     private static ReparoActivity ActivityWith(string eventName) => new() { Body = { new ReparoEvent { DisplayName = eventName } } };
 
-    private static JsonElement PayloadFrom(ReparoProcess process, string file = "Main.xaml", Dictionary<object, string>? idRefs = null)
+    private static JsonElement PayloadFrom(ReparoProcess process, string file = "Main.xaml", Dictionary<object, string>? idRefs = null, string project = @"C:\project")
     {
         var payload = "";
         var reparo = Substitute.For<IRecoveryClient>();
         reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default).ReturnsForAnyArgs(new RecoveryEnd(RecoveryEnding.Failed));
-        Assert.Throws<NodeNotFoundException>(() => CompiledWorkflow.Run(process, file, idRefs, reparo));
+        Assert.Throws<NodeNotFoundException>(() => CompiledWorkflow.Run(process, file, idRefs, reparo, project: project));
         return JsonDocument.Parse(payload).RootElement;
     }
 

@@ -22,11 +22,12 @@ internal sealed class CompiledWorkflow : Activity
         IRecoveryClient? reparo = null,
         List<string>? logged = null,
         string? foreground = null,
-        ReadElementState? states = null)
+        ReadElementState? states = null,
+        string project = @"C:\project")
     {
         var runtime = Substitute.For<IExecutorRuntime>();
         runtime.When(robot => robot.LogMessage(Arg.Any<LogMessage>())).Do(call => logged?.Add(call.Arg<LogMessage>().Message));
-        runtime.RunningJobInformation.ProjectDirectory.Returns(@"C:\project");
+        runtime.RunningJobInformation.ProjectDirectory.Returns(project);
         runtime.RunningJobInformation.WorkflowFilePath.Returns(file);
         var invoker = new WorkflowInvoker(new CompiledWorkflow(body, idRefs ?? new()));
         invoker.Extensions.Add(runtime);

@@ -9,9 +9,12 @@ public sealed class WorkflowFile
     public WorkflowFile(string projectDirectory, string path)
     {
         // UiPath gives the path as the Invoke Workflow File wrote it, which may be the full one.
-        var pathInProject = Path.GetRelativePath(projectDirectory, Path.Combine(projectDirectory, path));
+        FullPath = Path.Combine(projectDirectory, path);
+        var pathInProject = Path.GetRelativePath(projectDirectory, FullPath);
         stem = XmlConvert.EncodeLocalName(Path.ChangeExtension(pathInProject, null).Replace('\\', '/'))!;
     }
+
+    internal string FullPath { get; }
 
     public string IdOf(string idRef) => $"{stem}-{idRef}";
 }

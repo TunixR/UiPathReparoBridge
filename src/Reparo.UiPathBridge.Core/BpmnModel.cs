@@ -10,7 +10,7 @@ internal static class BpmnModel
 
     public static string Of(BlockDefinition process)
     {
-        var events = process.Blocks.Where(block => block.Shape == Shape.Event).ToList();
+        var events = process.Events.ToList();
         var nodes = events.Select(block => block.Id).Prepend(Start).Append(End).ToList();
         return new XElement(
             Bpmn + "definitions",

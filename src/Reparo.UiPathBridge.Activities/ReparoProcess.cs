@@ -24,12 +24,14 @@ public sealed class ReparoProcess : ReparoContainer
     {
         var runtime = context.GetExtension<IExecutorRuntime>();
         var job = runtime.RunningJobInformation;
-        var ids = new BlockIds(root!, new WorkflowFile(job.ProjectDirectory, job.WorkflowFilePath));
+        var file = new WorkflowFile(job.ProjectDirectory, job.WorkflowFilePath);
+        var ids = new BlockIds(root!, file);
         var injected = context.GetExtension<IRecoveryClient>();
         var settings = injected is null ? Settings.Read(ReadSetting, Log) : null;
         var typeMethod = settings?.TypeMethod ?? TypeMethod.Keys;
         var startModalities = context.GetExtension<StartModalities>() ?? (log => new Modalities(new VisionModality(typeMethod, log)));
-        var run = new Run(BlockTree.DefinitionOf(this, ids), injected ?? settings?.Client(), startModalities, Log);
+        var modelExport = new ModelExport(settings?.ModelFormat ?? ModelFormat.Xaml, file);
+        var run = new Run(BlockTree.DefinitionOf(this, ids), modelExport, injected ?? settings?.Client(), startModalities, Log);
         var variables = new ProcessVariables(context, Variables);
         run.Start(variables.Read());
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids, variables));
