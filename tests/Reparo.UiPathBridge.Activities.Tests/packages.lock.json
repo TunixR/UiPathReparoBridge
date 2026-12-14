@@ -230,11 +230,15 @@
         }
       },
       "reparo.uipathbridge.activities": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       },
       "reparo.uipathbridge.core": {
         "type": "Project",
         "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )",
           "System.Drawing.Common": "[6.0.0, )"
         }
       }
@@ -468,11 +472,15 @@
         }
       },
       "reparo.uipathbridge.activities": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       },
       "reparo.uipathbridge.core": {
         "type": "Project",
         "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )",
           "System.Drawing.Common": "[6.0.0, )"
         }
       }
@@ -706,11 +714,15 @@
         }
       },
       "reparo.uipathbridge.activities": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       },
       "reparo.uipathbridge.core": {
         "type": "Project",
         "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )",
           "System.Drawing.Common": "[6.0.0, )"
         }
       }

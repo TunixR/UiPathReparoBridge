@@ -100,7 +100,10 @@
         }
       },
       "reparo.uipathbridge.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       }
     },
     "net6.0-windows7.0": {
@@ -202,7 +205,10 @@
         }
       },
       "reparo.uipathbridge.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       }
     },
     "net8.0-windows7.0": {
@@ -304,7 +310,10 @@
         }
       },
       "reparo.uipathbridge.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )"
+        }
       }
     }
   }

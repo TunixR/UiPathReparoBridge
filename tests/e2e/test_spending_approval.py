@@ -44,7 +44,7 @@ def test_the_robot_approves_the_request(approve: RunProcess) -> None:
     run = approve()
 
     assert run.returncode == 0, run.stderr
-    assert json.loads(run.stdout) == {"RemainingBudget": 700}
+    assert json.loads(run.stdout) == {"RemainingBudget": 700, "ApprovalAttempts": 1}
 
 
 def test_the_run_fails_when_the_ui_changes(approve: RunProcess) -> None:
@@ -61,14 +61,16 @@ async def test_reparo_repairs_the_changed_ui_and_the_run_completes(
     script = [
         Act("left_single", Labelled("Find an action")),
         Act("type", content="approve\n"),
-        Continue("Main-ReparoEvent_2", []),
+        Continue("Main-ReparoEvent_2", [], {"attempts": 10}),
     ]
     async with SpendingReparo(script) as reparo:
         robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
         run = await asyncio.to_thread(approve, AppArguments="--changed-ui")
 
     assert run.returncode == 0, run.stderr
-    assert json.loads(run.stdout) == {"RemainingBudget": 700}
+    assert json.loads(run.stdout) == {"RemainingBudget": 700, "ApprovalAttempts": 11}
+    [payload] = reparo.payloads
+    assert payload["variables"] == {"attempts": 0}
     assert [reply for reply in reparo.replies if not isinstance(reply, bytes)] == [
         {"success": True, "action_type": "left_single"},
         {"success": True, "action_type": "type"},

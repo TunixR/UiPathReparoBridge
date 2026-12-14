@@ -1,6 +1,7 @@
 using System.Activities;
 using System.Activities.Expressions;
 using System.Activities.Statements;
+using System.Text.Json;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
 using UiPath.Core;
@@ -150,12 +151,12 @@ public class RecoveryTests
         return new(RecoveryEnding.Unavailable);
     }
 
-    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>()));
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
     private static RecoveryEnd Recovered(string eventId) =>
-        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>()));
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
     private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(end);
 

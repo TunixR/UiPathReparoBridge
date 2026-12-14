@@ -8,6 +8,12 @@
         "resolved": "3.3.4",
         "contentHash": "0k2Jwpc8eq0hjOtX6TxRkHm9clkJ2PAQ3heEHgqIJZcsfdFosC/iyz18nsgTVDDWpID80rC7aiYK7ripx+Qndg=="
       },
+      "Newtonsoft.Json": {
+        "type": "Direct",
+        "requested": "[13.0.1, )",
+        "resolved": "13.0.1",
+        "contentHash": "ppPFpBcvxdsfUonNcvITKqLl3bqxWbDCZIzDWHzjpdAHRFfZe0Dw9HmA0+za13IdyrgJwpkDTDA9fHaxOrt20A=="
+      },
       "UiPath.Activities.Api": {
         "type": "Direct",
         "requested": "[24.10.1, )",
@@ -173,6 +179,7 @@
       "reparo.uipathbridge.core": {
         "type": "Project",
         "dependencies": {
+          "Newtonsoft.Json": "[13.0.1, )",
           "System.Drawing.Common": "[6.0.0, )"
         }
       }

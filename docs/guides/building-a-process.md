@@ -91,6 +91,39 @@ when the screen changes.
 | Reparo Activity | Open the request | Sequence 2 |
 | Reparo Event | Confirm the approval | Click the green button |
 
+## Variables
+
+Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio's Variables panel,
+set its scope to the Reparo Process. Reparo gets the Variables declared there with a failure, by name and in plain
+text. It never gets arguments, or UiPath variables declared anywhere else.
+
+When Reparo has repaired the screen, the failed Event starts again with the Variables **as they were when it
+started**, and not with what it had changed. **The Variables Reparo returns replace those start values.** If Reparo
+approved two of three requests itself, it returns the count those two leave, and your Event goes on from there.
+
+Some Variables can't leave the run. Reparo doesn't get them, not even their names, and the Event starts again with the
+same object:
+
+| Reparo sees it and may change it | Stays in the run |
+| --- | --- |
+| Text, numbers, Boolean, dates and times | SecureString, and anything that holds one |
+| Arrays, lists and dictionaries of these | Variables of type Object |
+| JObject | Exception, Image, MailMessage, UiElement |
+| Classes made of public properties of these | Classes that keep private data |
+| DataTable | DataRow, and a list or dictionary of DataTables |
+
+- A Dictionary(Of String, Object) is sent while every value in it is text, Boolean, Double or Int64. Other values,
+  such as an Int32, would come back as another type, so it then stays in the run.
+- If the Event changes an object that stays in the run, for example by adding to a collection, and then fails, the
+  change stays.
+- A Decimal that Reparo changes comes back with about 15 digits.
+- When a run starts, one Warning in the log names the Variables that stay in it, with their types.
+
+Keep a password in a SecureString. A String Variable on Reparo Process is sent as it is.
+
+If Reparo returns a value that doesn't fit the Variable's type, the run ends with the original exception, as when
+Reparo can't repair the screen.
+
 ## When an action fails
 
 When UiPath can't find or use something on the screen, Reparo Event hands the failure to Reparo. Your application

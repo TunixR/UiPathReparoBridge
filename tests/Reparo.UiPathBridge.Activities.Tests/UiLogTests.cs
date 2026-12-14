@@ -39,7 +39,7 @@ public class UiLogTests
         reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
         {
             payload = JsonDocument.Parse(call.ArgAt<string>(0)).RootElement;
-            return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>()));
+            return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
         });
 
     [Fact]

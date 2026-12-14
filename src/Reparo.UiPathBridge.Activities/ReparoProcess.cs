@@ -1,4 +1,5 @@
 using System.Activities;
+using System.Collections.ObjectModel;
 using Reparo.UiPathBridge.Core;
 using Reparo.UiPathBridge.Core.Vision;
 using UiPath.Robot.Activities.Api;
@@ -9,6 +10,8 @@ namespace Reparo.UiPathBridge.Activities;
 public sealed class ReparoProcess : ReparoContainer
 {
     private Activity? root;
+
+    public Collection<Variable> Variables { get; } = new();
 
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
@@ -27,7 +30,9 @@ public sealed class ReparoProcess : ReparoContainer
         var typeMethod = settings?.TypeMethod ?? TypeMethod.Keys;
         var startModalities = context.GetExtension<StartModalities>() ?? (log => new Modalities(new VisionModality(typeMethod, log)));
         var run = new Run(BlockTree.DefinitionOf(this, ids), injected ?? settings?.Client(), startModalities, Log);
-        context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids));
+        var variables = new ProcessVariables(context, Variables);
+        run.Start(variables.Read());
+        context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids, variables));
         context.GetExtension<UiTracker>().Follow(
             root!,
             context.GetExtension<ForegroundApplication>() ?? ForegroundWindow.Application,

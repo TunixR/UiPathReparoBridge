@@ -8,6 +8,8 @@
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackCore</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Core's, named here because the package holds Core's assembly and not its dependencies. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="UiPath.Activities.Api" Version="24.10.1" PrivateAssets="all" />
     <PackageReference Include="UiPath.Workflow" Version="6.0.0-20240401-07" PrivateAssets="all" />
     <ProjectReference Include="../Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" PrivateAssets="all" />

@@ -13,6 +13,7 @@ public sealed class Run
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
     private readonly List<LoggedEvent> uiLog = new();
     private EventPerformance performance = new();
+    private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
     private RecoveryEnd? recovery;
     private ResumePoint? resumePoint;
@@ -29,10 +30,28 @@ public sealed class Run
             .ToDictionary(found => found.Event.Id);
     }
 
+    public IReadOnlyDictionary<string, object?> ResumeVariables { get; private set; } = new Dictionary<string, object?>();
+
+    /// <summary>Warns of the Variables that Reparo can neither see nor change.</summary>
+    public void Start(params VariableState[] variables)
+    {
+        if (reparo is null)
+        {
+            return;
+        }
+
+        var keptLive = new VariablesSnapshot(variables).KeptLive.Select(variable => $"{variable.Name} ({variable.Type})").ToList();
+        if (keptLive.Count > 0)
+        {
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo can't see or change these Variables: {string.Join(", ", keptLive)} (case_id={CaseId})");
+        }
+    }
+
     /// <summary>Starts a performance of an Event, to be told what the Event's UiPath UI activities do.</summary>
-    public EventPerformance EnterEvent()
+    public EventPerformance EnterEvent(params VariableState[] variables)
     {
         performance = new();
+        variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
         return performance;
     }
 
@@ -186,7 +205,7 @@ public sealed class Run
         try
         {
             modalities = startModalities(recoveryLog);
-            var payload = Payload.Of(process, uiLog, errored, CaseId, modalities.Names);
+            var payload = Payload.Of(process, variablesAtEventStart.Sent, uiLog, errored, CaseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -218,7 +237,14 @@ public sealed class Run
 
     private void Follow(Done done, string failedEventId, Action<TraceEventType, string> recoveryLog)
     {
-        if (RejectionOf(done, failedEventId) is { } rejection)
+        var rejection = RejectionOf(done, failedEventId);
+        if (rejection is null && !done.ProcessFinished)
+        {
+            (var resumed, rejection) = variablesAtEventStart.ResumeWith(done.Variables);
+            ResumeVariables = resumed ?? ResumeVariables;
+        }
+
+        if (rejection is not null)
         {
             recoveryLog(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
             return;

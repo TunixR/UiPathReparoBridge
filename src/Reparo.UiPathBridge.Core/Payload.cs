@@ -7,14 +7,14 @@ internal static class Payload
 {
     private const string NoUiActivity = "none";
 
-    public static string Of(BlockDefinition process, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
+    public static string Of(BlockDefinition process, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
             contract_version = 2,
             task_name = process.Name,
             platform = "uipath",
             os = "Windows",
-            variables = new { },
+            variables,
             ui_log = uiLog.Select((logged, index) => new
             {
                 case_id = caseId,
