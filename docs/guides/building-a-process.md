@@ -93,9 +93,10 @@ when the screen changes.
 
 ## Variables
 
-Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio's Variables panel,
-set its scope to the Reparo Process. Reparo gets the Variables declared there with a failure, by name and in plain
-text. It never gets arguments, or UiPath variables declared anywhere else.
+Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio, open Data Manager >
+Variables and set its scope to the Reparo Process. Studio shows that scope under the workflow file's name, such as
+Main, when Reparo Process is the outermost activity. Reparo gets the Variables declared there with a failure, by name
+and in plain text. It never gets arguments, or UiPath variables declared anywhere else.
 
 When Reparo has repaired the screen, the failed Event starts again with the Variables **as they were when it
 started**, and not with what it had changed. **The Variables Reparo returns replace those start values.** If Reparo
