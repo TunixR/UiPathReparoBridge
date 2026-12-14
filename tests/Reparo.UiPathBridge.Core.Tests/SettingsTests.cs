@@ -1,8 +1,12 @@
+using System.Net;
+
 namespace Reparo.UiPathBridge.Core.Tests;
 
 public class SettingsTests
 {
     private const string Url = "https://reparo.example/";
+    private readonly Dictionary<string, string?> variables = new() { ["REPARO_BASE_URL"] = Url, ["REPARO_ROBOT_KEY"] = "key" };
+    private readonly Dictionary<string, string?> tab = new();
     private readonly List<string> errors = new();
 
     [Theory]
@@ -10,9 +14,35 @@ public class SettingsTests
     [InlineData("https://reparo.example/")]
     public void GoodSettingsLogNothing(string url)
     {
-        Assert.NotNull(Read(url, "key"));
+        variables["REPARO_BASE_URL"] = url;
 
+        Assert.NotNull(Read());
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void TheTabGivesWhatNoVariableSets()
+    {
+        variables.Remove("REPARO_BASE_URL");
+        tab["Reparo.Connection.BaseUrl"] = "https://from-the-tab.example/";
+
+        Assert.Equal(new Uri("https://from-the-tab.example/"), Read()!.BaseUrl);
+    }
+
+    [Fact]
+    public void AVariableOverridesTheTab()
+    {
+        tab["Reparo.Connection.BaseUrl"] = "https://from-the-tab.example/";
+
+        Assert.Equal(new Uri(Url), Read()!.BaseUrl);
+    }
+
+    [Fact]
+    public void ABlankTabValueIsUnset()
+    {
+        tab["Reparo.Recovery.TypeMethod"] = "";
+
+        Assert.Equal(TypeMethod.Keys, Read()!.TypeMethod);
     }
 
     [Theory]
@@ -23,56 +53,123 @@ public class SettingsTests
     [InlineData("paste", TypeMethod.Paste)]
     public void TextIsTypedWithKeysUnlessTheSettingSaysOtherwise(string? setting, TypeMethod typeMethod)
     {
-        Assert.Equal(typeMethod, Read(Url, "key", setting)!.TypeMethod);
+        variables["REPARO_TYPE_METHOD"] = setting;
+
+        Assert.Equal(typeMethod, Read()!.TypeMethod);
     }
 
     [Theory]
     [InlineData(null, ModelFormat.Xaml)]
-    [InlineData("", ModelFormat.Xaml)]
     [InlineData("xaml", ModelFormat.Xaml)]
     [InlineData("bpmn", ModelFormat.Bpmn)]
     [InlineData("compact", ModelFormat.Compact)]
     public void TheProcessModelIsXamlUnlessTheSettingSaysOtherwise(string? setting, ModelFormat modelFormat)
     {
-        Assert.Equal(modelFormat, Read(Url, "key", modelFormat: setting)!.ModelFormat);
+        variables["REPARO_MODEL_FORMAT"] = setting;
+
+        Assert.Equal(modelFormat, Read()!.ModelFormat);
+    }
+
+    [Fact]
+    public void ARecoveryHasThreeConnectAttemptsAndWaitsForSilenceAtMostTwoMinutesWithNoDeadline()
+    {
+        Assert.Equal(new RecoveryLimits(3, TimeSpan.FromSeconds(120), Deadline: null), Read()!.Limits);
+    }
+
+    [Fact]
+    public void TheSettingsSetTheRecoveryLimits()
+    {
+        variables["REPARO_CONNECT_ATTEMPTS"] = "1";
+        variables["REPARO_SILENCE_TIMEOUT"] = "30";
+        variables["REPARO_RECOVERY_DEADLINE"] = "600";
+
+        Assert.Equal(new RecoveryLimits(1, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(600)), Read()!.Limits);
+    }
+
+    [Fact]
+    public void TheRobotKeyComesFromTheVariableWhenNoAssetIsNamed()
+    {
+        var key = Assert.IsType<RobotKeyFromVariable>(Read()!.RobotKey).Key;
+
+        Assert.Equal("key", new NetworkCredential("", key).Password);
+    }
+
+    [Fact]
+    public void ANamedAssetGivesTheRobotKey()
+    {
+        variables["REPARO_ROBOT_KEY_ASSET"] = "ReparoKey";
+        tab["Reparo.RobotKey.AssetFolder"] = "Shared/Finance";
+
+        Assert.Equal(new RobotKeyAsset("ReparoKey", "Shared/Finance"), Read()!.RobotKey);
+    }
+
+    [Fact]
+    public void AnAssetWithNoFolderIsReadFromTheJobsFolder()
+    {
+        tab["Reparo.RobotKey.Asset"] = "ReparoKey";
+        variables.Remove("REPARO_ROBOT_KEY");
+
+        Assert.Equal(new RobotKeyAsset("ReparoKey", Folder: null), Read()!.RobotKey);
     }
 
     [Theory]
-    [InlineData(null, "key", null, null, "REPARO_BASE_URL")]
-    [InlineData("ftp://reparo.example", "key", null, null, "REPARO_BASE_URL")]
-    [InlineData("reparo.example", "key", null, null, "REPARO_BASE_URL")]
-    [InlineData(Url, null, null, null, "REPARO_ROBOT_KEY")]
-    [InlineData(Url, " ", null, null, "REPARO_ROBOT_KEY")]
-    [InlineData(Url, "key", "Paste", null, "REPARO_TYPE_METHOD")]
-    [InlineData(Url, "key", "clipboard", null, "REPARO_TYPE_METHOD")]
-    [InlineData(Url, "key", null, "XAML", "REPARO_MODEL_FORMAT")]
-    [InlineData(Url, "key", null, "json", "REPARO_MODEL_FORMAT")]
-    public void ABadSettingIsNamedInOneErrorAndNothingGoesToReparo(string? url, string? key, string? typeMethod, string? modelFormat, string named)
+    [InlineData("REPARO_BASE_URL", null, "set REPARO_BASE_URL or the Reparo tab's Base URL")]
+    [InlineData("REPARO_BASE_URL", "ftp://reparo.example", "REPARO_BASE_URL must be")]
+    [InlineData("REPARO_BASE_URL", "reparo.example", "REPARO_BASE_URL must be")]
+    [InlineData("REPARO_ROBOT_KEY", null, "REPARO_ROBOT_KEY")]
+    [InlineData("REPARO_ROBOT_KEY", " ", "REPARO_ROBOT_KEY")]
+    [InlineData("REPARO_ROBOT_KEY_ASSET", " ReparoKey", "REPARO_ROBOT_KEY_ASSET must be")]
+    [InlineData("REPARO_TYPE_METHOD", "Paste", "REPARO_TYPE_METHOD must be")]
+    [InlineData("REPARO_MODEL_FORMAT", "XAML", "REPARO_MODEL_FORMAT must be")]
+    [InlineData("REPARO_CONNECT_ATTEMPTS", "0", "REPARO_CONNECT_ATTEMPTS must be")]
+    [InlineData("REPARO_CONNECT_ATTEMPTS", "three", "REPARO_CONNECT_ATTEMPTS must be")]
+    [InlineData("REPARO_SILENCE_TIMEOUT", "0", "REPARO_SILENCE_TIMEOUT must be")]
+    [InlineData("REPARO_SILENCE_TIMEOUT", "1.5", "REPARO_SILENCE_TIMEOUT must be")]
+    [InlineData("REPARO_RECOVERY_DEADLINE", "-600", "REPARO_RECOVERY_DEADLINE must be")]
+    public void ABadSettingIsNamedInOneErrorAndNothingGoesToReparo(string name, string? value, string error)
     {
-        var settings = Read(url, key, typeMethod, modelFormat);
+        variables[name] = value;
 
-        Assert.Contains(named, Assert.Single(errors), StringComparison.Ordinal);
+        var settings = Read();
+
+        Assert.Contains(error, Assert.Single(errors), StringComparison.Ordinal);
         Assert.Null(settings);
+    }
+
+    [Fact]
+    public void AMalformedAssetNameIsTheOnlyErrorEvenWithNoRobotKeyVariable()
+    {
+        variables.Remove("REPARO_ROBOT_KEY");
+        variables["REPARO_ROBOT_KEY_ASSET"] = " ReparoKey";
+
+        Assert.Null(Read());
+        Assert.Contains("REPARO_ROBOT_KEY_ASSET must be", Assert.Single(errors), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABadValueInTheTabIsNamedByItsLabel()
+    {
+        tab["Reparo.Connection.ConnectAttempts"] = "0";
+
+        Assert.Null(Read());
+        Assert.Contains("the Reparo tab's Connect attempts must be", Assert.Single(errors), StringComparison.Ordinal);
     }
 
     [Fact]
     public void AnErrorNeverShowsTheValueItRejects()
     {
-        Read("ftp://user:secret@reparo.example", " ", "secret-method", "secret-format");
+        variables["REPARO_BASE_URL"] = "ftp://user:secret@reparo.example";
+        variables["REPARO_ROBOT_KEY"] = " ";
+        variables["REPARO_TYPE_METHOD"] = "secret-method";
+        tab["Reparo.Recovery.ModelFormat"] = "secret-format";
+        tab["Reparo.Connection.RecoveryDeadlineSeconds"] = "secret";
 
-        Assert.Equal(4, errors.Count);
+        Read();
+
+        Assert.Equal(5, errors.Count);
         Assert.DoesNotContain(errors, error => error.Contains("secret", StringComparison.Ordinal));
     }
 
-    private Settings? Read(string? url, string? key, string? typeMethod = null, string? modelFormat = null)
-    {
-        var settings = new Dictionary<string, string?>
-        {
-            ["REPARO_BASE_URL"] = url,
-            ["REPARO_ROBOT_KEY"] = key,
-            ["REPARO_TYPE_METHOD"] = typeMethod,
-            ["REPARO_MODEL_FORMAT"] = modelFormat,
-        };
-        return Settings.Read(settings.GetValueOrDefault, (level, message) => errors.Add($"{level} {message}"));
-    }
+    private Settings? Read() =>
+        Settings.Read(variables.GetValueOrDefault, tab.GetValueOrDefault, (level, message) => errors.Add($"{level} {message}"));
 }

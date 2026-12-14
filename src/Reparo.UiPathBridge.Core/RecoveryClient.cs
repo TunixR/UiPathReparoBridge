@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Reflection;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 
@@ -25,10 +26,10 @@ public sealed class RecoveryClient : IRecoveryClient
     private static readonly PropertyInfo? HttpStatusCodeOf = typeof(ClientWebSocket).GetProperty("HttpStatusCode");
 
     private readonly string baseUrl;
-    private readonly string robotKey;
+    private readonly SecureString robotKey;
     private readonly RecoveryLimits limits;
 
-    public RecoveryClient(Uri baseUrl, string robotKey, RecoveryLimits limits)
+    public RecoveryClient(Uri baseUrl, SecureString robotKey, RecoveryLimits limits)
     {
         this.baseUrl = baseUrl.AbsoluteUri.TrimEnd('/');
         this.robotKey = robotKey;
@@ -41,7 +42,7 @@ public sealed class RecoveryClient : IRecoveryClient
         for (var attempt = 1; ; attempt++)
         {
             var socket = new ClientWebSocket();
-            socket.Options.SetRequestHeader(KeyHeader, robotKey);
+            socket.Options.SetRequestHeader(KeyHeader, PlainKey());
             CollectHttpResponseDetails?.SetValue(socket.Options, true);
             string? why = null;
             try
@@ -98,7 +99,7 @@ public sealed class RecoveryClient : IRecoveryClient
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/recovery/report_result/{Uri.EscapeDataString(recoveryId)}")
         {
-            Headers = { { KeyHeader, robotKey } },
+            Headers = { { KeyHeader, PlainKey() } },
             Content = JsonContent.Create(new { success }),
         };
         using var response = await Http.SendAsync(request).ConfigureAwait(false);
@@ -296,4 +297,6 @@ public sealed class RecoveryClient : IRecoveryClient
     }
 
     private sealed record Abort(string Code, string Description, RecoveryEnding Ending);
+
+    private string PlainKey() => new NetworkCredential(string.Empty, robotKey).Password;
 }

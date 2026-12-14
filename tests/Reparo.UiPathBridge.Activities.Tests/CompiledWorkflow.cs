@@ -24,7 +24,8 @@ internal sealed class CompiledWorkflow : Activity
         string? foreground = null,
         ReadElementState? states = null,
         TimeSpan? stateReadLimit = null,
-        string project = @"C:\project")
+        string project = @"C:\project",
+        ProjectSettings? settings = null)
     {
         var runtime = Substitute.For<IExecutorRuntime>();
         runtime.When(robot => robot.LogMessage(Arg.Any<LogMessage>())).Do(call => logged?.Add(call.Arg<LogMessage>().Message));
@@ -32,7 +33,13 @@ internal sealed class CompiledWorkflow : Activity
         runtime.RunningJobInformation.WorkflowFilePath.Returns(file);
         var invoker = new WorkflowInvoker(new CompiledWorkflow(body, idRefs ?? new()));
         invoker.Extensions.Add(runtime);
-        invoker.Extensions.Add(reparo ?? Substitute.For<IRecoveryClient>());
+        settings ??= new ProjectSettings(reparo)
+        {
+            Variables = { ["REPARO_ROBOT_KEY"] = "robot-key" },
+            Tab = { ["Reparo.Connection.BaseUrl"] = "https://reparo.example/" },
+        };
+        settings.Give(runtime, invoker.Extensions);
+
         invoker.Extensions.Add((StartModalities)(_ => new Modalities()));
         invoker.Extensions.Add((ForegroundApplication)(() => foreground));
         if (states is not null)
