@@ -34,8 +34,9 @@ Playwright Bridge's stand-in for Reparo. To move to a newer FakeReparo, change t
 
 The end-to-end suite runs Processes with a real UiPath Robot, from the package built from the working tree:
 `uv run pytest -m e2e`. Plain `pytest` leaves it out. It needs a Windows machine with the .NET 10 SDK and a
-signed-in Studio 26.10 or later. Run it from the logged-on desktop and not as administrator, or the UiPath
-Robot refuses. The .NET versions its Processes target are the `params` of `publish` in
+signed-in Studio 26.10 or later, with UiPath's command line for the runs from Studio:
+`npm install -g @uipath/cli @uipath/rpa-tool`. Run it from the logged-on desktop and not as administrator, or
+the UiPath Robot refuses. The .NET versions its Processes target are the `params` of `target_framework` in
 `tests/e2e/conftest.py`. UiPath Robot 26.10 runs them all on .NET 10, so the suite doesn't test the .NET 8
 runtime.
 

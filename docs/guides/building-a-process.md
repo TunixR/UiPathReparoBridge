@@ -96,14 +96,15 @@ when the screen changes.
 Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio, open Data Manager >
 Variables and set its scope to the Reparo Process. Studio shows that scope under the workflow file's name, such as
 Main, when Reparo Process is the outermost activity. Reparo gets the Variables declared there with a failure, by name
-and in plain text. It never gets arguments, or UiPath variables declared anywhere else.
+and in plain text. It never gets the values that arguments, or UiPath variables declared anywhere else, have in the
+run.
 
 When Reparo has repaired the screen, the failed Event starts again with the Variables **as they were when it
 started**, and not with what it had changed. **The Variables Reparo returns replace those start values.** If Reparo
 approved two of three requests itself, it returns the count those two leave, and your Event goes on from there.
 
-Some Variables can't leave the run. Reparo doesn't get them, not even their names, and the Event starts again with the
-same object:
+Some Variables can't leave the run. Reparo doesn't get the values they have there, and the Event starts again with
+the same object:
 
 | Reparo sees it and may change it | Stays in the run |
 | --- | --- |
@@ -133,6 +134,33 @@ Reparo Event "Enter the password"
 
 If Reparo returns a value that doesn't fit the Variable's type, the run ends with the original exception, as when
 Reparo can't repair the screen.
+
+## What Reparo reads of your workflow file
+
+With a failure, Reparo gets a **Process model**: a description of the whole Process, so it knows what comes before
+and after the Event that failed. By default, that is the workflow file that runs. The Bridge leaves out only what
+Studio's designer uses, such as sizes and the lists of imported namespaces. Everything else goes **in plain text**:
+names, annotations, selectors, expressions, the Variables' defaults, and any text you typed into a property. Never
+write a password or another secret in the workflow file.
+
+`REPARO_MODEL_FORMAT` sets what Reparo gets instead:
+
+| Value | What Reparo gets |
+| --- | --- |
+| `xaml` (default) | The workflow file |
+| `bpmn` | Only the Events, with their names and order, in BPMN |
+| `compact` | The same as `bpmn`, as a short outline |
+
+The value is in lowercase. Any other value logs one Error that names the setting, and then no failure goes to Reparo.
+
+Reparo gets `bpmn` when the Bridge can't use the workflow file, and the log says why:
+
+```
+[Reparo.recovery] The Process model is bpmn, not xaml: C:\...\Main.xaml can't be read (FileNotFoundException) (case_id=..., ...)
+```
+
+It also does when a Reparo Event has no `WorkflowViewState.IdRef` in the file, which happens only in a file written
+outside Studio. Open and save that file in Studio to give it one.
 
 ## When an action fails
 

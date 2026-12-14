@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import signal
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -51,27 +52,80 @@ def feed() -> Iterator[None]:
 
 
 @pytest.fixture(scope="session", params=["net8.0", "net10.0"])
-def publish(
-    request: pytest.FixtureRequest,
-    uipath: dict[str, Path],
-    feed: None,
-    tmp_path_factory: pytest.TempPathFactory,
-) -> Callable[[str], RunProcess]:
-    def publish(name: str) -> RunProcess:
+def target_framework(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(scope="session")
+def project_file(
+    target_framework: str, feed: None, tmp_path_factory: pytest.TempPathFactory
+) -> Callable[[str], Path]:
+    def project_file(name: str) -> Path:
         project = tmp_path_factory.mktemp(name) / "project.json"
         shutil.copytree(E2E / name, project.parent, dirs_exist_ok=True)
         settings = json.loads(project.read_text("utf-8"))
-        settings["dotNetVersion"] = request.param
+        settings["dotNetVersion"] = target_framework
         settings["dependencies"]["Reparo.UiPathBridge.Activities"] = f"[{VERSION}]"
         project.write_text(json.dumps(settings), "utf-8")
+        return project
+
+    return project_file
+
+
+@pytest.fixture(scope="session")
+def run_in_studio(
+    project_file: Callable[[str], Path],
+) -> Iterator[Callable[[str], RunProcess]]:
+    uip = shutil.which("uip")
+    if uip is None:
+        pytest.fail("No uip: run npm install -g @uipath/cli @uipath/rpa-tool")
+    folders: list[Path] = []
+
+    def run_in_studio(name: str) -> RunProcess:
+        folder = project_file(name).parent
+        folders.append(folder)
+
+        def run(**arguments: object) -> subprocess.CompletedProcess[str]:
+            inputs = folder / "inputs.json"
+            inputs.write_text(json.dumps(arguments), "utf-8")
+            command = (uip, "rpa", "run", "--file-path", "Main.xaml")
+            options = ("--project-dir", folder, "--input-arguments-file", inputs)
+            return subprocess.run(
+                (*command, *options),
+                check=False,
+                capture_output=True,
+                encoding="utf-8",
+                cwd=folder,
+            )
+
+        return run
+
+    yield run_in_studio
+    # uip leaves its Studio running, and that locks the project's folder for the next test run.
+    command = (uip, "rpa", "instances", "list", "--output", "json")
+    for studio in json.loads(subprocess.check_output(command))["Data"]:
+        if Path(studio["ProjectDirectory"]) in folders:
+            os.kill(studio["ProcessId"], signal.SIGTERM)
+
+
+@pytest.fixture(scope="session")
+def publish(
+    target_framework: str,
+    uipath: dict[str, Path],
+    project_file: Callable[[str], Path],
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Callable[[str], RunProcess]:
+    def publish(name: str) -> RunProcess:
+        source = project_file(name)
         packages = tmp_path_factory.mktemp("packages")
-        version = f"{VERSION}.{request.param}"
+        version = f"{VERSION}.{target_framework}"
         options = ("-g", "Custom", "-f", packages, "-v", version, "-t", "300")
         studio = uipath["StudioDir"] / "UiPath.Studio.CommandLine.exe"
-        run_checked(studio, "publish", "-p", project, *options)
+        run_checked(studio, "publish", "-p", source, *options)
         [package] = packages.iterdir()
         # A Studio too old for this .NET packs for an older one without a word.
-        library = f"lib/{request.param}-windows7.0/{settings['name']}.dll"
+        project_name = json.loads(source.read_text("utf-8"))["name"]
+        library = f"lib/{target_framework}-windows7.0/{project_name}.dll"
         assert library in ZipFile(package).namelist()
 
         def run(

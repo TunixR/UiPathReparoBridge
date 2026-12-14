@@ -6,6 +6,7 @@ public sealed class Run
 {
     private const string CaseId = "1";
     private readonly BlockDefinition process;
+    private readonly ModelExport modelExport;
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
@@ -19,9 +20,10 @@ public sealed class Run
     private ResumePoint? resumePoint;
     private bool continued;
 
-    public Run(BlockDefinition process, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
+    public Run(BlockDefinition process, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
     {
         this.process = process;
+        this.modelExport = modelExport;
         this.reparo = reparo;
         this.startModalities = startModalities;
         this.log = log;
@@ -205,7 +207,7 @@ public sealed class Run
         try
         {
             modalities = startModalities(recoveryLog);
-            var payload = Payload.Of(process, variablesAtEventStart.Sent, uiLog, errored, CaseId, modalities.Names);
+            var payload = Payload.Of(process, modelExport.Of(process, recoveryLog), variablesAtEventStart.Sent, uiLog, errored, CaseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

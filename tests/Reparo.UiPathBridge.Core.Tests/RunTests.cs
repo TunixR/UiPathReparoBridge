@@ -21,6 +21,8 @@ public class RunTests
         },
     });
 
+    private static readonly ModelExport Model = new(ModelFormat.Bpmn, new WorkflowFile(@"C:\project", "Main.xaml"));
+
     private static readonly Failure ElementMissing = new(FailureKind.UiFailure, new(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException)."));
 
     private static readonly DateTimeOffset At = new(2026, 12, 10, 8, 30, 15, 250, TimeSpan.Zero);
@@ -135,7 +137,7 @@ public class RunTests
     [Fact]
     public async Task ModalitiesThatCannotStartLeaveReparoUnavailable()
     {
-        var run = new Run(Process, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
+        var run = new Run(Process, Model, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
 
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
         await run.EndAsync(RunEnd.Failure);
@@ -401,7 +403,7 @@ public class RunTests
     [Fact]
     public void TwoUiActionsThatSucceedInOneEventAreAProcessBug()
     {
-        var run = new Run(Process, reparo: null, _ => new Modalities(vision), (_, _) => { });
+        var run = new Run(Process, Model, reparo: null, _ => new Modalities(vision), (_, _) => { });
         var performance = run.EnterEvent();
         performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
         performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
@@ -481,7 +483,7 @@ public class RunTests
     private static RecoveryEnd Recovered(string? eventId, params int[] passes) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
 
-    private Run NewRun() => new(Process, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
+    private Run NewRun() => new(Process, Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
 
     private static BlockDefinition EventOf(string id, string name) =>
         new(id, name, Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>());
