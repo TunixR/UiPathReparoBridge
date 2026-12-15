@@ -3,6 +3,16 @@
 The patterns the Bridge's C# follows. A review enforces them. Type names are suggestions; the split
 between Core and Activities is not.
 
+## Folders
+
+Each project groups its files by subject, under the same folder names in Core and Activities (`Run`,
+`Settings`, `Failures`, `UiPathActivities`). A new file goes in the folder of its subject, not next to
+the `.csproj`. In the test projects, tests sit at the top and what they share goes in a folder.
+
+A folder doesn't change the namespace, except `Vision`. Authors' workflow files name the blocks'
+namespace, so a block that changes it no longer loads, and a namespace called `Run` or `Settings` would
+hide the class of that name.
+
 ## Blocks: Composite
 
 Each block states its **shape** (Sequence, Choice, Loop, Event or Jump) and its **arms**, once, in its own
