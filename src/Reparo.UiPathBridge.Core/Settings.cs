@@ -1,55 +1,79 @@
 using System.Diagnostics;
+using System.Net;
+using System.Security;
 
 namespace Reparo.UiPathBridge.Core;
 
-public sealed record Settings(Uri BaseUrl, string RobotKey, TypeMethod TypeMethod, ModelFormat ModelFormat)
+public abstract record RobotKeySource;
+
+public sealed record RobotKeyAsset(string Name, string? Folder) : RobotKeySource;
+
+public sealed record RobotKeyFromVariable(SecureString Key) : RobotKeySource;
+
+public sealed record Settings(Uri BaseUrl, RobotKeySource RobotKey, RecoveryLimits Limits, TypeMethod TypeMethod, ModelFormat ModelFormat)
 {
-    /// <summary>The settings, or null after one Error for each that is missing or malformed, naming it but never its value.</summary>
-    public static Settings? Read(Func<string, string?> read, Action<TraceEventType, string> log)
+    private const string NothingGoesToReparo = "[Reparo.run] No failure will go to Reparo: ";
+
+    /// <summary>
+    /// Reads each setting from its variable, else from the Reparo tab, else its default. Returns null after one Error for each
+    /// setting that is missing or malformed, naming it but never its value.
+    /// </summary>
+    public static Settings? Read(Func<string, string?> variable, Func<string, string?> tab, Action<TraceEventType, string> log)
     {
-        void Missing(string why) => log(TraceEventType.Error, $"[Reparo.run] No failure will go to Reparo: {why}");
+        var good = true;
+        var baseUrl = Value(SettingsTable.BaseUrl);
+        var limits = new RecoveryLimits(Value(SettingsTable.ConnectAttempts), Value(SettingsTable.SilenceTimeout), Value(SettingsTable.RecoveryDeadline));
+        var assetAccepted = Accepted(SettingsTable.RobotKeyAsset, out var asset);
+        var assetFolder = Value(SettingsTable.RobotKeyAssetFolder);
+        var modelFormat = Value(SettingsTable.ModelFormat);
+        var typeMethod = Value(SettingsTable.TypeMethod);
 
-        var hasUrl = Uri.TryCreate(read("REPARO_BASE_URL"), UriKind.Absolute, out var url)
-            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
-        if (!hasUrl)
+        // A malformed asset name is its own Error, not a reason to look for the variable.
+        var robotKey = !assetAccepted ? null : asset is null ? KeyFromVariable() : new RobotKeyAsset(asset, assetFolder);
+        return good && robotKey is not null ? new(baseUrl, robotKey, limits, typeMethod, modelFormat) : null;
+
+        T Value<T>(Setting<T> setting)
         {
-            Missing("REPARO_BASE_URL must be an http:// or https:// URL");
+            Accepted(setting, out var value);
+            return value;
         }
 
-        var key = read("REPARO_ROBOT_KEY");
-        var hasKey = !string.IsNullOrWhiteSpace(key);
-        if (!hasKey)
+        bool Accepted<T>(Setting<T> setting, out T value)
         {
-            Missing("REPARO_ROBOT_KEY is not set");
+            var (text, source) = variable(setting.Variable) is { Length: > 0 } set
+                ? (set, SettingSource.Variable)
+                : tab(setting.TabKey) is { Length: > 0 } tabbed
+                    ? (tabbed, SettingSource.Tab)
+                    : (setting.Fallback, SettingSource.Default);
+            if (setting.TryParse(text, out value))
+            {
+                return true;
+            }
+
+            good = false;
+            log(TraceEventType.Error, NothingGoesToReparo + setting.Error(source));
+            return false;
         }
 
-        var typeMethod = Choice("REPARO_TYPE_METHOD", ("keys", TypeMethod.Keys), ("unicode", TypeMethod.Unicode), ("paste", TypeMethod.Paste));
-        var modelFormat = Choice("REPARO_MODEL_FORMAT", ("xaml", ModelFormat.Xaml), ("bpmn", ModelFormat.Bpmn), ("compact", ModelFormat.Compact));
-
-        return hasUrl && hasKey && typeMethod is { } method && modelFormat is { } format ? new(url!, key!, method, format) : null;
-
-        // The first option is the default.
-        T? Choice<T>(string name, params (string Text, T Value)[] options)
-            where T : struct
+        RobotKeySource? KeyFromVariable()
         {
-            var text = read(name);
-            if (string.IsNullOrEmpty(text))
+            var key = variable(SettingsTable.RobotKeyVariable);
+            if (string.IsNullOrWhiteSpace(key))
             {
-                return options[0].Value;
+                log(
+                    TraceEventType.Error,
+                    $"{NothingGoesToReparo}no Robot key: name a Credential asset in {SettingsTable.RobotKeyAsset.Variable} or the Reparo tab, or set {SettingsTable.RobotKeyVariable}");
+                return null;
             }
 
-            foreach (var option in options)
-            {
-                if (option.Text == text)
-                {
-                    return option.Value;
-                }
-            }
-
-            Missing($"{name} must be one of {string.Join(", ", options.Select(option => option.Text))}");
-            return null;
+            var secure = new NetworkCredential("", key).SecurePassword;
+            secure.MakeReadOnly();
+            return new RobotKeyFromVariable(secure);
         }
     }
 
-    public IRecoveryClient Client() => new RecoveryClient(BaseUrl, RobotKey, RecoveryLimits.Default);
+    public static void UnreadableAsset(Action<TraceEventType, string> log, string why) =>
+        log(TraceEventType.Error, $"{NothingGoesToReparo}the Credential asset named for the Robot key can't be read: {why}");
+
+    public IRecoveryClient Client(SecureString robotKey) => new RecoveryClient(BaseUrl, robotKey, Limits);
 }

@@ -143,7 +143,8 @@ Studio's designer uses, such as sizes and the lists of imported namespaces. Ever
 names, annotations, selectors, expressions, the Variables' defaults, and any text you typed into a property. Never
 write a password or another secret in the workflow file.
 
-`REPARO_MODEL_FORMAT` sets what Reparo gets instead:
+The Reparo tab's Process model format, or `REPARO_MODEL_FORMAT` on the Robot machine, sets what Reparo gets
+instead (see [Settings](install-and-settings.md)):
 
 | Value | What Reparo gets |
 | --- | --- |
@@ -151,7 +152,8 @@ write a password or another secret in the workflow file.
 | `bpmn` | Only the Events, with their names and order, in BPMN |
 | `compact` | The same as `bpmn`, as a short outline |
 
-The value is in lowercase. Any other value logs one Error that names the setting, and then no failure goes to Reparo.
+The value is in lowercase. Any other value is a [bad setting](install-and-settings.md#a-bad-setting): no failure
+goes to Reparo.
 
 Reparo gets `bpmn` when the Bridge can't use the workflow file, and the log says why:
 

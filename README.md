@@ -17,6 +17,8 @@ there.
 
 ## Guide
 
+- [Settings](docs/guides/install-and-settings.md): the Reparo tab, the environment variables that override it, and
+  the Robot key
 - [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, what to name them, and
   what Reparo reads
 - [Failures](docs/guides/failures.md): which failures reach Reparo, what acts first, and how to keep one from it

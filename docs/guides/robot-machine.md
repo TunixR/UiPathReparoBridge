@@ -41,7 +41,8 @@ work an elevated application, run the UiPath Robot elevated too, as UiPath's own
 
 ## Typing
 
-`REPARO_TYPE_METHOD` sets how Reparo types text:
+The Reparo tab's Type method, or `REPARO_TYPE_METHOD` on the Robot machine, sets how Reparo types text (see
+[Settings](install-and-settings.md)):
 
 | Value | What Reparo sends |
 | --- | --- |
@@ -53,8 +54,8 @@ Use `paste` when Reparo types into an application through Citrix or another remo
 uses an input method editor (IME), such as for Chinese or Japanese. Keys Reparo holds down are lifted while it
 types, and released when the Recovery ends, however it ends.
 
-The value is `keys`, `unicode` or `paste`, in lowercase. Any other value logs one Error that names the setting, and
-then no failure goes to Reparo.
+The value is `keys`, `unicode` or `paste`, in lowercase. Any other value is a
+[bad setting](install-and-settings.md#a-bad-setting): no failure goes to Reparo.
 
 ## What Reparo sees
 
