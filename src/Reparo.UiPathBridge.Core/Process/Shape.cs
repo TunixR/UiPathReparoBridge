@@ -4,6 +4,13 @@ public enum Shape
 {
     Sequence,
     Choice,
-    Loop,
+    ForEach,
+    While,
+    DoWhile,
     Event,
+}
+
+public static class Shapes
+{
+    public static bool IsLoop(this Shape shape) => shape is Shape.ForEach or Shape.While or Shape.DoWhile;
 }

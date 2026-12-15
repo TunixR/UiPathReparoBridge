@@ -41,5 +41,5 @@ public sealed record ForEachVariables(string Over, string Item);
 internal static class EnclosingPath
 {
     public static IEnumerable<BlockDefinition> Loops(this IEnumerable<Enclosing> path) =>
-        path.Select(enclosing => enclosing.Block).Where(block => block.Shape == Shape.Loop);
+        path.Select(enclosing => enclosing.Block).Where(block => block.Shape.IsLoop());
 }

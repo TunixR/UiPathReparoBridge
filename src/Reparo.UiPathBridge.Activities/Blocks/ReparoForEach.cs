@@ -16,7 +16,7 @@ public sealed class ReparoForEach : ReparoBlock
 
     public Collection<Activity> Body { get; } = new();
 
-    internal override Shape Shape => Shape.Loop;
+    internal override Shape Shape => Shape.ForEach;
 
     internal override IReadOnlyList<BlockArm> Arms => new BlockArm[] { new(Body) };
 

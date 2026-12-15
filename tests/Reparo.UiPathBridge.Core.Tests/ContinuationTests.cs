@@ -158,7 +158,7 @@ public class ContinuationTests
         var block = chain[level];
         while (step.Kind == StepKind.Enter)
         {
-            if (block.Shape == Shape.Loop)
+            if (block.Shape.IsLoop())
             {
                 run.EnterPass(block.Id, step.Pass);
                 way.Add($"{block.Id} pass {step.Pass}");
@@ -180,7 +180,7 @@ public class ContinuationTests
 
     private void Leave(BlockDefinition block)
     {
-        if (block.Shape == Shape.Loop)
+        if (block.Shape.IsLoop())
         {
             run.LeaveLoop(block.Id);
         }

@@ -11,5 +11,11 @@ internal static class Blocks
         new(id, name, Shape.Choice, new[] { new Arm(then, "Then"), new Arm(otherwise, "Else") });
 
     public static BlockDefinition ForEach(string id, string name, string over, string item, params BlockDefinition[] body) =>
-        new(id, name, Shape.Loop, new[] { new Arm(body) }) { ForEach = new(over, item) };
+        new(id, name, Shape.ForEach, new[] { new Arm(body) }) { ForEach = new(over, item) };
+
+    public static BlockDefinition While(string id, string name, params BlockDefinition[] body) =>
+        new(id, name, Shape.While, new[] { new Arm(body) });
+
+    public static BlockDefinition DoWhile(string id, string name, params BlockDefinition[] body) =>
+        new(id, name, Shape.DoWhile, new[] { new Arm(body) });
 }

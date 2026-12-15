@@ -158,7 +158,7 @@ public sealed class Run
             log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its condition doesn't pick (case_id={CaseId})");
         }
 
-        var pass = block.Shape == Shape.Loop ? target.Passes[path.Take(at).Loops().Count()] : 0;
+        var pass = block.Shape.IsLoop() ? target.Passes[path.Take(at).Loops().Count()] : 0;
         return new(StepKind.Enter, arm, pass, target.EventId);
 
         // A block holds the target only in the passes the target names for the loops around the block.

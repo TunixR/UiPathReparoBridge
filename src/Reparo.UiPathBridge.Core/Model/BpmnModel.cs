@@ -54,7 +54,9 @@ internal static class BpmnModel
                 {
                     Shape.Sequence => Sequence(block.Children, exits),
                     Shape.Choice => Choice(block, exits),
-                    Shape.Loop => Loop(block, exits),
+                    Shape.ForEach => ForEach(block, exits),
+                    Shape.While => While(block, exits),
+                    Shape.DoWhile => DoWhile(block, exits),
                     Shape.Event => Task(block, exits),
                 };
             }
@@ -104,7 +106,7 @@ internal static class BpmnModel
             return new() { new(join) };
         }
 
-        private List<Exit> Loop(BlockDefinition block, List<Exit> exits)
+        private List<Exit> ForEach(BlockDefinition block, List<Exit> exits)
         {
             var forEach = block.ForEach!;
             var next = $"{block.Id}_next";
@@ -115,6 +117,29 @@ internal static class BpmnModel
             Connect(bodyExits, next);
             Flows.Add((next, block.Id, $"next {forEach.Item}"));
             return new() { new(next, $"all {forEach.Over} done") };
+        }
+
+        private List<Exit> While(BlockDefinition block, List<Exit> exits)
+        {
+            var test = $"{block.Id}_test";
+            Gateway(block.Id, block.Name);
+            Connect(exits, block.Id);
+            Gateway(test);
+            Flows.Add((block.Id, test, null));
+            Connect(Sequence(block.Children, new() { new(test, "next pass") }), block.Id);
+            return new() { new(test, "done") };
+        }
+
+        private List<Exit> DoWhile(BlockDefinition block, List<Exit> exits)
+        {
+            var next = $"{block.Id}_next";
+            Gateway(block.Id, block.Name);
+            Connect(exits, block.Id);
+            var bodyExits = Sequence(block.Children, new() { new(block.Id) });
+            Gateway(next);
+            Connect(bodyExits, next);
+            Flows.Add((next, block.Id, "next pass"));
+            return new() { new(next, "done") };
         }
 
         private void Gateway(string id, string? name = null) =>

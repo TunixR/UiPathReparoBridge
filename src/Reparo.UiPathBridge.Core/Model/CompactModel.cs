@@ -20,7 +20,9 @@ internal static class CompactModel
         {
             Shape.Sequence => Outline(block.Children, depth),
             Shape.Event => new[] { $"{indent}{block.Id} {Quoted(block.Name)}" },
-            Shape.Loop => Outline(block.Children, depth + 1).Prepend($"{indent}for {block.Id}: {block.ForEach!.Item} in {block.ForEach.Over}"),
+            Shape.While => Outline(block.Children, depth + 1).Prepend($"{indent}while {block.Id} {Quoted(block.Name)}"),
+            Shape.DoWhile => Outline(block.Children, depth + 1).Prepend($"{indent}do {block.Id} {Quoted(block.Name)}").Append($"{indent}while"),
+            Shape.ForEach => Outline(block.Children, depth + 1).Prepend($"{indent}for {block.Id}: {block.ForEach!.Item} in {block.ForEach.Over}"),
             Shape.Choice => block.Arms.SelectMany(ArmLines).Prepend($"{indent}if {block.Id} {Quoted(block.Name)}"),
         };
 
