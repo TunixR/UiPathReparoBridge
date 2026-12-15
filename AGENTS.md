@@ -20,6 +20,12 @@ ready when it is open, unblocked and unassigned on its map's frontier.
 - The robot contract: the backend's `ARCHITECTURE.md` "Robot protocol"
   (https://github.com/TunixR/Reparo, target branch `develop`) and home's `GLOSSARY.md`.
 
+## File structure
+
+In `src/`, a file goes in the folder of its subject; Core and Activities use the same folder names. A folder
+doesn't change the namespace, except `Vision`: authors' workflow files name the blocks' namespace, and a
+namespace called `Run` or `Settings` would hide the class of that name.
+
 ## Build and test
 
 `dotnet build` needs the .NET 10 SDK and works on any system. `dotnet test` needs Windows, with the .NET 6, 8
