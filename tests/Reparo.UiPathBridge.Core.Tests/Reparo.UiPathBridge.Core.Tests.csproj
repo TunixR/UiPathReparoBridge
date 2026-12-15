@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="bpmn20/*.xsd" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

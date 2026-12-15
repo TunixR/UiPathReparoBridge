@@ -1,12 +1,14 @@
 # Building a process
 
-You mark up a workflow file with three blocks. The UiPath activities inside them run as they did before.
+You mark up a workflow file with Reparo's blocks. The UiPath activities inside them run as they did before.
 
 | Block | What it holds |
 | --- | --- |
 | Reparo Process | The whole process |
 | Reparo Activity | The Events that together reach one part of the goal |
 | Reparo Event | One action on an application, with the checks around it |
+| Reparo If | Two arms, Then and Else; the run takes one of them |
+| Reparo For Each | Blocks that run once for each item of a list |
 
 ```
 Reparo Process "Approve a spending request"
@@ -23,12 +25,15 @@ Reparo Process "Approve a spending request"
       Click 'Approve'
 ```
 
-Activities run in order, and so do the Events inside each one.
+Activities run in order, and so do the Events inside each one. To branch or loop, see
+[Branches and loops](#branches-and-loops).
 
 ## Nesting
 
-- A Reparo Event goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No block goes inside
-  another of its kind.
+- A Reparo Event goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No Reparo Process goes
+  inside another, and no Reparo Activity either.
+- Reparo If and Reparo For Each go between Activities, or between Events inside an Activity. They may hold each
+  other, at any depth, but never go inside a Reparo Event.
 - A UiPath scope, such as a Use Application/Browser card, goes around Reparo Activities. Don't put one inside
   a Reparo Activity or a Reparo Event.
 - A Reparo Event holds only UiPath activities that have no body of their own. A Sequence may group them, and
@@ -42,6 +47,39 @@ Reparo Process "Approve a spending request"
         Retry Scope
           Click 'First row'
 ```
+
+## Branches and loops
+
+Use Reparo If and Reparo For Each, not UiPath's If and For Each, to branch or loop between Events. Reparo sees them,
+so it can continue the run at any Event in any pass of a loop.
+
+```
+Reparo Process "Approve the spending requests"
+  Reparo Activity "Open the requests"
+    Reparo Event "Show the pending requests"
+  Reparo For Each "Each request"                Over: requests  Item: request
+    Reparo Activity "Review the request"
+      Reparo Event "Open the request"
+      Reparo For Each "Each line"               Over: lines  Item: line
+        Reparo Event "Check the line"
+      Reparo If "Over budget?"                  Condition: total > budget
+        Then:
+          Reparo Event "Escalate the request"
+        Else:
+          Reparo Event "Approve the request"
+```
+
+**Reparo If** runs its Then arm when its Condition is True, and its Else arm when it is False. Either arm may be
+empty.
+
+**Reparo For Each** runs its Body once for each item of a list, in order:
+
+- **Over** names the list and **Item** the variable that holds each item. Both are Variables declared on Reparo
+  Process (see [Variables](#variables)): write just the Variable's name in each, such as `requests` and `request`.
+  Anything else is a Process bug, and so is an Over whose value is neither a list nor an array.
+- Each pass reads the list again. If an Event adds an item to it, the loop also runs for that item.
+- The first pass is pass 0. In the log and in what Reparo gets, an Event inside loops has one `#` and a pass for
+  each loop around it, outermost first: "Check the line #1#0" is the first line of the second request.
 
 ## One action per Event
 
@@ -99,9 +137,10 @@ Main, when Reparo Process is the outermost activity. Reparo gets the Variables d
 and in plain text. It never gets the values that arguments, or UiPath variables declared anywhere else, have in the
 run.
 
-When Reparo has repaired the screen, the failed Event starts again with the Variables **as they were when it
-started**, and not with what it had changed. **The Variables Reparo returns replace those start values.** If Reparo
-approved two of three requests itself, it returns the count those two leave, and your Event goes on from there.
+When Reparo has repaired the screen, the run goes on with the Variables **as they were when the failed Event
+started**, and not with what that Event had changed. **The Variables Reparo returns replace those start values.** If
+Reparo approved two of three requests itself, it returns the count those two leave, and your Process goes on from
+there. Each Reparo For Each's Item is then set again, to the item of the pass the run goes on in.
 
 Some Variables can't leave the run. Reparo doesn't get the values they have there, and the Event starts again with
 the same object:
@@ -149,8 +188,11 @@ instead (see [Settings](install-and-settings.md)):
 | Value | What Reparo gets |
 | --- | --- |
 | `xaml` (default) | The workflow file |
-| `bpmn` | Only the Events, with their names and order, in BPMN |
+| `bpmn` | Only the Events, with their names, and the branches and loops between them, in BPMN |
 | `compact` | The same as `bpmn`, as a short outline |
+
+Neither `bpmn` nor `compact` holds a condition's or a list's expression: Reparo sees a Reparo If's name and its arms,
+and the names written in a Reparo For Each's Over and Item.
 
 The value is in lowercase. Any other value is a [bad setting](install-and-settings.md#a-bad-setting): no failure
 goes to Reparo.
@@ -167,11 +209,33 @@ outside Studio. Open and save that file in Studio to give it one.
 ## When an action fails
 
 When UiPath can't find or use something on the screen, Reparo Event hands the failure to Reparo. Your application
-stays open. Once Reparo has repaired the screen, the failed Event runs again and the run goes on.
+stays open. Once Reparo has repaired the screen, it names the Event and loop passes the run goes on at:
+
+- **The failed Event**, which then runs again.
+- **A later Event**, when Reparo did the failed Event's work itself. The Events in between don't run.
+- **An earlier Event**, when the screen has to be reached again. The Events from there on run again.
+
+The Event may be in another Reparo Activity, or in another pass of a loop, such as the next request. The blocks
+between the failure and that Event complete without running anything more. UiPath scopes on the way, such as a card,
+complete as they normally do.
+
+**Reparo's choice wins over a condition.** Reparo may name an Event in the arm of a Reparo If that its Condition
+doesn't pick now. The run goes on there, and the log has a Warning:
+
+```
+[Reparo.run] Reparo's Continuation takes the Then arm of 'Over budget?', which its condition doesn't pick (case_id=...)
+```
+
+If Reparo names an Event this Process doesn't have, the wrong number of passes, or a pass past the end of the
+list, the run ends with the original exception, as when Reparo can't repair the screen.
 
 **An Event may run more than once**, so its side effects must be safe to repeat. Say an Event adds a row to a
 spreadsheet and then clicks Save. If the click fails, the row is added again, unless the Event first checks whether
 it is there.
+
+**A jump back reruns the card.** When Reparo names an earlier Activity inside the same Use Application/Browser card,
+the card runs again from its start, and if it opened the application, it closes and opens it again. What Reparo
+fixed on the screen is then lost. A card that only attaches to an application opened earlier avoids this.
 
 Reparo gets one failure per run. After that, or if Reparo can't repair the screen, the exception leaves Reparo
 Process unchanged. The same happens when Reparo can't be reached, refuses the failure or is silent for 2 minutes,

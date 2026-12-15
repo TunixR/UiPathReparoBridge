@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Reparo.UiPathBridge.Core;
 
@@ -13,6 +14,7 @@ public sealed class Run
     private readonly HashSet<string> notRecoverable = new();
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
     private readonly List<LoggedEvent> uiLog = new();
+    private readonly Dictionary<string, int> runningPasses = new();
     private EventPerformance performance = new();
     private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
@@ -27,9 +29,7 @@ public sealed class Run
         this.reparo = reparo;
         this.startModalities = startModalities;
         this.log = log;
-        events = process.Blocks.Prepend(process)
-            .SelectMany(parent => parent.Arms.SelectMany(arm => arm).Where(child => child.Shape == Shape.Event).Select(child => (Activity: parent, Event: child)))
-            .ToDictionary(found => found.Event.Id);
+        events = process.Events.ToDictionary(block => block.Id, block => (ActivityOf(block), block));
     }
 
     public IReadOnlyDictionary<string, object?> ResumeVariables { get; private set; } = new Dictionary<string, object?>();
@@ -72,7 +72,7 @@ public sealed class Run
             throw new ProcessBugException($"Event '{closed.Event.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. An Event holds one UI action: give each its own Reparo Event.");
         }
 
-        uiLog.Add(new(closed.Activity, closed.Event, performance.Logged, at));
+        uiLog.Add(new(closed.Activity, closed.Event, InPasses(closed.Event), performance.Logged, at));
     }
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
@@ -94,7 +94,7 @@ public sealed class Run
         }
 
         // Only a UI failure gets past the refusals, and every UI failure has its error.
-        var errored = new ErroredActivity(activity, failed.Event, performance.Attempt, application, failure.Error!);
+        var errored = new ErroredActivity(activity, failed.Event, InPasses(failed.Event), performance.Attempt, application, failure.Error!);
         handedOver = true;
         return cancellation => RecoverAsync(reparo, errored, cancellation);
     }
@@ -112,21 +112,58 @@ public sealed class Run
         }
     }
 
-    public NextStep StepFor(string blockId)
+    public void EnterPass(string loopId, int pass) => runningPasses[loopId] = pass;
+
+    public void LeaveLoop(string loopId) => runningPasses.Remove(loopId);
+
+    /// <summary>
+    /// What block <paramref name="blockId"/> does next. On the way to where a Continuation goes on, a block completes
+    /// unless it holds the target Event in the passes running now. A block that holds it enters the arm and pass that
+    /// lead there, which wins over <paramref name="armPicked"/>, the arm its condition picks.
+    /// </summary>
+    public NextStep StepFor(string blockId, int? armPicked = null)
     {
         if (resumePoint is null)
         {
             return NextStep.RunNextChild;
         }
 
-        if (resumePoint.EventId != blockId)
+        if (resumePoint.Target is not { } target)
         {
             return NextStep.SkipRest;
         }
 
-        resumePoint = null;
-        performance.StartOver();
-        return NextStep.RunFromStart;
+        var path = resumePoint.Path;
+        if (blockId == target.EventId)
+        {
+            if (!RunningIn(path.Count))
+            {
+                return NextStep.SkipRest;
+            }
+
+            resumePoint = null;
+            performance.StartOver();
+            return NextStep.RunFromStart;
+        }
+
+        var at = path.ToList().FindIndex(enclosing => enclosing.Block.Id == blockId);
+        if (at < 0 || !RunningIn(at))
+        {
+            return NextStep.SkipRest;
+        }
+
+        var (block, arm) = path[at];
+        if (block.Shape == Shape.Choice && armPicked is { } picked && picked != arm)
+        {
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its condition doesn't pick (case_id={CaseId})");
+        }
+
+        var pass = block.Shape == Shape.Loop ? target.Passes[path.Take(at).Loops().Count()] : 0;
+        return new(StepKind.Enter, arm, pass, target.EventId);
+
+        // A block holds the target only in the passes the target names for the loops around the block.
+        bool RunningIn(int blocksAround) =>
+            path.Take(blocksAround).Loops().Select((loop, index) => runningPasses.TryGetValue(loop.Id, out var running) && running == target.Passes[index]).All(same => same);
     }
 
     public async Task EndAsync(RunEnd end)
@@ -151,6 +188,10 @@ public sealed class Run
             log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={CaseId})");
         }
     }
+
+    // The Reparo Activity is the nearest Sequence: control flow may sit between it and the Event, never a Process.
+    private BlockDefinition ActivityOf(BlockDefinition block) =>
+        process.PathTo(block.Id)!.Last(enclosing => enclosing.Block.Shape == Shape.Sequence).Block;
 
     private static string TextOf(Outcome outcome) => outcome switch
     {
@@ -194,8 +235,11 @@ public sealed class Run
         FailureKind.UiFailure => null,
     };
 
-    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId) =>
-        (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId})");
+    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId)
+    {
+        var passes = string.Join(',', RunningPassesAround(eventId).Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
+        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId}, loop_iteration=[{passes}])");
+    }
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
@@ -229,7 +273,7 @@ public sealed class Run
 
         if (recovery is { Ending: RecoveryEnding.Recovered, Done: { } done })
         {
-            Follow(done, eventId, recoveryLog);
+            Follow(done, recoveryLog);
         }
         else if (recovery.Ending == RecoveryEnding.Failed)
         {
@@ -237,35 +281,28 @@ public sealed class Run
         }
     }
 
-    private void Follow(Done done, string failedEventId, Action<TraceEventType, string> recoveryLog)
+    private void Follow(Done done, Action<TraceEventType, string> recoveryLog)
     {
-        var rejection = RejectionOf(done, failedEventId);
-        if (rejection is null && !done.ProcessFinished)
-        {
-            (var resumed, rejection) = variablesAtEventStart.ResumeWith(done.Variables);
-            ResumeVariables = resumed ?? ResumeVariables;
-        }
-
+        var (target, variables, rejection) = Continuation.Of(process, done, variablesAtEventStart);
         if (rejection is not null)
         {
             recoveryLog(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
             return;
         }
 
-        resumePoint = new(done.ProcessFinished ? null : done.EventId);
+        ResumeVariables = variables;
+        resumePoint = new(target, target is null ? Array.Empty<Enclosing>() : process.PathTo(target.EventId)!);
         continued = true;
-        recoveryLog(TraceEventType.Information, done.ProcessFinished ? "Reparo finished the Process" : "Reparo recovered the UI: running the Event again");
+        recoveryLog(TraceEventType.Information, target is null ? "Reparo finished the Process" : $"Reparo recovered the UI: the run goes on at Event '{events[target.EventId].Event.Name}{PassesText(target.Passes)}'");
     }
 
-    private string? RejectionOf(Done done, string failedEventId) => done switch
-    {
-        { ProcessFinished: true } => null,
-        { EventId: null } => "it names no Event",
-        _ when !events.ContainsKey(done.EventId) => "it names an Event this Process doesn't have",
-        { LoopIteration.Count: > 0 } => "it gives loop passes for an Event in no loop",
-        _ when done.EventId != failedEventId => "the Bridge can only run the failed Event again",
-        _ => null,
-    };
+    private string InPasses(BlockDefinition block) => block.Name + PassesText(RunningPassesAround(block.Id));
 
-    private sealed record ResumePoint(string? EventId);
+    private IEnumerable<int> RunningPassesAround(string blockId) =>
+        process.PathTo(blockId)!.Loops().Select(loop => runningPasses.GetValueOrDefault(loop.Id));
+
+    private static string PassesText(IEnumerable<int> passes) =>
+        string.Concat(passes.Select(pass => $"#{pass.ToString(CultureInfo.InvariantCulture)}")) is { Length: > 0 } text ? $" {text}" : "";
+
+    private sealed record ResumePoint(EventPass? Target, IReadOnlyList<Enclosing> Path);
 }

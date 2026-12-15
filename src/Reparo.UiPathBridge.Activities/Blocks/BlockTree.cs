@@ -12,7 +12,13 @@ internal static class BlockTree
             ids.Of(block),
             block.DisplayName,
             block.Shape,
-            block.Arms.Select(arm => arm.SelectMany(BlocksIn).Select(child => DefinitionOf(child, ids)).ToList()).ToList());
+            block.Arms.Select(arm => new Arm(arm.Body.SelectMany(BlocksIn).Select(child => DefinitionOf(child, ids)).ToList(), arm.Label)).ToList())
+        {
+            ForEach = block.ForEach,
+        };
+
+    public static bool Holds(Activity activity, string blockId, BlockIds ids) =>
+        BlocksIn(activity).Any(block => ids.Of(block) == blockId || block.Arms.SelectMany(arm => arm.Body).Any(child => Holds(child, blockId, ids)));
 
     private static IEnumerable<ReparoBlock> BlocksIn(Activity activity) =>
         activity is ReparoBlock block ? new[] { block } : ChildrenOf(activity).SelectMany(BlocksIn);

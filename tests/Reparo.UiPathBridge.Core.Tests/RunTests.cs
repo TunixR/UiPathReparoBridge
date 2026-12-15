@@ -8,18 +8,12 @@ public class RunTests
 {
     private const string First = "Main-ReparoEvent_1";
     private const string Failed = "Main-ReparoEvent_2";
-    private const string Where = "(case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_2)";
+    private const string Where = "(case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_2, loop_iteration=[])";
 
-    private static readonly BlockDefinition Process = new("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, new[]
-    {
-        new[]
-        {
-            new BlockDefinition("Main-ReparoActivity_1", "Approve the request", Shape.Sequence, new[]
-            {
-                new[] { EventOf(First, "Write the reason"), EventOf(Failed, "Confirm the approval") },
-            }),
-        },
-    });
+    private static readonly BlockDefinition Process = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "Approve a spending request",
+        Blocks.Sequence("Main-ReparoActivity_1", "Approve the request", Blocks.Event(First, "Write the reason"), Blocks.Event(Failed, "Confirm the approval")));
 
     private static readonly ModelExport Model = new(ModelFormat.Bpmn, new WorkflowFile(@"C:\project", "Main.xaml"));
 
@@ -48,7 +42,6 @@ public class RunTests
     {
         NotRecovered,
         Recovered(null),
-        Recovered("Main-ReparoEvent_1"),
         Recovered("Main-ReparoEvent_9"),
         Recovered(Failed, 0),
         new(RecoveryEnding.KeyRejected),
@@ -293,7 +286,7 @@ public class RunTests
             {
                 $"Information [Reparo.recovery] UI failure handed to Reparo {Where}",
                 $"Warning [Reparo.recovery] Reparo sent a message the Bridge doesn't know (news); skipped {Where}",
-                $"Information [Reparo.recovery] Reparo recovered the UI: running the Event again {Where}",
+                $"Information [Reparo.recovery] Reparo recovered the UI: the run goes on at Event 'Confirm the approval' {Where}",
                 "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
                 "Information [Reparo.report] report_result sent for Recovery recovery-1: success true (case_id=1)",
             },
@@ -484,7 +477,4 @@ public class RunTests
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
 
     private Run NewRun() => new(Process, Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
-
-    private static BlockDefinition EventOf(string id, string name) =>
-        new(id, name, Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>());
 }

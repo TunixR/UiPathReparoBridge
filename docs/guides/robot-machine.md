@@ -77,4 +77,4 @@ The value is `keys`, `unicode` or `paste`, in lowercase. Any other value is a
 
 Keep your hands off the mouse and keyboard while Reparo repairs the screen. Your clicks and keys mix with Reparo's,
 and a window you bring to the front gets the keys Reparo meant for another. The Recovery lasts from the failure
-until the failed Event runs again or the exception leaves Reparo Process.
+until the run goes on at the Event Reparo names or the exception leaves Reparo Process.

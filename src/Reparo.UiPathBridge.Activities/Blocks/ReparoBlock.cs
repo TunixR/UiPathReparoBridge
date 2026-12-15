@@ -8,21 +8,41 @@ public abstract class ReparoBlock : NativeActivity
 {
     private readonly ActivityAction<Func<CancellationToken, Task>> awaitCall = AwaitCall.Handler();
     private readonly Variable<ExceptionDispatchInfo?> failure = new();
+    private readonly Variable<int> arm = new();
 
     internal abstract Shape Shape { get; }
 
-    internal abstract IReadOnlyList<IEnumerable<Activity>> Arms { get; }
+    internal abstract IReadOnlyList<BlockArm> Arms { get; }
+
+    internal virtual ForEachVariables? ForEach => null;
 
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);
         metadata.AddImplementationDelegate(awaitCall);
         metadata.AddImplementationVariable(failure);
+        metadata.AddImplementationVariable(arm);
     }
 
     protected override void Execute(NativeActivityContext context) => ScheduleNext(context, null);
 
-    private protected abstract Activity? ChildAfter(Activity? ended);
+    private protected virtual int? ConditionArm(NativeActivityContext context) => null;
+
+    private protected virtual Activity? FirstChild(NativeActivityContext context)
+    {
+        var picked = ConditionArm(context) ?? 0;
+        arm.Set(context, picked);
+        return Arms[picked].Body.FirstOrDefault();
+    }
+
+    private protected virtual Activity? ArmEnded(NativeActivityContext context) => null;
+
+    private protected virtual Activity? Enter(NativeActivityContext context, NextStep step)
+    {
+        var ids = CurrentRun.Of(context).Ids;
+        arm.Set(context, step.Arm);
+        return Arms[step.Arm].Body.First(child => BlockTree.Holds(child, step.TargetEventId!, ids));
+    }
 
     private protected virtual void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
@@ -43,11 +63,17 @@ public abstract class ReparoBlock : NativeActivity
         WaitFor(context, call, ChildEnded);
     }
 
+    private Activity? ChildAfter(NativeActivityContext context, Activity ended)
+    {
+        var body = Arms[arm.Get(context)].Body;
+        return body.ElementAtOrDefault(body.IndexOf(ended) + 1) ?? ArmEnded(context);
+    }
+
     private void ScheduleNext(NativeActivityContext context, Activity? ended)
     {
         var (run, ids, variables) = CurrentRun.Of(context);
-        var step = run.StepFor(ids.Of(this));
-        if (step == NextStep.RunNextChild)
+        var step = run.StepFor(ids.Of(this), ConditionArm(context));
+        if (step.Kind == StepKind.RunNextChild)
         {
             // Known limitation: UiPath's error trace then starts at this block, not at the activity that failed. Workflow
             // keeps the source only of an exception nobody catches, and we catch it so the wait doesn't hold its thread.
@@ -55,16 +81,17 @@ public abstract class ReparoBlock : NativeActivity
         }
 
         failure.Set(context, null);
-        if (step == NextStep.RunFromStart)
+        if (step.Kind is StepKind.Enter or StepKind.RunFromStart)
         {
             variables.Write(run.ResumeVariables);
         }
 
-        var child = step switch
+        var child = step.Kind switch
         {
-            NextStep.RunNextChild => ChildAfter(ended),
-            NextStep.RunFromStart => ChildAfter(null),
-            NextStep.SkipRest => null,
+            StepKind.RunNextChild => ended is null ? FirstChild(context) : ChildAfter(context, ended),
+            StepKind.Enter => Enter(context, step),
+            StepKind.RunFromStart => FirstChild(context),
+            StepKind.SkipRest => null,
         };
         if (child is null)
         {
@@ -91,3 +118,5 @@ public abstract class ReparoBlock : NativeActivity
     {
     }
 }
+
+internal sealed record BlockArm(IList<Activity> Body, string Label = "");

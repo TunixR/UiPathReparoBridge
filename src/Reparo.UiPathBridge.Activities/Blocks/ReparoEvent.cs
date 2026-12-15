@@ -11,7 +11,7 @@ public sealed class ReparoEvent : ReparoBlock
 
     internal override Shape Shape => Shape.Event;
 
-    internal override IReadOnlyList<IEnumerable<Activity>> Arms => Array.Empty<IEnumerable<Activity>>();
+    internal override IReadOnlyList<BlockArm> Arms => Array.Empty<BlockArm>();
 
     protected override void Execute(NativeActivityContext context)
     {
@@ -21,7 +21,7 @@ public sealed class ReparoEvent : ReparoBlock
         base.Execute(context);
     }
 
-    private protected override Activity? ChildAfter(Activity? ended) => ended is null ? Body : null;
+    private protected override Activity? FirstChild(NativeActivityContext context) => Body;
 
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
