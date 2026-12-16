@@ -133,6 +133,31 @@ public sealed class ModelExportTests : IDisposable
     }
 
     [Fact]
+    public void TheCompactModelOutlinesSwitchesBreaksAndContinues()
+    {
+        Assert.Equal(
+            "process Work the queue\n"
+            + "  while Main-ReparoWhile_1 \"Requests left?\"\n"
+            + "    Main-ReparoEvent_1 \"Open the next request\"\n"
+            + "    if Main-ReparoIf_1 \"Already done?\"\n"
+            + "      continue\n"
+            + "    switch Main-ReparoSwitch_1 \"Request type?\"\n"
+            + "    case Purchase\n"
+            + "      Main-ReparoEvent_2 \"Approve\"\n"
+            + "    if Main-ReparoIf_2 \"Last one?\"\n"
+            + "      break\n"
+            + "  do Main-ReparoWhile_2 \"Not saved yet?\"\n"
+            + "    Main-ReparoEvent_3 \"Save\"\n"
+            + "    if Main-ReparoIf_3 \"Saved?\"\n"
+            + "      break\n"
+            + "    else\n"
+            + "      continue\n"
+            + "  while\n"
+            + "  Main-ReparoEvent_4 \"Close the queue\"",
+            ModelIn(ModelFormat.Compact, Jumps));
+    }
+
+    [Fact]
     public void ReparoCountsInTheBpmnModelTheLoopsAroundEachEvent()
     {
         Assert.Equal(
@@ -148,6 +173,103 @@ public sealed class ModelExportTests : IDisposable
         Assert.Equal(
             new Dictionary<string, int> { ["Main-ReparoEvent_1"] = 1, ["Main-ReparoEvent_2"] = 2, ["Main-ReparoEvent_3"] = 0 },
             ReparosLoops.AroundEachTask(ModelIn(ModelFormat.Bpmn, Queue)));
+        Assert.Equal(
+            new Dictionary<string, int> { ["Main-ReparoEvent_1"] = 1, ["Main-ReparoEvent_2"] = 1, ["Main-ReparoEvent_3"] = 1, ["Main-ReparoEvent_4"] = 0 },
+            ReparosLoops.AroundEachTask(ModelIn(ModelFormat.Bpmn, Jumps)));
+    }
+
+    [Fact]
+    public void BreakFlowsOutOfItsLoopAndContinueToTheLoopsNextCheck()
+    {
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoEvent_1 --> Main-ReparoIf_1",
+                "Main-ReparoEvent_2 --> Main-ReparoSwitch_1_join",
+                "Main-ReparoEvent_3 --> Main-ReparoIf_3",
+                "Main-ReparoEvent_4 --> process-end",
+                "Main-ReparoIf_1 -Else-> Main-ReparoIf_1_join",
+                "Main-ReparoIf_1 -Then: continue-> Main-ReparoWhile_1",
+                "Main-ReparoIf_1_join --> Main-ReparoSwitch_1",
+                "Main-ReparoIf_2 -Else-> Main-ReparoIf_2_join",
+                "Main-ReparoIf_2 -Then: break-> Main-ReparoWhile_1_exit",
+                "Main-ReparoIf_2_join --> Main-ReparoWhile_1",
+                "Main-ReparoIf_3 -Else: continue-> Main-ReparoWhile_2_next",
+                "Main-ReparoIf_3 -Then: break-> Main-ReparoWhile_2_exit",
+                "Main-ReparoSwitch_1 -Case Purchase-> Main-ReparoEvent_2",
+                "Main-ReparoSwitch_1 -otherwise-> Main-ReparoSwitch_1_join",
+                "Main-ReparoSwitch_1_join --> Main-ReparoIf_2",
+                "Main-ReparoWhile_1 --> Main-ReparoWhile_1_test",
+                "Main-ReparoWhile_1_exit --> Main-ReparoWhile_2",
+                "Main-ReparoWhile_1_test -done-> Main-ReparoWhile_1_exit",
+                "Main-ReparoWhile_1_test -next pass-> Main-ReparoEvent_1",
+                "Main-ReparoWhile_2 --> Main-ReparoEvent_3",
+                "Main-ReparoWhile_2_exit --> Main-ReparoEvent_4",
+                "Main-ReparoWhile_2_next -done-> Main-ReparoWhile_2_exit",
+                "Main-ReparoWhile_2_next -next pass-> Main-ReparoWhile_2",
+                "process-start --> Main-ReparoWhile_1",
+            },
+            FlowsIn(ModelIn(ModelFormat.Bpmn, Jumps)));
+    }
+
+    [Fact]
+    public void InAForEachContinueFlowsToTheNextItemAndBreakOutOfTheLoop()
+    {
+        var model = ModelIn(
+            ModelFormat.Bpmn,
+            Blocks.Sequence(
+                "Main-ReparoProcess_1",
+                "Approve",
+                Blocks.ForEach(
+                    "Main-ReparoForEach_1",
+                    "Each request",
+                    "requests",
+                    "request",
+                    Blocks.Sequence(
+                        "Main-ReparoActivity_1",
+                        "Approve",
+                        Blocks.Event("Main-ReparoEvent_1", "Open the request"),
+                        Blocks.If("Main-ReparoIf_1", "Stop?", new[] { Blocks.Break("Main-ReparoBreak_1") }, new[] { Blocks.Continue("Main-ReparoContinue_1") })))));
+
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoEvent_1 --> Main-ReparoIf_1",
+                "Main-ReparoForEach_1 --> Main-ReparoEvent_1",
+                "Main-ReparoForEach_1_exit --> process-end",
+                "Main-ReparoForEach_1_next -all requests done-> Main-ReparoForEach_1_exit",
+                "Main-ReparoForEach_1_next -next request-> Main-ReparoForEach_1",
+                "Main-ReparoIf_1 -Else: continue-> Main-ReparoForEach_1_next",
+                "Main-ReparoIf_1 -Then: break-> Main-ReparoForEach_1_exit",
+                "process-start --> Main-ReparoForEach_1",
+            },
+            FlowsIn(model));
+        Assert.Equal(new Dictionary<string, int> { ["Main-ReparoEvent_1"] = 1 }, ReparosLoops.AroundEachTask(model));
+    }
+
+    [Fact]
+    public void ACaseThatHoldsNothingFlowsStraightToTheJoin()
+    {
+        var model = ModelIn(
+            ModelFormat.Bpmn,
+            Blocks.Sequence(
+                "Main-ReparoProcess_1",
+                "Route",
+                Blocks.Sequence(
+                    "Main-ReparoActivity_1",
+                    "Route",
+                    Blocks.Switch("Main-ReparoSwitch_1", "Request type?", ("Case Purchase", Array.Empty<BlockDefinition>()), ("Default", new[] { Blocks.Event("Main-ReparoEvent_1", "Archive") })))));
+
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoEvent_1 --> Main-ReparoSwitch_1_join",
+                "Main-ReparoSwitch_1 -Case Purchase-> Main-ReparoSwitch_1_join",
+                "Main-ReparoSwitch_1 -Default-> Main-ReparoEvent_1",
+                "Main-ReparoSwitch_1_join --> process-end",
+                "process-start --> Main-ReparoSwitch_1",
+            },
+            FlowsIn(model));
     }
 
     [Fact]
@@ -185,7 +307,7 @@ public sealed class ModelExportTests : IDisposable
             flows.OrderBy(flow => flow, StringComparer.Ordinal));
     }
 
-    public static TheoryData<string> Definitions => new() { "sequence", "branches and loops", "whiles", "empty arms and loops", "no Events" };
+    public static TheoryData<string> Definitions => new() { "sequence", "branches and loops", "whiles", "switches, breaks and continues", "empty arms and loops", "no Events" };
 
     [Theory]
     [MemberData(nameof(Definitions))]
@@ -196,6 +318,7 @@ public sealed class ModelExportTests : IDisposable
             "sequence" => DefinitionWith("Main-ReparoEvent_2", "Confirm the approval"),
             "branches and loops" => ReviewProcess.Definition,
             "whiles" => Queue,
+            "switches, breaks and continues" => Jumps,
             "empty arms and loops" => Blocks.Sequence(
                 "Main-ReparoProcess_1",
                 "Approve",
@@ -278,6 +401,31 @@ public sealed class ModelExportTests : IDisposable
                 Blocks.Event("Main-ReparoEvent_1", "Open the next request"),
                 Blocks.DoWhile("Main-ReparoWhile_2", "Not saved yet?", Blocks.Event("Main-ReparoEvent_2", "Save"))),
             Blocks.Event("Main-ReparoEvent_3", "Close the queue")));
+
+    private static readonly BlockDefinition Jumps = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "Work the queue",
+        Blocks.Sequence(
+            "Main-ReparoActivity_1",
+            "Work the queue",
+            Blocks.While(
+                "Main-ReparoWhile_1",
+                "Requests left?",
+                Blocks.Event("Main-ReparoEvent_1", "Open the next request"),
+                Blocks.If("Main-ReparoIf_1", "Already done?", new[] { Blocks.Continue("Main-ReparoContinue_1") }, Array.Empty<BlockDefinition>()),
+                Blocks.Switch("Main-ReparoSwitch_1", "Request type?", ("Case Purchase", new[] { Blocks.Event("Main-ReparoEvent_2", "Approve") }), ("Default", Array.Empty<BlockDefinition>())),
+                Blocks.If("Main-ReparoIf_2", "Last one?", new[] { Blocks.Break("Main-ReparoBreak_1") }, Array.Empty<BlockDefinition>())),
+            Blocks.DoWhile(
+                "Main-ReparoWhile_2",
+                "Not saved yet?",
+                Blocks.Event("Main-ReparoEvent_3", "Save"),
+                Blocks.If("Main-ReparoIf_3", "Saved?", new[] { Blocks.Break("Main-ReparoBreak_2") }, new[] { Blocks.Continue("Main-ReparoContinue_2") })),
+            Blocks.Event("Main-ReparoEvent_4", "Close the queue")));
+
+    private static IEnumerable<string> FlowsIn(string model) =>
+        XElement.Parse(model).Descendants().Where(element => element.Name.LocalName == "sequenceFlow")
+            .Select(flow => $"{(string)flow.Attribute("sourceRef")!} -{(string?)flow.Attribute("name")}-> {(string)flow.Attribute("targetRef")!}")
+            .OrderBy(flow => flow, StringComparer.Ordinal);
 
     private static BlockDefinition DefinitionWith(string lastEventId, string lastEventName) =>
         Blocks.Sequence(

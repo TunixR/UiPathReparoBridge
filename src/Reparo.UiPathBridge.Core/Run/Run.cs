@@ -15,6 +15,7 @@ public sealed class Run
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
     private readonly List<LoggedEvent> uiLog = new();
     private readonly Dictionary<string, int> runningPasses = new();
+    private readonly Dictionary<(string Loop, string OuterPasses), int> highestPasses = new();
     private EventPerformance performance = new();
     private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
@@ -112,59 +113,53 @@ public sealed class Run
         }
     }
 
-    public void EnterPass(string loopId, int pass) => runningPasses[loopId] = pass;
+    /// <summary>
+    /// Starts pass <paramref name="pass"/> of a loop. A Continuation may take a While's pass that its condition, checked
+    /// again on the way, doesn't pick: <paramref name="conditionPicksIt"/> is then false, and the log has a Warning.
+    /// </summary>
+    public void EnterPass(string loopId, int pass, bool conditionPicksIt = true)
+    {
+        if (!conditionPicksIt)
+        {
+            var loop = process.Blocks.Single(block => block.Id == loopId);
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes pass {pass} of '{loop.Name}', which its condition doesn't pick (case_id={CaseId})");
+        }
+
+        runningPasses[loopId] = pass;
+        var started = (loopId, PassesKey(RunningPassesAround(loopId)));
+        highestPasses[started] = Math.Max(pass, highestPasses.GetValueOrDefault(started, pass));
+    }
 
     public void LeaveLoop(string loopId) => runningPasses.Remove(loopId);
 
     /// <summary>
-    /// What block <paramref name="blockId"/> does next. On the way to where a Continuation goes on, a block completes
-    /// unless it holds the target Event in the passes running now. A block that holds it enters the arm and pass that
-    /// lead there, which wins over <paramref name="armPicked"/>, the arm its condition picks.
+    /// Sets where the run goes on after Reparo Break or Reparo Continue <paramref name="blockId"/>: out of the innermost
+    /// loop around it, or into that loop's next pass.
     /// </summary>
-    public NextStep StepFor(string blockId, int? armPicked = null)
+    public void Jump(string blockId)
     {
-        if (resumePoint is null)
+        var jump = process.Blocks.FirstOrDefault(block => block.Id == blockId);
+        if (jump is null || process.PathTo(blockId)!.Loops().LastOrDefault() is not { } loop)
         {
-            return NextStep.RunNextChild;
+            throw new ProcessBugException($"Reparo Break or Reparo Continue '{jump?.Name ?? blockId}' sits outside every Reparo For Each and Reparo While, or inside a Reparo Event.");
         }
 
-        if (resumePoint.Target is not { } target)
-        {
-            return NextStep.SkipRest;
-        }
-
-        var path = resumePoint.Path;
-        if (blockId == target.EventId)
-        {
-            if (!RunningIn(path.Count))
-            {
-                return NextStep.SkipRest;
-            }
-
-            resumePoint = null;
-            performance.StartOver();
-            return NextStep.RunFromStart;
-        }
-
-        var at = path.ToList().FindIndex(enclosing => enclosing.Block.Id == blockId);
-        if (at < 0 || !RunningIn(at))
-        {
-            return NextStep.SkipRest;
-        }
-
-        var (block, arm) = path[at];
-        if (block.Shape == Shape.Choice && armPicked is { } picked && picked != arm)
-        {
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its condition doesn't pick (case_id={CaseId})");
-        }
-
-        var pass = block.Shape.IsLoop() ? target.Passes[path.Take(at).Loops().Count()] : 0;
-        return new(StepKind.Enter, arm, pass, target.EventId);
-
-        // A block holds the target only in the passes the target names for the loops around the block.
-        bool RunningIn(int blocksAround) =>
-            path.Take(blocksAround).Loops().Select((loop, index) => runningPasses.TryGetValue(loop.Id, out var running) && running == target.Passes[index]).All(same => same);
+        resumePoint = new(jump.Shape == Shape.Break ? ResumeKind.OutOfLoop : ResumeKind.NextPass, loop.Id, Array.Empty<int>(), Array.Empty<Enclosing>());
     }
+
+    /// <summary>
+    /// What block <paramref name="blockId"/> does next. On the way to where a Continuation, Break or Continue goes on, a
+    /// block completes unless it holds the target Event in the passes running now, or is the loop a Break leaves or a
+    /// Continue goes on in. A block that holds the target Event enters the arm and pass that lead there, which wins over
+    /// <paramref name="armPicked"/>, the arm its condition picks.
+    /// </summary>
+    public NextStep StepFor(string blockId, int? armPicked = null) => resumePoint is null ? NextStep.RunNextChild : resumePoint.Kind switch
+    {
+        ResumeKind.AtEvent => StepTowards(blockId, armPicked),
+        ResumeKind.ProcessEnd => NextStep.SkipRest,
+        ResumeKind.OutOfLoop => StepOutOf(resumePoint.BlockId, blockId, NextStep.SkipRest),
+        ResumeKind.NextPass => StepOutOf(resumePoint.BlockId, blockId, NextStep.NextPass),
+    };
 
     public async Task EndAsync(RunEnd end)
     {
@@ -187,6 +182,53 @@ public sealed class Run
         {
             log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={CaseId})");
         }
+    }
+
+    private NextStep StepOutOf(string loopId, string blockId, NextStep atTheLoop)
+    {
+        if (blockId != loopId)
+        {
+            return NextStep.SkipRest;
+        }
+
+        resumePoint = null;
+        return atTheLoop;
+    }
+
+    private NextStep StepTowards(string blockId, int? armPicked)
+    {
+        var (_, target, passes, path) = resumePoint!;
+        if (blockId == target)
+        {
+            if (!RunningIn(path.Count))
+            {
+                return NextStep.SkipRest;
+            }
+
+            resumePoint = null;
+            performance.StartOver();
+            return NextStep.RunFromStart;
+        }
+
+        var at = path.ToList().FindIndex(enclosing => enclosing.Block.Id == blockId);
+        if (at < 0 || !RunningIn(at))
+        {
+            return NextStep.SkipRest;
+        }
+
+        var (block, arm) = path[at];
+        if (block.Shape.IsChoice() && armPicked is { } picked && picked != arm)
+        {
+            var picker = block.Shape == Shape.Switch ? "expression" : "condition";
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its {picker} doesn't pick (case_id={CaseId})");
+        }
+
+        var pass = block.Shape.IsLoop() ? passes[path.Take(at).Loops().Count()] : 0;
+        return new(StepKind.Enter, arm, pass, target);
+
+        // A block holds the target only in the passes the target names for the loops around the block.
+        bool RunningIn(int blocksAround) =>
+            path.Take(blocksAround).Loops().Select((loop, index) => runningPasses.TryGetValue(loop.Id, out var running) && running == passes[index]).All(same => same);
     }
 
     // The Reparo Activity is the nearest Sequence: control flow may sit between it and the Event, never a Process.
@@ -284,6 +326,7 @@ public sealed class Run
     private void Follow(Done done, Action<TraceEventType, string> recoveryLog)
     {
         var (target, variables, rejection) = Continuation.Of(process, done, variablesAtEventStart);
+        rejection ??= target is null ? null : WhilePassRejection(target);
         if (rejection is not null)
         {
             recoveryLog(TraceEventType.Warning, $"Reparo's Continuation can't be followed: {rejection}");
@@ -291,10 +334,41 @@ public sealed class Run
         }
 
         ResumeVariables = variables;
-        resumePoint = new(target, target is null ? Array.Empty<Enclosing>() : process.PathTo(target.EventId)!);
+        resumePoint = target is null
+            ? new(ResumeKind.ProcessEnd, process.Id, Array.Empty<int>(), Array.Empty<Enclosing>())
+            : new(ResumeKind.AtEvent, target.EventId, target.Passes, process.PathTo(target.EventId)!);
         continued = true;
         recoveryLog(TraceEventType.Information, target is null ? "Reparo finished the Process" : $"Reparo recovered the UI: the run goes on at Event '{events[target.EventId].Event.Name}{PassesText(target.Passes)}'");
     }
+
+    // A While has no list to check a pass against, only the passes this run started.
+    private string? WhilePassRejection(EventPass target)
+    {
+        var loops = process.PathTo(target.EventId)!.Loops().ToList();
+        for (var at = 0; at < loops.Count; at++)
+        {
+            var (loop, pass) = (loops[at], target.Passes[at]);
+            if (loop.Shape is not (Shape.While or Shape.DoWhile))
+            {
+                continue;
+            }
+
+            var entered = highestPasses.TryGetValue((loop.Id, PassesKey(target.Passes.Take(at))), out var highest);
+            if (!entered && pass > 0)
+            {
+                return $"it names pass {pass} of loop '{loop.Name}', which the run never entered";
+            }
+
+            if (entered && pass > highest + 1)
+            {
+                return $"it names pass {pass} of loop '{loop.Name}', but the run reached only pass {highest} of it";
+            }
+        }
+
+        return null;
+    }
+
+    private static string PassesKey(IEnumerable<int> passes) => string.Join(',', passes.Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
 
     private string InPasses(BlockDefinition block) => block.Name + PassesText(RunningPassesAround(block.Id));
 
@@ -304,5 +378,13 @@ public sealed class Run
     private static string PassesText(IEnumerable<int> passes) =>
         string.Concat(passes.Select(pass => $"#{pass.ToString(CultureInfo.InvariantCulture)}")) is { Length: > 0 } text ? $" {text}" : "";
 
-    private sealed record ResumePoint(EventPass? Target, IReadOnlyList<Enclosing> Path);
+    private enum ResumeKind
+    {
+        AtEvent,
+        ProcessEnd,
+        OutOfLoop,
+        NextPass,
+    }
+
+    private sealed record ResumePoint(ResumeKind Kind, string BlockId, IReadOnlyList<int> Passes, IReadOnlyList<Enclosing> Path);
 }

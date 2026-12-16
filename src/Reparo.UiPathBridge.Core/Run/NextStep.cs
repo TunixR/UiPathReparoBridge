@@ -7,6 +7,8 @@ public sealed record NextStep(StepKind Kind, int Arm = 0, int Pass = 0, string? 
     public static readonly NextStep RunFromStart = new(StepKind.RunFromStart);
 
     public static readonly NextStep SkipRest = new(StepKind.SkipRest);
+
+    public static readonly NextStep NextPass = new(StepKind.NextPass);
 }
 
 public enum StepKind
@@ -15,4 +17,5 @@ public enum StepKind
     Enter,
     RunFromStart,
     SkipRest,
+    NextPass,
 }
