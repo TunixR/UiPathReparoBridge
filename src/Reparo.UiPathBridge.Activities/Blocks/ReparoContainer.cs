@@ -10,8 +10,5 @@ public abstract class ReparoContainer : ReparoBlock
 
     internal override Shape Shape => Shape.Sequence;
 
-    internal override IReadOnlyList<IEnumerable<Activity>> Arms => new[] { Body };
-
-    private protected override Activity? ChildAfter(Activity? ended) =>
-        Body.ElementAtOrDefault(ended is null ? 0 : Body.IndexOf(ended) + 1);
+    internal override IReadOnlyList<BlockArm> Arms => new BlockArm[] { new(Body) };
 }

@@ -1,8 +1,18 @@
 namespace Reparo.UiPathBridge.Core;
 
-public enum NextStep
+public sealed record NextStep(StepKind Kind, int Arm = 0, int Pass = 0, string? TargetEventId = null)
+{
+    public static readonly NextStep RunNextChild = new(StepKind.RunNextChild);
+
+    public static readonly NextStep RunFromStart = new(StepKind.RunFromStart);
+
+    public static readonly NextStep SkipRest = new(StepKind.SkipRest);
+}
+
+public enum StepKind
 {
     RunNextChild,
+    Enter,
     RunFromStart,
     SkipRest,
 }

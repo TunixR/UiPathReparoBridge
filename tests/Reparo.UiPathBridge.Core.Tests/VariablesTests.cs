@@ -14,16 +14,10 @@ public class VariablesTests
 
     private static readonly ModelExport Model = new(ModelFormat.Bpmn, new WorkflowFile(@"C:\project", "Main.xaml"));
 
-    private static readonly BlockDefinition Process = new("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, new[]
-    {
-        new[]
-        {
-            new BlockDefinition("Main-ReparoActivity_1", "Approve the request", Shape.Sequence, new[]
-            {
-                new[] { new BlockDefinition(Failed, "Confirm the approval", Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>()) },
-            }),
-        },
-    });
+    private static readonly BlockDefinition Process = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "Approve a spending request",
+        Blocks.Sequence("Main-ReparoActivity_1", "Approve the request", Blocks.Event(Failed, "Confirm the approval")));
 
     private static readonly Failure ElementMissing = new(FailureKind.UiFailure, new(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException)."));
 
@@ -191,7 +185,7 @@ public class VariablesTests
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
         Assert.Contains(
-            $"Warning [Reparo.recovery] Reparo's Continuation can't be followed: the value of Variable 'variable' doesn't convert to {type} (case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_1)",
+            $"Warning [Reparo.recovery] Reparo's Continuation can't be followed: the value of Variable 'variable' doesn't convert to {type} (case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_1, loop_iteration=[])",
             logged);
         Assert.Contains("Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", logged);
     }

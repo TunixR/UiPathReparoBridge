@@ -1,21 +1,33 @@
+using System.Globalization;
+
 namespace SpendApp;
 
 internal sealed class SpendingForm : Form
 {
-    private readonly bool changedUi;
-    private readonly bool slow;
-    private readonly FlowLayoutPanel page = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown };
-    private readonly Label remainingBudget = new() { Name = "RemainingBudget", Text = "1000", Dock = DockStyle.Top };
+    private const int Budget = 1000;
 
-    public SpendingForm(bool changedUi, bool slow, bool decision)
+    private static readonly Dictionary<string, int> Amounts = new() { ["104"] = 300, ["105"] = 200, ["106"] = 600 };
+
+    private readonly string? hiddenApproval;
+    private readonly bool slow;
+    private readonly bool list;
+    private readonly HashSet<string> approved = new();
+    private readonly HashSet<string> rejected = new();
+    private readonly FlowLayoutPanel page = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown };
+    private readonly Label remainingBudget = new() { Name = "RemainingBudget", Text = Budget.ToString(CultureInfo.InvariantCulture), Dock = DockStyle.Top };
+
+    // The changed UI hides one approval: the only one in a single request, the second one of the list, so that the
+    // failure comes inside the Process's loop.
+    public SpendingForm(bool changedUi, bool slow, bool decision, bool list)
     {
-        this.changedUi = changedUi;
+        hiddenApproval = changedUi ? (list ? "105" : "104") : null;
         this.slow = slow;
+        this.list = list;
         Text = "Spending requests";
         ClientSize = new Size(500, 300);
         Controls.Add(page);
         Controls.Add(remainingBudget);
-        Show(decision ? DecisionForm() : ButtonFor("Open request 104", ShowRequest));
+        Show(decision ? DecisionForm() : list ? RequestList() : ButtonFor("Open request 104", () => ShowRequest("104")));
     }
 
     private static FlowLayoutPanel DecisionForm()
@@ -27,16 +39,48 @@ internal sealed class SpendingForm : Form
         return form;
     }
 
-    private void ShowRequest()
+    private FlowLayoutPanel RequestList()
     {
-        var approve = ButtonFor("Approve", () => remainingBudget.Text = "700");
+        var pending = Amounts.Keys.Where(request => !approved.Contains(request) && !rejected.Contains(request)).ToList();
+        var requests = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true };
+        requests.Controls.Add(new Label { Name = "Pending", Text = string.Join(' ', pending), AutoSize = true });
+        foreach (var request in pending)
+        {
+            requests.Controls.Add(ButtonFor("Open request " + request, () => ShowRequest(request)));
+        }
+
+        return requests;
+    }
+
+    private void ShowRequest(string request)
+    {
+        var approve = ButtonFor("Approve", () => Decide(request, approved));
         if (slow)
         {
             ShowLater(approve);
+            return;
         }
-        else
+
+        var action = request == hiddenApproval ? SearchFor(approve) : approve;
+        Show(list ? RequestPage(request, action) : action);
+    }
+
+    private FlowLayoutPanel RequestPage(string request, Control approve)
+    {
+        var details = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true };
+        details.Controls.Add(new Label { Name = "Amount", Text = Amounts[request].ToString(CultureInfo.InvariantCulture), AutoSize = true });
+        details.Controls.Add(approve);
+        details.Controls.Add(ButtonFor("Reject", () => Decide(request, rejected)));
+        return details;
+    }
+
+    private void Decide(string request, HashSet<string> decided)
+    {
+        decided.Add(request);
+        remainingBudget.Text = (Budget - approved.Sum(done => Amounts[done])).ToString(CultureInfo.InvariantCulture);
+        if (list)
         {
-            Show(changedUi ? SearchFor(approve) : approve);
+            Show(RequestList());
         }
     }
 

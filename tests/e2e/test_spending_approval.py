@@ -151,3 +151,53 @@ async def test_reparo_gets_the_chosen_model_and_the_ui_log_up_to_the_failure(
     errored = payload["errored_act"]
     assert (errored["event_id"], errored["action_type"], errored["input"]) == ("2", "click", None)
     assert errored["application"] == WINDOW
+
+
+@pytest.fixture(scope="module")
+def approve_each(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess:
+    return partial(publish("spending_approvals"), AppPath=str(spend_app))
+
+
+def test_the_robot_approves_what_the_budget_allows_and_rejects_the_rest(
+    approve_each: RunProcess,
+) -> None:
+    run = approve_each(AppArguments="--list")
+
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {"RemainingBudget": 500}
+
+
+async def test_reparo_continues_the_loop_at_the_next_request(
+    approve_each: RunProcess, robot_environment: Callable[..., None]
+) -> None:
+    approves_it_and_goes_on = [
+        Act("left_single", Labelled("Find an action")),
+        Act("type", content="approve\n"),
+        Act("left_single", Labelled("Approve")),
+        Continue("Main-ReparoEvent_2", [2]),
+    ]
+    async with SpendingReparo(approves_it_and_goes_on) as reparo:
+        robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
+        run = await asyncio.to_thread(approve_each, AppArguments="--list --changed-ui")
+
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {"RemainingBudget": 500}
+    [payload] = reparo.payloads
+    assert payload["variables"] == {
+        "requests": ["104", "105", "106"],
+        "request": "105",
+        "amount": 200,
+        "budget": 700,
+    }
+    assert [logged["event_name"] for logged in payload["ui_log"]] == [
+        "Read the pending requests",
+        "Open the request #0",
+        "Read the amount #0",
+        "Read the remaining budget #0",
+        "Confirm the approval #0",
+        "Open the request #1",
+        "Read the amount #1",
+        "Read the remaining budget #1",
+    ]
+    assert payload["errored_act"]["event_name"] == "Confirm the approval #1"
+    assert [report.body for report in reparo.reports] == [{"success": True}]

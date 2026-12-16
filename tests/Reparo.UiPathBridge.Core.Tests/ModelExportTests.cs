@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Schema;
 
 namespace Reparo.UiPathBridge.Core.Tests;
 
@@ -100,6 +102,142 @@ public sealed class ModelExportTests : IDisposable
     }
 
     [Fact]
+    public void TheCompactModelOutlinesBranchesAndLoops()
+    {
+        Assert.Equal(
+            "process Approve the spending requests\n"
+            + "  Main-ReparoEvent_1 \"Open the list\"\n"
+            + "  for Main-ReparoForEach_1: request in requests\n"
+            + "    Main-ReparoEvent_2 \"Open the request\"\n"
+            + "    for Main-ReparoForEach_2: line in lines\n"
+            + "      Main-ReparoEvent_3 \"Check the line\"\n"
+            + "    if Main-ReparoIf_1 \"Over budget?\"\n"
+            + "      Main-ReparoEvent_4 \"Escalate\"\n"
+            + "    else\n"
+            + "      Main-ReparoEvent_5 \"Approve\"",
+            ModelIn(ModelFormat.Compact, ReviewProcess.Definition));
+    }
+
+    [Fact]
+    public void TheCompactModelOutlinesWhilesAndDoWhiles()
+    {
+        Assert.Equal(
+            "process Work the queue\n"
+            + "  while Main-ReparoWhile_1 \"Requests left?\"\n"
+            + "    Main-ReparoEvent_1 \"Open the next request\"\n"
+            + "    do Main-ReparoWhile_2 \"Not saved yet?\"\n"
+            + "      Main-ReparoEvent_2 \"Save\"\n"
+            + "    while\n"
+            + "  Main-ReparoEvent_3 \"Close the queue\"",
+            ModelIn(ModelFormat.Compact, Queue));
+    }
+
+    [Fact]
+    public void ReparoCountsInTheBpmnModelTheLoopsAroundEachEvent()
+    {
+        Assert.Equal(
+            new Dictionary<string, int>
+            {
+                [ReviewProcess.OpenList] = 0,
+                [ReviewProcess.OpenRequest] = 1,
+                [ReviewProcess.CheckLine] = 2,
+                [ReviewProcess.Escalate] = 1,
+                [ReviewProcess.Approve] = 1,
+            },
+            ReparosLoops.AroundEachTask(ModelIn(ModelFormat.Bpmn, ReviewProcess.Definition)));
+        Assert.Equal(
+            new Dictionary<string, int> { ["Main-ReparoEvent_1"] = 1, ["Main-ReparoEvent_2"] = 2, ["Main-ReparoEvent_3"] = 0 },
+            ReparosLoops.AroundEachTask(ModelIn(ModelFormat.Bpmn, Queue)));
+    }
+
+    [Fact]
+    public void AWhileChecksBeforeEachPassAndADoWhileAfterIt()
+    {
+        var model = XElement.Parse(ModelIn(ModelFormat.Bpmn, Queue));
+
+        var gateways = model.Descendants().Where(element => element.Name.LocalName == "exclusiveGateway")
+            .Select(gateway => $"{(string)gateway.Attribute("id")!} '{(string?)gateway.Attribute("name")}'");
+        var flows = model.Descendants().Where(element => element.Name.LocalName == "sequenceFlow")
+            .Select(flow => $"{(string)flow.Attribute("sourceRef")!} -{(string?)flow.Attribute("name")}-> {(string)flow.Attribute("targetRef")!}");
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoWhile_1 'Requests left?'",
+                "Main-ReparoWhile_1_test ''",
+                "Main-ReparoWhile_2 'Not saved yet?'",
+                "Main-ReparoWhile_2_next ''",
+            },
+            gateways.OrderBy(gateway => gateway, StringComparer.Ordinal));
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoEvent_1 --> Main-ReparoWhile_2",
+                "Main-ReparoEvent_2 --> Main-ReparoWhile_2_next",
+                "Main-ReparoEvent_3 --> process-end",
+                "Main-ReparoWhile_1 --> Main-ReparoWhile_1_test",
+                "Main-ReparoWhile_1_test -done-> Main-ReparoEvent_3",
+                "Main-ReparoWhile_1_test -next pass-> Main-ReparoEvent_1",
+                "Main-ReparoWhile_2 --> Main-ReparoEvent_2",
+                "Main-ReparoWhile_2_next -done-> Main-ReparoWhile_1",
+                "Main-ReparoWhile_2_next -next pass-> Main-ReparoWhile_2",
+                "process-start --> Main-ReparoWhile_1",
+            },
+            flows.OrderBy(flow => flow, StringComparer.Ordinal));
+    }
+
+    public static TheoryData<string> Definitions => new() { "sequence", "branches and loops", "whiles", "empty arms and loops", "no Events" };
+
+    [Theory]
+    [MemberData(nameof(Definitions))]
+    public void TheBpmnModelIsValidBpmn(string definition)
+    {
+        var model = ModelIn(ModelFormat.Bpmn, definition switch
+        {
+            "sequence" => DefinitionWith("Main-ReparoEvent_2", "Confirm the approval"),
+            "branches and loops" => ReviewProcess.Definition,
+            "whiles" => Queue,
+            "empty arms and loops" => Blocks.Sequence(
+                "Main-ReparoProcess_1",
+                "Approve",
+                Blocks.Sequence(
+                    "Main-ReparoActivity_1",
+                    "Approve",
+                    Blocks.If("Main-ReparoIf_1", "Over budget?", Array.Empty<BlockDefinition>(), Array.Empty<BlockDefinition>()),
+                    Blocks.ForEach("Main-ReparoForEach_1", "Each request", "requests", "request"),
+                    Blocks.While("Main-ReparoWhile_1", "Requests left?"),
+                    Blocks.DoWhile("Main-ReparoWhile_2", "Not saved yet?"))),
+            _ => Blocks.Sequence("Main-ReparoProcess_1", "Approve"),
+        });
+
+        var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
+        schemas.Add(null, Path.Combine(AppContext.BaseDirectory, "bpmn20", "BPMN20.xsd"));
+        var errors = new List<string>();
+        XDocument.Parse(model).Validate(schemas, (_, error) => errors.Add(error.Message));
+
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void EachGatewaysDirectionComesFromItsFlows()
+    {
+        var model = XElement.Parse(ModelIn(ModelFormat.Bpmn, ReviewProcess.Definition));
+
+        var directions = model.Descendants().Where(element => element.Name.LocalName == "exclusiveGateway")
+            .ToDictionary(gateway => (string)gateway.Attribute("id")!, gateway => (string)gateway.Attribute("gatewayDirection")!);
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["Main-ReparoForEach_1"] = "Converging",
+                ["Main-ReparoForEach_1_next"] = "Diverging",
+                ["Main-ReparoForEach_2"] = "Converging",
+                ["Main-ReparoForEach_2_next"] = "Diverging",
+                ["Main-ReparoIf_1"] = "Diverging",
+                ["Main-ReparoIf_1_join"] = "Converging",
+            },
+            directions);
+    }
+
+    [Fact]
     public void AMissingWorkflowFileMakesTheModelBpmn()
     {
         Assert.Equal(ModelIn(ModelFormat.Bpmn), ModelIn(ModelFormat.Xaml));
@@ -128,21 +266,28 @@ public sealed class ModelExportTests : IDisposable
         Assert.Equal($"Warning The Process model is bpmn, not xaml: {SavedFile} has no IdRef for Event 'Confirm the approval'", Assert.Single(logged));
     }
 
+    private static readonly BlockDefinition Queue = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "Work the queue",
+        Blocks.Sequence(
+            "Main-ReparoActivity_1",
+            "Work the queue",
+            Blocks.While(
+                "Main-ReparoWhile_1",
+                "Requests left?",
+                Blocks.Event("Main-ReparoEvent_1", "Open the next request"),
+                Blocks.DoWhile("Main-ReparoWhile_2", "Not saved yet?", Blocks.Event("Main-ReparoEvent_2", "Save"))),
+            Blocks.Event("Main-ReparoEvent_3", "Close the queue")));
+
     private static BlockDefinition DefinitionWith(string lastEventId, string lastEventName) =>
-        new("Main-ReparoProcess_1", "Approve a spending request", Shape.Sequence, new[]
-        {
-            new[]
-            {
-                new BlockDefinition("Main-ReparoActivity_1", "Approve the request", Shape.Sequence, new[]
-                {
-                    new[]
-                    {
-                        new BlockDefinition("Main-ReparoEvent_1", "Count the attempt", Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>()),
-                        new BlockDefinition(lastEventId, lastEventName, Shape.Event, Array.Empty<IReadOnlyList<BlockDefinition>>()),
-                    },
-                }),
-            },
-        });
+        Blocks.Sequence(
+            "Main-ReparoProcess_1",
+            "Approve a spending request",
+            Blocks.Sequence(
+                "Main-ReparoActivity_1",
+                "Approve the request",
+                Blocks.Event("Main-ReparoEvent_1", "Count the attempt"),
+                Blocks.Event(lastEventId, lastEventName)));
 
     private void Save(string text) => File.WriteAllText(SavedFile, text);
 
