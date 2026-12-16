@@ -44,6 +44,8 @@ internal static class BpmnModel
 
         public List<(string Source, string Target, string? Name)> Flows { get; } = new();
 
+        private Stack<(BlockDefinition Loop, string NextCheck, List<Exit> Breaks)> Loops { get; } = new();
+
         public void Connect(List<Exit> exits, string target) => Flows.AddRange(exits.Select(exit => (exit.FromNode, target, exit.FlowName)));
 
         public List<Exit> Sequence(IEnumerable<BlockDefinition> blocks, List<Exit> exits)
@@ -54,10 +56,13 @@ internal static class BpmnModel
                 {
                     Shape.Sequence => Sequence(block.Children, exits),
                     Shape.Choice => Choice(block, exits),
+                    Shape.Switch => Choice(block, exits, otherwise: "otherwise"),
                     Shape.ForEach => ForEach(block, exits),
                     Shape.While => While(block, exits),
                     Shape.DoWhile => DoWhile(block, exits),
                     Shape.Event => Task(block, exits),
+                    Shape.Break => Break(exits),
+                    Shape.Continue => Continue(exits),
                 };
             }
 
@@ -90,15 +95,22 @@ internal static class BpmnModel
             return new() { new(block.Id) };
         }
 
-        private List<Exit> Choice(BlockDefinition block, List<Exit> exits)
+        private List<Exit> Choice(BlockDefinition block, List<Exit> exits, string? otherwise = null)
         {
             var join = $"{block.Id}_join";
             Gateway(block.Id, block.Name);
             Connect(exits, block.Id);
             var armExits = new List<Exit>();
-            foreach (var arm in block.Arms)
+            foreach (var (arm, index) in block.Arms.Select((arm, index) => (arm, index)))
             {
-                armExits.AddRange(Sequence(arm.Blocks, new() { new(block.Id, arm.Label) }));
+                var label = otherwise is not null && index == block.Arms.Count - 1 && arm.Blocks.Count == 0 ? otherwise : arm.Label;
+                armExits.AddRange(Sequence(arm.Blocks, new() { new(block.Id, label) }));
+            }
+
+            // Every arm ends in a Break or a Continue.
+            if (armExits.Count == 0)
+            {
+                return armExits;
             }
 
             Gateway(join);
@@ -112,11 +124,11 @@ internal static class BpmnModel
             var next = $"{block.Id}_next";
             Gateway(block.Id, $"For each {forEach.Item} in {forEach.Over}");
             Connect(exits, block.Id);
-            var bodyExits = Sequence(block.Children, new() { new(block.Id) });
+            var (bodyExits, breaks) = Body(block, next, new() { new(block.Id) });
             Gateway(next);
             Connect(bodyExits, next);
             Flows.Add((next, block.Id, $"next {forEach.Item}"));
-            return new() { new(next, $"all {forEach.Over} done") };
+            return Exit(block, new() { new(next, $"all {forEach.Over} done") }, breaks);
         }
 
         private List<Exit> While(BlockDefinition block, List<Exit> exits)
@@ -126,8 +138,9 @@ internal static class BpmnModel
             Connect(exits, block.Id);
             Gateway(test);
             Flows.Add((block.Id, test, null));
-            Connect(Sequence(block.Children, new() { new(test, "next pass") }), block.Id);
-            return new() { new(test, "done") };
+            var (bodyExits, breaks) = Body(block, block.Id, new() { new(test, "next pass") });
+            Connect(bodyExits, block.Id);
+            return Exit(block, new() { new(test, "done") }, breaks);
         }
 
         private List<Exit> DoWhile(BlockDefinition block, List<Exit> exits)
@@ -135,12 +148,56 @@ internal static class BpmnModel
             var next = $"{block.Id}_next";
             Gateway(block.Id, block.Name);
             Connect(exits, block.Id);
-            var bodyExits = Sequence(block.Children, new() { new(block.Id) });
+            var (bodyExits, breaks) = Body(block, next, new() { new(block.Id) });
             Gateway(next);
             Connect(bodyExits, next);
             Flows.Add((next, block.Id, "next pass"));
-            return new() { new(next, "done") };
+            return Exit(block, new() { new(next, "done") }, breaks);
         }
+
+        // A Continue flows to the gateway the loop already returns from, so Reparo finds one loop and not two.
+        private (List<Exit> Exits, List<Exit> Breaks) Body(BlockDefinition loop, string nextCheck, List<Exit> exits)
+        {
+            Loops.Push((loop, nextCheck, new()));
+            var bodyExits = Sequence(loop.Children, exits);
+            return (bodyExits, Loops.Pop().Breaks);
+        }
+
+        private List<Exit> Exit(BlockDefinition loop, List<Exit> exits, List<Exit> breaks)
+        {
+            if (breaks.Count == 0)
+            {
+                return exits;
+            }
+
+            var exit = $"{loop.Id}_exit";
+            Gateway(exit);
+            Connect(exits.Concat(breaks).ToList(), exit);
+            return new() { new(exit) };
+        }
+
+        // Studio's validation marks a Break or Continue outside every loop, but a file written elsewhere may hold one.
+        private List<Exit> Break(List<Exit> exits)
+        {
+            if (Loops.TryPeek(out var loop))
+            {
+                loop.Breaks.AddRange(exits.Select(exit => exit with { FlowName = Jump(exit, "break") }));
+            }
+
+            return new();
+        }
+
+        private List<Exit> Continue(List<Exit> exits)
+        {
+            if (Loops.TryPeek(out var loop))
+            {
+                Flows.AddRange(exits.Select(exit => (exit.FromNode, loop.NextCheck, (string?)Jump(exit, "continue"))));
+            }
+
+            return new();
+        }
+
+        private static string Jump(Exit exit, string jump) => exit.FlowName is null ? jump : $"{exit.FlowName}: {jump}";
 
         private void Gateway(string id, string? name = null) =>
             Nodes.Add(new XElement(Bpmn + "exclusiveGateway", new XAttribute("id", id), name is null ? null : new XAttribute("name", name)));

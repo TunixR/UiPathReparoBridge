@@ -92,6 +92,7 @@ public abstract class ReparoBlock : NativeActivity
             StepKind.Enter => Enter(context, step),
             StepKind.RunFromStart => FirstChild(context),
             StepKind.SkipRest => null,
+            StepKind.NextPass => ArmEnded(context),
         };
         if (child is null)
         {
@@ -99,13 +100,16 @@ public abstract class ReparoBlock : NativeActivity
         }
         else
         {
-            // UiPath calls the Global Exception Handler at every level scheduled without a fault callback, and a Retry
-            // there would run a block again behind the Bridge's back.
-            context.ScheduleActivity(child, ChildEnded, ChildFaulted);
+            Schedule(context, child);
         }
     }
 
-    private void ChildEnded(NativeActivityContext context, ActivityInstance child)
+    // UiPath calls the Global Exception Handler at every level scheduled without a fault callback, and a Retry there
+    // would run a block again behind the Bridge's back.
+    private protected virtual void Schedule(NativeActivityContext context, Activity child) =>
+        context.ScheduleActivity(child, ChildEnded, ChildFaulted);
+
+    private protected void ChildEnded(NativeActivityContext context, ActivityInstance child)
     {
         // A failed body's Finally may outlast the Recovery.
         if (!context.IsCancellationRequested && context.GetChildren().Count == 0)

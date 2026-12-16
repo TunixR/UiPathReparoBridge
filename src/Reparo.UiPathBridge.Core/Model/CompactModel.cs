@@ -23,12 +23,15 @@ internal static class CompactModel
             Shape.While => Outline(block.Children, depth + 1).Prepend($"{indent}while {block.Id} {Quoted(block.Name)}"),
             Shape.DoWhile => Outline(block.Children, depth + 1).Prepend($"{indent}do {block.Id} {Quoted(block.Name)}").Append($"{indent}while"),
             Shape.ForEach => Outline(block.Children, depth + 1).Prepend($"{indent}for {block.Id}: {block.ForEach!.Item} in {block.ForEach.Over}"),
-            Shape.Choice => block.Arms.SelectMany(ArmLines).Prepend($"{indent}if {block.Id} {Quoted(block.Name)}"),
+            Shape.Break => new[] { $"{indent}break" },
+            Shape.Continue => new[] { $"{indent}continue" },
+            Shape.Choice => block.Arms.SelectMany((arm, index) => ArmLines(arm, labelled: index > 0)).Prepend($"{indent}if {block.Id} {Quoted(block.Name)}"),
+            Shape.Switch => block.Arms.SelectMany(arm => ArmLines(arm, labelled: true)).Prepend($"{indent}switch {block.Id} {Quoted(block.Name)}"),
         };
 
-        IEnumerable<string> ArmLines(Arm arm, int index) => index == 0 || arm.Blocks.Count == 0
+        IEnumerable<string> ArmLines(Arm arm, bool labelled) => !labelled || arm.Blocks.Count == 0
             ? Outline(arm.Blocks, depth + 1)
-            : Outline(arm.Blocks, depth + 1).Prepend($"{indent}{arm.Label.ToLowerInvariant()}");
+            : Outline(arm.Blocks, depth + 1).Prepend($"{indent}{char.ToLowerInvariant(arm.Label[0])}{arm.Label[1..]}");
     }
 
     private static string Quoted(string name) => JsonSerializer.Serialize(name, Readable);

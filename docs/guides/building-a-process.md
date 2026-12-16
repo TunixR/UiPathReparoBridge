@@ -8,7 +8,11 @@ You mark up a workflow file with Reparo's blocks. The UiPath activities inside t
 | Reparo Activity | The Events that together reach one part of the goal |
 | Reparo Event | One action on an application, with the checks around it |
 | Reparo If | Two arms, Then and Else; the run takes one of them |
+| Reparo Switch | One arm per case, and a Default; the run takes one of them |
 | Reparo For Each | Blocks that run once for each item of a list |
+| Reparo While | Blocks that run again while a condition holds |
+| Reparo Break | Nothing; it leaves the loop around it |
+| Reparo Continue | Nothing; it starts the next pass of the loop around it |
 
 ```
 Reparo Process "Approve a spending request"
@@ -32,8 +36,8 @@ Activities run in order, and so do the Events inside each one. To branch or loop
 
 - A Reparo Event goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No Reparo Process goes
   inside another, and no Reparo Activity either.
-- Reparo If and Reparo For Each go between Activities, or between Events inside an Activity. They may hold each
-  other, at any depth, but never go inside a Reparo Event.
+- Reparo If, Reparo Switch, Reparo For Each, Reparo While, Reparo Break and Reparo Continue go between Activities,
+  or between Events inside an Activity. They may hold each other, at any depth, but never go inside a Reparo Event.
 - A UiPath scope, such as a Use Application/Browser card, goes around Reparo Activities. Don't put one inside
   a Reparo Activity or a Reparo Event.
 - A Reparo Event holds only UiPath activities that have no body of their own. A Sequence may group them, and
@@ -50,8 +54,9 @@ Reparo Process "Approve a spending request"
 
 ## Branches and loops
 
-Use Reparo If and Reparo For Each, not UiPath's If and For Each, to branch or loop between Events. Reparo sees them,
-so it can continue the run at any Event in any pass of a loop.
+Use Reparo If, Reparo Switch, Reparo For Each and Reparo While, not UiPath's If, Switch, For Each, While and Do
+While, to branch or loop between Events. Reparo sees them, so it can continue the run at any Event in any pass of a
+loop.
 
 ```
 Reparo Process "Approve the spending requests"
@@ -80,6 +85,46 @@ empty.
 - Each pass reads the list again. If an Event adds an item to it, the loop also runs for that item.
 - The first pass is pass 0. In the log and in what Reparo gets, an Event inside loops has one `#` and a pass for
   each loop around it, outermost first: "Check the line #1#0" is the first line of the second request.
+
+**Reparo Switch** runs the case whose value equals its Expression, and its Default when no case does. Like UiPath's
+Switch, it has a type for its values, such as String or Int32. Any case, and the Default, may be empty.
+
+**Reparo While** runs its Body again while its Condition is True:
+
+- With **CheckFirst** on (the default), it checks the Condition before each pass, as UiPath's While does, and may
+  run no pass at all.
+- With **CheckFirst** off, it checks the Condition after each pass, as UiPath's Do While does, and always runs at
+  least one.
+- Its passes count from 0, as a Reparo For Each's do.
+
+```
+Reparo Process "Work the queue"
+  Reparo Activity "Work the queue"
+    Reparo While "Requests left?"               Condition: queue.Count > 0
+      Reparo Event "Open the next request"
+      Reparo If "Already approved?"             Condition: status = "Approved"
+        Then:
+          Reparo Continue
+      Reparo Switch "Request type?"             Expression: type
+        Case "Purchase":
+          Reparo Event "Approve the purchase"
+        Default:
+          Reparo Event "Send to review"
+      Reparo If "Out of budget?"                Condition: budget <= 0
+        Then:
+          Reparo Break
+    Reparo Event "Close the queue"
+```
+
+**Reparo Break** leaves the innermost Reparo For Each or Reparo While around it, and the run goes on after that loop.
+**Reparo Continue** ends the pass it is in, and the loop goes on as at the end of a pass: a Reparo For Each takes the
+next item, and a Reparo While checks its Condition. Both act only on Reparo loops: a Reparo If or Reparo Switch
+between them and their loop doesn't stop them. The blocks in between complete without running anything more, and
+UiPath scopes on the way, such as a card, close as they normally do. Neither is an Event, so Reparo doesn't see them in
+the UI log.
+
+Use Reparo Break and Reparo Continue, not UiPath's Break and Continue, in a Reparo Process. UiPath's own act only on
+UiPath's loops.
 
 ## One action per Event
 
@@ -191,8 +236,9 @@ instead (see [Settings](install-and-settings.md)):
 | `bpmn` | Only the Events, with their names, and the branches and loops between them, in BPMN |
 | `compact` | The same as `bpmn`, as a short outline |
 
-Neither `bpmn` nor `compact` holds a condition's or a list's expression: Reparo sees a Reparo If's name and its arms,
-and the names written in a Reparo For Each's Over and Item.
+Neither `bpmn` nor `compact` holds a condition's or a list's expression: Reparo sees a Reparo If's, Reparo Switch's
+and Reparo While's name and its arms or body, each case's value, where each Reparo Break and Reparo Continue goes, and
+the names written in a Reparo For Each's Over and Item.
 
 The value is in lowercase. Any other value is a [bad setting](install-and-settings.md#a-bad-setting): no failure
 goes to Reparo.
@@ -220,14 +266,21 @@ between the failure and that Event complete without running anything more. UiPat
 complete as they normally do.
 
 **Reparo's choice wins over a condition.** Reparo may name an Event in the arm of a Reparo If that its Condition
-doesn't pick now. The run goes on there, and the log has a Warning:
+doesn't pick now, in a case of a Reparo Switch that its Expression doesn't pick, or in a pass of a Reparo While that
+its Condition wouldn't start. The run goes on there, and the log has a Warning:
 
 ```
 [Reparo.run] Reparo's Continuation takes the Then arm of 'Over budget?', which its condition doesn't pick (case_id=...)
+[Reparo.run] Reparo's Continuation takes pass 3 of 'Requests left?', which its condition doesn't pick (case_id=...)
 ```
 
-If Reparo names an Event this Process doesn't have, the wrong number of passes, or a pass past the end of the
-list, the run ends with the original exception, as when Reparo can't repair the screen.
+A Reparo While has no list, so Reparo may name a pass from 0 up to one past the last pass the run started in it,
+under the same passes of the loops around it: one past lets Reparo end the pass that failed and start the next. In a
+Reparo While the run never entered, only pass 0.
+
+If Reparo names an Event this Process doesn't have, the wrong number of passes, a pass past the end of a Reparo For
+Each's list, or a Reparo While pass out of that range, the run ends with the original exception, as when Reparo
+can't repair the screen.
 
 **An Event may run more than once**, so its side effects must be safe to repeat. Say an Event adds a row to a
 spreadsheet and then clicks Save. If the click fails, the row is added again, unless the Event first checks whether

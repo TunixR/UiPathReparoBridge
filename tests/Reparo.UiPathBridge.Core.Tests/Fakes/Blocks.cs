@@ -16,6 +16,13 @@ internal static class Blocks
     public static BlockDefinition While(string id, string name, params BlockDefinition[] body) =>
         new(id, name, Shape.While, new[] { new Arm(body) });
 
+    public static BlockDefinition Switch(string id, string name, params (string Label, BlockDefinition[] Blocks)[] arms) =>
+        new(id, name, Shape.Switch, arms.Select(arm => new Arm(arm.Blocks, arm.Label)).ToList());
+
+    public static BlockDefinition Break(string id) => new(id, "Break", Shape.Break, Array.Empty<Arm>());
+
+    public static BlockDefinition Continue(string id) => new(id, "Continue", Shape.Continue, Array.Empty<Arm>());
+
     public static BlockDefinition DoWhile(string id, string name, params BlockDefinition[] body) =>
         new(id, name, Shape.DoWhile, new[] { new Arm(body) });
 }
