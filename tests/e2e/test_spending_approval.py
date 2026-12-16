@@ -1,7 +1,6 @@
 import asyncio
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -9,12 +8,11 @@ from xml.etree import ElementTree
 
 import pytest
 from conftest import RunProcess
-from fake_reparo import Act, Continue, DeferredPoint, FakeReparo, Fail
-from screen import centre_of, monitor_size
+from fake_reparo import Continue, Fail
+from spending_reparo import APPROVES_ITSELF, BRINGS_APPROVE_BACK, WINDOW, SpendingReparo
 
 pytestmark = pytest.mark.e2e
 
-WINDOW = "Spending requests"
 WINDOW_SELECTOR = "<wnd app='spendapp.exe' title='Spending requests' />"
 IDREF = "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}WorkflowViewState.IdRef"
 BLOCKS = {
@@ -40,29 +38,7 @@ def approve(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess
     return partial(publish("spending_approval"), AppPath=str(spend_app))
 
 
-@dataclass(frozen=True)
-class Labelled(DeferredPoint):
-    """The control in the spending app's window that shows `text`."""
-
-    text: str
-
-
-REPAIR = [
-    Act("left_single", Labelled("Find an action")),
-    Act("type", content="approve\n"),
-    Continue("Main-ReparoEvent_2", [], {"attempts": 10}),
-]
-
-
-class SpendingReparo(FakeReparo):
-    """Reads where things are off the spending app's window, as Reparo reads them off a screenshot."""
-
-    def screenshot_size(self) -> tuple[int, int]:
-        return monitor_size()
-
-    async def locate(self, target: DeferredPoint) -> list[float]:
-        assert isinstance(target, Labelled)
-        return list(centre_of(WINDOW, target.text))
+REPAIR = [*BRINGS_APPROVE_BACK, Continue("Main-ReparoEvent_2", [], {"attempts": 10})]
 
 
 def test_the_robot_approves_the_request(approve: RunProcess) -> None:
@@ -170,12 +146,7 @@ def test_the_robot_approves_what_the_budget_allows_and_rejects_the_rest(
 async def test_reparo_continues_the_loop_at_the_next_request(
     approve_each: RunProcess, robot_environment: Callable[..., None]
 ) -> None:
-    approves_it_and_goes_on = [
-        Act("left_single", Labelled("Find an action")),
-        Act("type", content="approve\n"),
-        Act("left_single", Labelled("Approve")),
-        Continue("Main-ReparoEvent_2", [2]),
-    ]
+    approves_it_and_goes_on = [*APPROVES_ITSELF, Continue("Main-ReparoEvent_2", [2])]
     async with SpendingReparo(approves_it_and_goes_on) as reparo:
         robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
         run = await asyncio.to_thread(approve_each, AppArguments="--list --changed-ui")

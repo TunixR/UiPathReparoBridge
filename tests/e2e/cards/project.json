@@ -1,0 +1,44 @@
+{
+  "name": "Cards",
+  "projectId": "03a15aca-a8fe-4bf5-80f1-adbae6d21b05",
+  "description": "Continue inside Use Application/Browser cards, and around them",
+  "main": "OpensTheApp.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]",
+    "UiPath.WebAPI.Activities": "[2.4.1]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "OpensTheApp.xaml",
+      "uniqueId": "f8a6aa74-9760-4786-b60e-7f20f17cc72c",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "AttachesToTheApp.xaml",
+      "uniqueId": "86620a41-6574-422d-8718-41fb9d4923ef",
+      "input": [],
+      "output": []
+    },
+    {
+      "filePath": "NestedCards.xaml",
+      "uniqueId": "83d9180f-2c5a-4641-a8f0-bad1de93ecce",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}
