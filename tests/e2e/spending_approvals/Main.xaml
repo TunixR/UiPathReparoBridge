@@ -2,6 +2,7 @@
   xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
   xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
   xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -12,7 +13,7 @@
   </x:Members>
   <r:ReparoProcess DisplayName="Approve the spending requests" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
     <r:ReparoProcess.Variables>
-      <Variable x:TypeArguments="x:String[]" Name="requests" />
+      <Variable x:TypeArguments="s:String[]" Name="requests" />
       <Variable x:TypeArguments="x:String" Name="request" />
       <Variable x:TypeArguments="x:Int32" Name="amount" />
       <Variable x:TypeArguments="x:Int32" Name="budget" />
@@ -43,10 +44,10 @@
                         </uix:NGetText>
                         <Assign DisplayName="Keep it" sap2010:WorkflowViewState.IdRef="Assign_1">
                           <Assign.To>
-                            <OutArgument x:TypeArguments="x:String[]">[requests]</OutArgument>
+                            <OutArgument x:TypeArguments="s:String[]">[requests]</OutArgument>
                           </Assign.To>
                           <Assign.Value>
-                            <InArgument x:TypeArguments="x:String[]">[text.Split(" "c)]</InArgument>
+                            <InArgument x:TypeArguments="s:String[]">[text.Split(" "c)]</InArgument>
                           </Assign.Value>
                         </Assign>
                       </Sequence>

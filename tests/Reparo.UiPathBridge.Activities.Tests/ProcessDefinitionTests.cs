@@ -44,7 +44,7 @@ public class ProcessDefinitionTests
         {
             Body =
             {
-                new Card { Body = new() { Handler = new Sequence { Activities = { ActivityWith("In a card") } } } },
+                new Card("the app", new()) { Body = new() { Handler = new Sequence { Activities = { ActivityWith("In a card") } } } },
                 new TryCatch
                 {
                     Try = ActivityWith("In a try"),
@@ -90,11 +90,4 @@ public class ProcessDefinitionTests
         XDocument.Parse(payload.GetProperty("model").GetString()!).Descendants()
             .Where(element => element.Name.LocalName == "task")
             .Select(task => task.Attribute(attribute)!.Value);
-
-    private sealed class Card : NativeActivity
-    {
-        public ActivityAction Body { get; set; } = new();
-
-        protected override void Execute(NativeActivityContext context) => context.ScheduleAction(Body);
-    }
 }

@@ -16,7 +16,8 @@ public class FurtherControlFlowTests
 
     private static readonly string[] EveryPass =
     {
-        "open 1", "approve 1", "close the card", "open 2", "close the card", "open 3", "approve 3", "close the card", "open 4", "approve 4", "close the card", "close",
+        "start the app", "open 1", "approve 1", "close the app", "start the app", "open 2", "close the app",
+        "start the app", "open 3", "approve 3", "close the app", "start the app", "open 4", "approve 4", "close the app", "close",
     };
 
     private readonly IRecoveryClient reparo = Substitute.For<IRecoveryClient>();
@@ -51,7 +52,7 @@ public class FurtherControlFlowTests
             Condition = new LambdaValue<bool>(context => count.Get(context) < last.Get(context)),
             Body =
             {
-                new Card(performed)
+                new Card("the app", performed)
                 {
                     Body = new() { Handler = new ReparoActivity { Body = { open, alreadyDone, EventDoing("ReparoEvent_2", "Approve", null, context => "approve " + count.Get(context)), lastOne } } },
                 },
@@ -71,12 +72,12 @@ public class FurtherControlFlowTests
         RunProcess(process);
 
         Assert.Equal(EveryPass, performed);
-        Assert.DoesNotContain("cancel the card", performed);
+        Assert.DoesNotContain("cancel the app", performed);
     }
 
     [Theory]
     [InlineData(true, new[] { "close" })]
-    [InlineData(false, new[] { "open 1", "approve 1", "close the card", "close" })]
+    [InlineData(false, new[] { "start the app", "open 1", "approve 1", "close the app", "close" })]
     public void AWhileChecksBeforeEachPassAndADoWhileAfterIt(bool checkFirst, string[] expected)
     {
         last.Default = 0;
@@ -97,7 +98,7 @@ public class FurtherControlFlowTests
 
         RunProcess(process);
 
-        Assert.Equal(new[] { "close the card", "open 4", "approve 4", "close the card", "close" }, performed.SkipWhile(done => done != "approve 3").Skip(1));
+        Assert.Equal(new[] { "close the app", "start the app", "open 4", "approve 4", "close the app", "close" }, performed.SkipWhile(done => done != "approve 3").Skip(1));
         Assert.Equal(warns, logged.Contains(Overruled));
         reparo.Received(1).ReportAsync("recovery-1", true);
     }
@@ -184,23 +185,4 @@ public class FurtherControlFlowTests
                 variable => JsonDocument.Parse(variable.Value.ToString(CultureInfo.InvariantCulture)).RootElement))));
 
     private void RunProcess(ReparoProcess workflow) => CompiledWorkflow.Run(workflow, idRefs: idRefs, reparo: reparo, logged: logged);
-
-    private sealed class Card : NativeActivity
-    {
-        private readonly List<string> performed;
-
-        public Card(List<string> performed) => this.performed = performed;
-
-        public ActivityAction Body { get; set; } = new();
-
-        protected override void Execute(NativeActivityContext context) => context.ScheduleAction(Body, Closed);
-
-        protected override void Cancel(NativeActivityContext context)
-        {
-            performed.Add("cancel the card");
-            base.Cancel(context);
-        }
-
-        private void Closed(NativeActivityContext context, ActivityInstance body) => performed.Add("close the card");
-    }
 }

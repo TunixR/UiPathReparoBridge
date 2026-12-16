@@ -39,7 +39,7 @@ Activities run in order, and so do the Events inside each one. To branch or loop
 - Reparo If, Reparo Switch, Reparo For Each, Reparo While, Reparo Break and Reparo Continue go between Activities,
   or between Events inside an Activity. They may hold each other, at any depth, but never go inside a Reparo Event.
 - A UiPath scope, such as a Use Application/Browser card, goes around Reparo Activities. Don't put one inside
-  a Reparo Activity or a Reparo Event.
+  a Reparo Activity or a Reparo Event. See [Applications](applications.md).
 - A Reparo Event holds only UiPath activities that have no body of their own. A Sequence may group them, and
   a Try Catch or Retry Scope may wrap them.
 
@@ -286,9 +286,9 @@ can't repair the screen.
 spreadsheet and then clicks Save. If the click fails, the row is added again, unless the Event first checks whether
 it is there.
 
-**A jump back reruns the card.** When Reparo names an earlier Activity inside the same Use Application/Browser card,
-the card runs again from its start, and if it opened the application, it closes and opens it again. What Reparo
-fixed on the screen is then lost. A card that only attaches to an application opened earlier avoids this.
+**A jump back can rerun the card.** When Reparo names an Event in an earlier Activity of the same Use
+Application/Browser card, the card may start again, and what Reparo fixed on the screen may be lost.
+[Applications](applications.md#where-the-run-goes-on) says when, and how to avoid it.
 
 Reparo gets one failure per run. After that, or if Reparo can't repair the screen, the exception leaves Reparo
 Process unchanged. The same happens when Reparo can't be reached, refuses the failure or is silent for 2 minutes,

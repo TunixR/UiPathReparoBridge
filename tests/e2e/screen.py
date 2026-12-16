@@ -33,6 +33,10 @@ def _user32() -> ctypes.WinDLL:
         wintypes.LPCWSTR,
     ]
     user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetWindowThreadProcessId.argtypes = [
+        wintypes.HWND,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
     user32.GetForegroundWindow.restype = wintypes.HWND
     user32.MonitorFromWindow.restype = wintypes.HMONITOR
     user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
@@ -50,9 +54,7 @@ def centre_of(window_title: str, text: str) -> tuple[int, int]:
     """The centre of the control showing `text`, anywhere in the window, in the screenshot's pixels."""
     user32 = _user32()
     _ = user32.SetThreadDpiAwarenessContext(PER_MONITOR_AWARE_V2)
-    window = user32.FindWindowW(None, window_title)
-    assert window, f"no window {window_title!r}"
-    control = _find_child(window, text)
+    control = _find_child(_window(window_title), text)
     assert control, f"no control {text!r} in {window_title!r}"
     area = wintypes.RECT()
     assert user32.GetWindowRect(control, ctypes.byref(area))
@@ -61,6 +63,19 @@ def centre_of(window_title: str, text: str) -> tuple[int, int]:
         (area.left + area.right) // 2 - monitor.left,
         (area.top + area.bottom) // 2 - monitor.top,
     )
+
+
+def process_of(window_title: str) -> int:
+    user32 = _user32()
+    process = wintypes.DWORD()
+    assert user32.GetWindowThreadProcessId(_window(window_title), ctypes.byref(process))
+    return process.value
+
+
+def _window(title: str) -> int:
+    window = _user32().FindWindowW(None, title)
+    assert window, f"no window {title!r}"
+    return window
 
 
 def _find_child(parent: int, text: str) -> int | None:

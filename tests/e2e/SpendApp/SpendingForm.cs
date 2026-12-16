@@ -13,17 +13,18 @@ internal sealed class SpendingForm : Form
     private readonly bool list;
     private readonly HashSet<string> approved = new();
     private readonly HashSet<string> rejected = new();
+    private readonly List<Control> replaced = new();
     private readonly FlowLayoutPanel page = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown };
     private readonly Label remainingBudget = new() { Name = "RemainingBudget", Text = Budget.ToString(CultureInfo.InvariantCulture), Dock = DockStyle.Top };
 
     // The changed UI hides one approval: the only one in a single request, the second one of the list, so that the
     // failure comes inside the Process's loop.
-    public SpendingForm(bool changedUi, bool slow, bool decision, bool list)
+    public SpendingForm(string title, bool changedUi, bool slow, bool decision, bool list)
     {
         hiddenApproval = changedUi ? (list ? "105" : "104") : null;
         this.slow = slow;
         this.list = list;
-        Text = "Spending requests";
+        Text = title;
         ClientSize = new Size(500, 300);
         Controls.Add(page);
         Controls.Add(remainingBudget);
@@ -97,8 +98,13 @@ internal sealed class SpendingForm : Form
         timer.Start();
     }
 
+    // Controls.Clear alone keeps an old page's windows alive, and UiPath then clicks a button that is no longer shown. The
+    // page just replaced stays until the next one, because the Bridge reads the clicked button's state after the click.
     private void Show(Control control)
     {
+        replaced.ForEach(old => old.Dispose());
+        replaced.Clear();
+        replaced.AddRange(page.Controls.Cast<Control>());
         page.Controls.Clear();
         page.Controls.Add(control);
     }
