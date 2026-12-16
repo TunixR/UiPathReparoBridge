@@ -213,6 +213,41 @@ public sealed class ModelExportTests : IDisposable
     }
 
     [Fact]
+    public void InAForEachContinueFlowsToTheNextItemAndBreakOutOfTheLoop()
+    {
+        var model = ModelIn(
+            ModelFormat.Bpmn,
+            Blocks.Sequence(
+                "Main-ReparoProcess_1",
+                "Approve",
+                Blocks.ForEach(
+                    "Main-ReparoForEach_1",
+                    "Each request",
+                    "requests",
+                    "request",
+                    Blocks.Sequence(
+                        "Main-ReparoActivity_1",
+                        "Approve",
+                        Blocks.Event("Main-ReparoEvent_1", "Open the request"),
+                        Blocks.If("Main-ReparoIf_1", "Stop?", new[] { Blocks.Break("Main-ReparoBreak_1") }, new[] { Blocks.Continue("Main-ReparoContinue_1") })))));
+
+        Assert.Equal(
+            new[]
+            {
+                "Main-ReparoEvent_1 --> Main-ReparoIf_1",
+                "Main-ReparoForEach_1 --> Main-ReparoEvent_1",
+                "Main-ReparoForEach_1_exit --> process-end",
+                "Main-ReparoForEach_1_next -all requests done-> Main-ReparoForEach_1_exit",
+                "Main-ReparoForEach_1_next -next request-> Main-ReparoForEach_1",
+                "Main-ReparoIf_1 -Else: continue-> Main-ReparoForEach_1_next",
+                "Main-ReparoIf_1 -Then: break-> Main-ReparoForEach_1_exit",
+                "process-start --> Main-ReparoForEach_1",
+            },
+            FlowsIn(model));
+        Assert.Equal(new Dictionary<string, int> { ["Main-ReparoEvent_1"] = 1 }, ReparosLoops.AroundEachTask(model));
+    }
+
+    [Fact]
     public void ACaseThatHoldsNothingFlowsStraightToTheJoin()
     {
         var model = ModelIn(

@@ -101,14 +101,15 @@ internal static class BpmnModel
             Gateway(block.Id, block.Name);
             Connect(exits, block.Id);
             var armExits = new List<Exit>();
-            foreach (var (arm, index) in block.Arms.Select((arm, index) => (arm, index)))
+            for (var index = 0; index < block.Arms.Count; index++)
             {
+                var arm = block.Arms[index];
                 var label = otherwise is not null && index == block.Arms.Count - 1 && arm.Blocks.Count == 0 ? otherwise : arm.Label;
                 armExits.AddRange(Sequence(arm.Blocks, new() { new(block.Id, label) }));
             }
 
-            // Every arm ends in a Break or a Continue.
-            if (armExits.Count == 0)
+            var everyArmJumps = armExits.Count == 0;
+            if (everyArmJumps)
             {
                 return armExits;
             }
@@ -176,7 +177,7 @@ internal static class BpmnModel
             return new() { new(exit) };
         }
 
-        // Studio's validation marks a Break or Continue outside every loop, but a file written elsewhere may hold one.
+        // A workflow file may hold a Break or Continue outside every loop, and the run fails on it only if it gets there.
         private List<Exit> Break(List<Exit> exits)
         {
             if (Loops.TryPeek(out var loop))

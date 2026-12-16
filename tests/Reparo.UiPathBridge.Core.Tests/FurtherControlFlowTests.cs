@@ -122,10 +122,8 @@ public class FurtherControlFlowTests
     }
 
     [Fact]
-    public async Task ReparosPassWinsOverAWhilesConditionWithAWarning()
+    public void ReparosPassWinsOverAWhilesConditionWithAWarning()
     {
-        await FailAfterTwoQueuesAsync(Approve, new[] { 1, 2 });
-
         run.EnterPass(Queue, 2, conditionPicksIt: false);
 
         Assert.Contains("Warning [Reparo.run] Reparo's Continuation takes pass 2 of 'Requests left?', which its condition doesn't pick (case_id=1)", logged);
