@@ -63,7 +63,7 @@ public abstract class ReparoBlock : NativeActivity
         WaitFor(context, call, ChildEnded);
     }
 
-    private Activity? ChildAfter(NativeActivityContext context, Activity ended)
+    private protected virtual Activity? ChildAfter(NativeActivityContext context, Activity ended)
     {
         var body = Arms[arm.Get(context)].Body;
         return body.ElementAtOrDefault(body.IndexOf(ended) + 1) ?? ArmEnded(context);

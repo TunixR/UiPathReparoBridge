@@ -23,6 +23,8 @@ public sealed class ReparoEvent : ReparoBlock
 
     private protected override Activity? FirstChild(NativeActivityContext context) => Body;
 
+    private protected override Activity? ChildAfter(NativeActivityContext context, Activity ended) => null;
+
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
         var (run, ids, _) = CurrentRun.Of(context);
