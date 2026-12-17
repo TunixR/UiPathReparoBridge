@@ -24,6 +24,7 @@ there.
 - [Applications](docs/guides/applications.md): where a Use Application/Browser card goes, and when the application
   stays open after a repair
 - [Failures](docs/guides/failures.md): which failures reach Reparo, what acts first, and how to keep one from it
+- [Secrets](docs/guides/secrets.md): how to type a password Reparo never gets, and what leaves the machine
 - [The Robot machine](docs/guides/robot-machine.md): the session, elevated applications, typing, and what Reparo
   sees
 

@@ -15,6 +15,7 @@ internal static class BlockTree
             block.Arms.Select(arm => new Arm(arm.Body.SelectMany(BlocksIn).Select(child => DefinitionOf(child, ids)).ToList(), arm.Label)).ToList())
         {
             ForEach = block.ForEach,
+            Secret = block.HoldsSecret,
         };
 
     public static bool Holds(Activity activity, string blockId, BlockIds ids) =>

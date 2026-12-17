@@ -1,0 +1,31 @@
+{
+  "name": "SignIn",
+  "projectId": "5e0c7d1b-84a3-4f2e-9c6d-2b7f1a3e8d90",
+  "description": "Type a secret that Reparo never reads",
+  "main": "Main.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "a4d2c9e7-1f6b-4830-b5ce-7d9012f3e6a8",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

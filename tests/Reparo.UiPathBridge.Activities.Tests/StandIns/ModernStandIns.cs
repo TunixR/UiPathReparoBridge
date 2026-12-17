@@ -92,6 +92,8 @@ namespace UiPath.UIAutomationNext.Activities
         public InArgument<string>? Text { get; set; }
 
         public InArgument<SecureString>? SecureText { get; set; }
+
+        public bool IsPassword { get; set; }
     }
 
     internal sealed class NGetText : TargetBase

@@ -1,0 +1,88 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:s="clr-namespace:System.Security;assembly=System.Private.CoreLib"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+    <x:Property Name="AppArguments" Type="InArgument(x:String)" />
+    <x:Property Name="PinAsset" Type="InArgument(x:String)" />
+    <x:Property Name="PinFolder" Type="InArgument(x:String)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="Approve a request behind a PIN" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Body>
+      <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="7b1de2f4-3a9c-4c58-8e07-d16f20a4b9c3" Version="V2">
+        <uix:NApplicationCard.TargetApp>
+          <uix:TargetApp Arguments="[AppArguments]" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+        </uix:NApplicationCard.TargetApp>
+        <uix:NApplicationCard.Body>
+          <ActivityAction x:TypeArguments="x:Object">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_1">
+              <r:ReparoActivity DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+                <r:ReparoActivity.Body>
+                  <Sequence DisplayName="Events" sap2010:WorkflowViewState.IdRef="Sequence_2">
+                    <r:ReparoEvent DisplayName="Enter the PIN" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
+                      <r:ReparoEvent.Body>
+                        <Sequence DisplayName="Fetch and type the PIN" sap2010:WorkflowViewState.IdRef="Sequence_4">
+                          <Sequence.Variables>
+                            <Variable x:TypeArguments="s:SecureString" Name="pin" />
+                          </Sequence.Variables>
+                          <ui:GetRobotCredential AssetName="[PinAsset]" CacheStrategy="None" DisplayName="Get Credential 'PIN'" FolderPath="[PinFolder]" sap2010:WorkflowViewState.IdRef="GetRobotCredential_1" Password="[pin]" TimeoutMS="{x:Null}" Username="{x:Null}" />
+                          <uix:NTypeInto DisplayName="Type Into 'PIN'" sap2010:WorkflowViewState.IdRef="NTypeInto_1" ScopeIdentifier="7b1de2f4-3a9c-4c58-8e07-d16f20a4b9c3" SecureText="[pin]" Timeout="5" Version="V5">
+                            <uix:NTypeInto.Target>
+                              <uix:TargetAnchorable ElementType="InputBox" FullSelectorArgument="&lt;wnd ctrlname='Pin' /&gt;" Guid="7b1de2f4-3a9c-4c58-8e07-d16f20a4b901" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                            </uix:NTypeInto.Target>
+                          </uix:NTypeInto>
+                        </Sequence>
+                      </r:ReparoEvent.Body>
+                    </r:ReparoEvent>
+                    <r:ReparoEvent DisplayName="Send the PIN" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
+                      <r:ReparoEvent.Body>
+                        <uix:NClick DisplayName="Click 'Sign in'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="7b1de2f4-3a9c-4c58-8e07-d16f20a4b9c3" Timeout="5" Version="V5">
+                          <uix:NClick.Target>
+                            <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Signin' /&gt;" Guid="7b1de2f4-3a9c-4c58-8e07-d16f20a4b902" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NClick.Target>
+                        </uix:NClick>
+                      </r:ReparoEvent.Body>
+                    </r:ReparoEvent>
+                  </Sequence>
+                </r:ReparoActivity.Body>
+              </r:ReparoActivity>
+              <r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_2">
+                <r:ReparoActivity.Body>
+                  <Sequence DisplayName="Events" sap2010:WorkflowViewState.IdRef="Sequence_3">
+                    <r:ReparoEvent DisplayName="Open request 104" sap2010:WorkflowViewState.IdRef="ReparoEvent_3">
+                      <r:ReparoEvent.Body>
+                        <uix:NClick DisplayName="Click 'Open request 104'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="7b1de2f4-3a9c-4c58-8e07-d16f20a4b9c3" Timeout="5" Version="V5">
+                          <uix:NClick.Target>
+                            <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openrequest104' /&gt;" Guid="7b1de2f4-3a9c-4c58-8e07-d16f20a4b903" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NClick.Target>
+                        </uix:NClick>
+                      </r:ReparoEvent.Body>
+                    </r:ReparoEvent>
+                    <r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_4">
+                      <r:ReparoEvent.Body>
+                        <uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_3" ScopeIdentifier="7b1de2f4-3a9c-4c58-8e07-d16f20a4b9c3" Timeout="5" Version="V5">
+                          <uix:NClick.Target>
+                            <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Approve' /&gt;" Guid="7b1de2f4-3a9c-4c58-8e07-d16f20a4b904" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NClick.Target>
+                        </uix:NClick>
+                      </r:ReparoEvent.Body>
+                    </r:ReparoEvent>
+                  </Sequence>
+                </r:ReparoActivity.Body>
+              </r:ReparoActivity>
+            </Sequence>
+          </ActivityAction>
+        </uix:NApplicationCard.Body>
+      </uix:NApplicationCard>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

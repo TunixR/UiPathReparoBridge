@@ -73,6 +73,16 @@ public class UiPathActivitiesTests
         Assert.Equal(input, UiPathActivities.InputOf(FakeUiPathActivity.Modern("NClick") with { Properties = PropertiesOf(properties) }));
 
     [Theory]
+    [InlineData("NTypeInto", "SecureText=", true)]
+    [InlineData("NTypeInto", "Text=hunter2;IsPassword=True", true)]
+    [InlineData("TypeSecureText", "", true)]
+    [InlineData("NSAPLogin", "Username=ana;SecurePassword=", true)]
+    [InlineData("NTypeInto", "Text=Over budget;IsPassword=False", false)]
+    [InlineData("NClick", "", false)]
+    public void AUiPathActivityTypesSecureTextWhenItTakesASecureStringOrSaysItsTextIsAPassword(string type, string properties, bool typesIt) =>
+        Assert.Equal(typesIt, UiPathActivities.TypesSecureText(FakeUiPathActivity.Modern(type) with { Properties = PropertiesOf(properties) }));
+
+    [Theory]
     [InlineData("Attribute=aaname", "aaname")]
     [InlineData("Text=42 EUR", null)]
     public void AReadsInputIsOnlyTheAttributeItAsksFor(string properties, string? input) =>

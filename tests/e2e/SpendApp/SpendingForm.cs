@@ -5,6 +5,7 @@ namespace SpendApp;
 internal sealed class SpendingForm : Form
 {
     private const int Budget = 1000;
+    private const string Pin = "made-up-pin-7315";
 
     private static readonly Dictionary<string, int> Amounts = new() { ["104"] = 300, ["105"] = 200, ["106"] = 600 };
 
@@ -19,7 +20,7 @@ internal sealed class SpendingForm : Form
 
     // The changed UI hides one approval: the only one in a single request, the second one of the list, so that the
     // failure comes inside the Process's loop.
-    public SpendingForm(string title, bool changedUi, bool slow, bool decision, bool list)
+    public SpendingForm(string title, bool changedUi, bool slow, bool decision, bool list, bool pin)
     {
         hiddenApproval = changedUi ? (list ? "105" : "104") : null;
         this.slow = slow;
@@ -28,15 +29,34 @@ internal sealed class SpendingForm : Form
         ClientSize = new Size(500, 300);
         Controls.Add(page);
         Controls.Add(remainingBudget);
-        Show(decision ? DecisionForm() : list ? RequestList() : ButtonFor("Open request 104", () => ShowRequest("104")));
+        Show(decision ? DecisionForm() : pin ? SignInPage() : FirstPage());
     }
+
+    private Control FirstPage() => list ? RequestList() : ButtonFor("Open request 104", () => ShowRequest("104"));
+
+    private FlowLayoutPanel SignInPage()
+    {
+        var typed = PinBox();
+        var form = new FlowLayoutPanel { Name = "SignIn", FlowDirection = FlowDirection.TopDown, AutoSize = true };
+        form.Controls.Add(typed);
+        form.Controls.Add(ButtonFor("Sign in", () =>
+        {
+            if (typed.Text == Pin)
+            {
+                Show(FirstPage());
+            }
+        }));
+        return form;
+    }
+
+    private static TextBox PinBox() => new() { Name = "Pin", Width = 200, UseSystemPasswordChar = true };
 
     private static FlowLayoutPanel DecisionForm()
     {
         var form = new FlowLayoutPanel { Name = "Decision", FlowDirection = FlowDirection.TopDown, AutoSize = true };
         form.Controls.Add(new TextBox { Name = "Reason", Width = 200 });
         form.Controls.Add(new CheckBox { Name = "Urgent", Text = "Urgent", AutoSize = true });
-        form.Controls.Add(new TextBox { Name = "Pin", Width = 100, UseSystemPasswordChar = true });
+        form.Controls.Add(PinBox());
         return form;
     }
 

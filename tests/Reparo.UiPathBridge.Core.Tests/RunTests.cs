@@ -300,9 +300,9 @@ public class RunTests
         var typeReason = FakeUiPathActivity.Modern("NTypeInto", "'Reason'", "<wnd aaname='Decision' /><wnd ctrlname='Reason' />") with { Properties = new() { ["Text"] = "Over budget" } };
         var run = NewRun();
 
-        run.EnterEvent().ActionSucceeded("1.5", typeReason, stateBefore: "", stateAfter: "Over budget", "Spending requests", at);
+        run.EnterEvent(First).ActionSucceeded("1.5", typeReason, stateBefore: "", stateAfter: "Over budget", "Spending requests", at);
         run.CloseEvent(First, at.AddSeconds(2));
-        run.EnterEvent().Started(Click);
+        run.EnterEvent(Failed).Started(Click);
         await run.RecoveryOf(Failed, ElementMissing, "Spending requests")!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
@@ -397,7 +397,7 @@ public class RunTests
     public void TwoUiActionsThatSucceedInOneEventAreAProcessBug()
     {
         var run = new Run(Process, Model, reparo: null, _ => new Modalities(vision), (_, _) => { });
-        var performance = run.EnterEvent();
+        var performance = run.EnterEvent(First);
         performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
         performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
 
@@ -411,7 +411,7 @@ public class RunTests
     {
         reparo.Answer = Finished;
         var run = NewRun();
-        var performance = run.EnterEvent();
+        var performance = run.EnterEvent(Failed);
         performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
         performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
@@ -423,7 +423,7 @@ public class RunTests
     public async Task TheErroredActivityIsTheUiPathUiActivityThatStartedAndDidNotSucceed()
     {
         var run = NewRun();
-        var performance = run.EnterEvent();
+        var performance = run.EnterEvent(Failed);
         performance.Started(Click);
         performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
         performance.Started(new FakeUiPathActivity("Assign"));
@@ -437,7 +437,7 @@ public class RunTests
     public async Task AFailedCheckIsTheErroredActivityUnderItsOwnName()
     {
         var run = NewRun();
-        run.EnterEvent().Started(FakeUiPathActivity.Modern("NCheckState", "'Approved'", hasOutput: true));
+        run.EnterEvent(Failed).Started(FakeUiPathActivity.Modern("NCheckState", "'Approved'", hasOutput: true));
 
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
@@ -449,7 +449,7 @@ public class RunTests
     {
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
-        var performance = run.EnterEvent();
+        var performance = run.EnterEvent(Failed);
         performance.ActionSucceeded("1.6", FakeUiPathActivity.Modern("NKeyboardShortcuts", "'Approve'"), stateBefore: null, stateAfter: null, "Spending requests", At);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
@@ -458,12 +458,42 @@ public class RunTests
         run.CloseEvent(Failed, At);
     }
 
+    [Theory]
+    [InlineData("NTypeInto", "Text", "4321", "432", "***")]
+    [InlineData("NGetAttribute", "Attribute", "text", "4321", "***")]
+    [InlineData("NClick", "ClickType", "Single", null, null)]
+    public async Task ReparoNeverReadsWhatASecretEventTypedOrRead(string type, string property, string value, string? state, string? input)
+    {
+        var activity = FakeUiPathActivity.Modern(type, "'PIN'", hasOutput: property == "Attribute") with { Properties = new() { [property] = value } };
+        var process = Blocks.Sequence("Main-ReparoProcess_1", "Sign in", Blocks.Sequence("Main-ReparoActivity_1", "Sign in", Blocks.Event(First, "Enter the PIN", secret: true), Blocks.Event(Failed, "Enter it again", secret: true)));
+        var run = new Run(process, Model, reparo, _ => new Modalities(vision), (_, _) => { });
+        var performance = run.EnterEvent(First);
+        if (activity.HasOutput)
+        {
+            performance.ReadSucceeded(activity, state, "Spending requests", At);
+        }
+        else
+        {
+            performance.ActionSucceeded("1.4", activity, state, state, "Spending requests", At);
+        }
+
+        run.CloseEvent(First, At);
+        run.EnterEvent(Failed).Started(activity);
+        await run.RecoveryOf(Failed, ElementMissing, "Spending requests")!(default);
+
+        var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
+        var entry = Assert.Single(payload.GetProperty("ui_log").EnumerateArray()).Deserialize<Dictionary<string, string?>>()!;
+        Assert.Equal((input, "***", "***"), (entry["input"], entry["previous_state"], entry["current_state"]));
+        Assert.Equal(("'PIN'", "root", "Spending requests"), (entry["ui_element_target"], entry["ui_group"], entry["application"]));
+        Assert.Equal(input, payload.GetProperty("errored_act").GetProperty("input").GetString());
+    }
+
     private async Task<Dictionary<string, string?>> TheLoggedEventAsync(Action<EventPerformance> perform)
     {
         var run = NewRun();
-        perform(run.EnterEvent());
+        perform(run.EnterEvent(First));
         run.CloseEvent(First, At.AddSeconds(2));
-        run.EnterEvent();
+        run.EnterEvent(Failed);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
         return Assert.Single(payload.GetProperty("ui_log").EnumerateArray()).Deserialize<Dictionary<string, string?>>()!;

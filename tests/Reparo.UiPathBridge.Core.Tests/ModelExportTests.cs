@@ -92,6 +92,96 @@ public sealed class ModelExportTests : IDisposable
     }
 
     [Fact]
+    public void TheXamlModelHoldsNoValueOfASecretEventsBodyButItsNamesTypesAndUiTargets()
+    {
+        Save($@"<Activity {Namespaces}>
+  <r:ReparoProcess sap2010:WorkflowViewState.IdRef='ReparoProcess_1'>
+    <r:ReparoEvent DisplayName='Open the sign-in page' sap2010:WorkflowViewState.IdRef='ReparoEvent_1'><uix:NGoToUrl Url='https://spend.example' /></r:ReparoEvent>
+    <r:ReparoEvent DisplayName='Enter the PIN' Recoverable='[retries &lt; 3]' Secret='True' sap2010:WorkflowViewState.IdRef='ReparoEvent_2'>
+      <r:ReparoEvent.Body>
+        <Sequence DisplayName='Fetch and type' sap2010:WorkflowViewState.IdRef='Sequence_1'>
+          <!-- The PIN is 4321 -->
+          <Sequence.Variables><Variable x:TypeArguments='x:String' Default='4321' Name='pin' /></Sequence.Variables>
+          <Assign><Assign.Value><InArgument x:TypeArguments='x:String' xml:space='preserve'> 4321</InArgument></Assign.Value></Assign>
+          <uix:NTypeInto DisplayName='Type the PIN' Text='4321' SecureText='{{x:Null}}' sap2010:Annotation.AnnotationText='The shared PIN.' sap2010:WorkflowViewState.IdRef='NTypeInto_1'>
+            <uix:NTypeInto.Target><uix:TargetAnchorable FriendlyName='PIN' ScopeSelectorArgument='[window]'><uix:TargetAnchorable.PointOffset>1,2</uix:TargetAnchorable.PointOffset></uix:TargetAnchorable></uix:NTypeInto.Target>
+            <uix:NTypeInto.VerifyOptions><uix:VerifyExecutionTypeIntoOptions ExpectedText='4321' /></uix:NTypeInto.VerifyOptions>
+          </uix:NTypeInto>
+        </Sequence>
+      </r:ReparoEvent.Body>
+    </r:ReparoEvent>
+  </r:ReparoProcess>
+</Activity>");
+
+        var model = ModelIn(ModelFormat.Xaml, SignIn);
+
+        Assert.True(
+            XNode.DeepEquals(
+                XElement.Parse($@"<Activity {Namespaces}>
+  <r:ReparoProcess sap2010:WorkflowViewState.IdRef='Main-ReparoProcess_1'>
+    <r:ReparoEvent DisplayName='Open the sign-in page' sap2010:WorkflowViewState.IdRef='Main-ReparoEvent_1'><uix:NGoToUrl Url='https://spend.example' /></r:ReparoEvent>
+    <r:ReparoEvent DisplayName='Enter the PIN' Recoverable='[retries &lt; 3]' Secret='True' sap2010:WorkflowViewState.IdRef='Main-ReparoEvent_2'>
+      <r:ReparoEvent.Body>
+        <Sequence DisplayName='Fetch and type' sap2010:WorkflowViewState.IdRef='Sequence_1'>
+          <Sequence.Variables><Variable x:TypeArguments='x:String' Default='***' Name='pin' /></Sequence.Variables>
+          <Assign><Assign.Value><InArgument x:TypeArguments='x:String' xml:space='preserve'>***</InArgument></Assign.Value></Assign>
+          <uix:NTypeInto DisplayName='Type the PIN' Text='***' SecureText='{{x:Null}}' sap2010:Annotation.AnnotationText='The shared PIN.' sap2010:WorkflowViewState.IdRef='NTypeInto_1'>
+            <uix:NTypeInto.Target><uix:TargetAnchorable FriendlyName='PIN' ScopeSelectorArgument='[window]'><uix:TargetAnchorable.PointOffset>1,2</uix:TargetAnchorable.PointOffset></uix:TargetAnchorable></uix:NTypeInto.Target>
+            <uix:NTypeInto.VerifyOptions><uix:VerifyExecutionTypeIntoOptions ExpectedText='***' /></uix:NTypeInto.VerifyOptions>
+          </uix:NTypeInto>
+        </Sequence>
+      </r:ReparoEvent.Body>
+    </r:ReparoEvent>
+  </r:ReparoProcess>
+</Activity>"),
+                XElement.Parse(model)),
+            model);
+    }
+
+    [Fact]
+    public void TheXamlModelMasksAnEventTheDefinitionMisses()
+    {
+        Save($@"<Activity {Namespaces}>
+  <r:ReparoProcess sap2010:WorkflowViewState.IdRef='ReparoProcess_1'>
+    <r:ReparoEvent DisplayName='Open the sign-in page' sap2010:WorkflowViewState.IdRef='ReparoEvent_1' />
+    <Switch x:TypeArguments='x:String'>
+      <r:ReparoEvent x:Key='pin' DisplayName='Enter the shared PIN' sap2010:WorkflowViewState.IdRef='ReparoEvent_9'><!-- 4321 --><uix:NTypeInto Text='4321' /></r:ReparoEvent>
+    </Switch>
+    <r:ReparoEvent DisplayName='Enter the PIN' sap2010:WorkflowViewState.IdRef='ReparoEvent_2' />
+  </r:ReparoProcess>
+</Activity>");
+
+        var model = ModelIn(ModelFormat.Xaml, SignIn);
+
+        Assert.Contains("Enter the shared PIN", model, StringComparison.Ordinal);
+        Assert.DoesNotContain("4321", model, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheXamlModelHoldsTheDefaultOnlyOfAVariableThatIsSent()
+    {
+        Save($@"<Activity {Namespaces}>
+  <r:ReparoProcess sap2010:WorkflowViewState.IdRef='ReparoProcess_1'>
+    <r:ReparoProcess.Variables>
+      <Variable x:TypeArguments='x:Int32' Default='3' Name='retries' />
+      <Variable x:TypeArguments='sec:SecureString' xmlns:sec='clr-namespace:System.Security;assembly=System.Private.CoreLib' Name='pin'>
+        <Variable.Default><Literal x:TypeArguments='x:String'>4321</Literal></Variable.Default>
+      </Variable>
+    </r:ReparoProcess.Variables>
+    <r:ReparoEvent DisplayName='Count' sap2010:WorkflowViewState.IdRef='ReparoEvent_1'>
+      <Sequence><Sequence.Variables><Variable x:TypeArguments='x:String' Default='Over budget' Name='reason' /></Sequence.Variables></Sequence>
+    </r:ReparoEvent>
+    <r:ReparoEvent DisplayName='Enter the PIN' sap2010:WorkflowViewState.IdRef='ReparoEvent_2' />
+  </r:ReparoProcess>
+</Activity>");
+
+        var variables = XElement.Parse(ModelIn(ModelFormat.Xaml, SignIn, "retries")).Descendants().Where(element => element.Name.LocalName == "Variable")
+            .Select(variable => ((string)variable.Attribute("Name")!, (string?)variable.Attribute("Default") ?? variable.Value));
+
+        Assert.Equal(new[] { ("retries", "3"), ("pin", "***"), ("reason", "Over budget") }, variables);
+    }
+
+    [Fact]
     public void TheCompactModelHasOneLinePerEvent()
     {
         Assert.Equal(
@@ -389,6 +479,12 @@ public sealed class ModelExportTests : IDisposable
         Assert.Equal($"Warning The Process model is bpmn, not xaml: {SavedFile} has no IdRef for Event 'Confirm the approval'", Assert.Single(logged));
     }
 
+    private static readonly BlockDefinition SignIn = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "Sign in",
+        Blocks.Event("Main-ReparoEvent_1", "Open the sign-in page"),
+        Blocks.Event("Main-ReparoEvent_2", "Enter the PIN", secret: true));
+
     private static readonly BlockDefinition Queue = Blocks.Sequence(
         "Main-ReparoProcess_1",
         "Work the queue",
@@ -439,7 +535,7 @@ public sealed class ModelExportTests : IDisposable
 
     private void Save(string text) => File.WriteAllText(SavedFile, text);
 
-    private string ModelIn(ModelFormat format, BlockDefinition? definition = null) =>
+    private string ModelIn(ModelFormat format, BlockDefinition? definition = null, params string[] sentVariables) =>
         new ModelExport(format, new WorkflowFile(project, "Main.xaml"))
-            .Of(definition ?? DefinitionWith("Main-ReparoEvent_2", "Confirm the approval"), (level, message) => logged.Add($"{level} {message}"));
+            .Of(definition ?? DefinitionWith("Main-ReparoEvent_2", "Confirm the approval"), sentVariables, (level, message) => logged.Add($"{level} {message}"));
 }

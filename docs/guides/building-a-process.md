@@ -205,16 +205,8 @@ the same object:
 - A Decimal that Reparo changes comes back with about 15 digits.
 - When a run starts, one Warning in the log names the Variables that stay in it, with their types.
 
-**Don't declare a password on Reparo Process.** A String Variable there is sent as it is. A SecureString stays in the
-run, but Studio's Workflow Analyzer reports an Error (ST-SEC-008) when an Event uses it. Fetch the password in the Event
-that types it, into a SecureString declared on a Sequence inside that Event:
-
-```
-Reparo Event "Enter the password"
-  Sequence                          declares password, a SecureString
-    Get Credential                  fills password
-    Type Into 'Password'            types password
-```
+**Don't declare a password on Reparo Process.** A String Variable there is sent as it is. Fetch the password in the
+Event that types it instead: see [Secrets](secrets.md).
 
 If Reparo returns a value that doesn't fit the Variable's type, the run ends with the original exception, as when
 Reparo can't repair the screen.
@@ -224,8 +216,9 @@ Reparo can't repair the screen.
 With a failure, Reparo gets a **Process model**: a description of the whole Process, so it knows what comes before
 and after the Event that failed. By default, that is the workflow file that runs. The Bridge leaves out only what
 Studio's designer uses, such as sizes and the lists of imported namespaces. Everything else goes **in plain text**:
-names, annotations, selectors, expressions, the Variables' defaults, and any text you typed into a property. Never
-write a password or another secret in the workflow file.
+names, annotations, selectors, expressions, the Variables' defaults, and any text you typed into a property. Only
+the values inside a [Secret Event](secrets.md#secret-events), and the defaults of Variables that stay in the run, go
+as `***`. Never write a password or another secret in the workflow file.
 
 The Reparo tab's Process model format, or `REPARO_MODEL_FORMAT` on the Robot machine, sets what Reparo gets
 instead (see [Settings](install-and-settings.md)):

@@ -30,6 +30,7 @@ public static class UiPathActivities
         activity => Joined(Unless(activity.TextOf("ClickType"), "Single", "CLICK_SINGLE"), Unless(activity.TextOf("MouseButton"), "Left", "BTN_LEFT")),
     };
 
+    private static readonly string[] SecureInputs = { "SecureText", "SecurePassword" };
     private static readonly string[] Names = { "aaname", "name", "title" };
     private static readonly Regex Node = new(@"<\w+(?<attributes>[^<>]*?)/?>", RegexOptions.Compiled);
     private static readonly Regex Attribute = new(@"(?<name>[\w:-]+)\s*=\s*'(?<value>[^']*)'", RegexOptions.Compiled);
@@ -54,6 +55,9 @@ public static class UiPathActivities
         return WordStart.Replace(modern ? name[1..] : name, "_").ToLowerInvariant();
     }
 
+    public static bool TypesSecureText(IUiPathActivity activity) =>
+        activity.TypeName == "TypeSecureText" || SecureInputs.Any(activity.IsSet) || activity.TextOf("IsPassword") == bool.TrueString;
+
     public static string? InputOf(IUiPathActivity activity)
     {
         if (KindOf(activity) == UiPathActivityKind.Read)
@@ -61,8 +65,7 @@ public static class UiPathActivities
             return activity.TextOf("Attribute");
         }
 
-        var typesSecureText = activity.IsSet("SecureText") || activity.TextOf("IsPassword") == bool.TrueString;
-        return typesSecureText ? Masked : Inputs.Select(input => input(activity)).FirstOrDefault(text => !string.IsNullOrEmpty(text));
+        return TypesSecureText(activity) ? Masked : Inputs.Select(input => input(activity)).FirstOrDefault(text => !string.IsNullOrEmpty(text));
     }
 
     public static string? TargetOf(IUiPathActivity activity)

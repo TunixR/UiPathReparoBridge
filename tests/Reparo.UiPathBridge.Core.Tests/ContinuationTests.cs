@@ -88,7 +88,7 @@ public class ContinuationTests
     public async Task ReparoSeesEachEventNamedWithItsLoopPasses()
     {
         run.EnterPass(Requests, 1);
-        run.EnterEvent();
+        run.EnterEvent(OpenRequest);
         run.CloseEvent(OpenRequest, DateTimeOffset.UnixEpoch);
 
         await FailAsync(CheckLine, requestPass: 1, linePass: 0);
@@ -133,6 +133,7 @@ public class ContinuationTests
         }
 
         run.EnterEvent(
+            eventId,
             new VariableState("requests", typeof(List<string>), new List<string> { "104", "105", "106" }),
             new VariableState("request", typeof(string), "105"),
             new VariableState("lines", typeof(List<string>), new List<string> { "paper", "toner" }),

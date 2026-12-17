@@ -14,9 +14,9 @@ public sealed class ModelExport
     }
 
     /// <summary>The Process model, which holds every Event id. Falls back to <c>bpmn</c>, with a Warning, when the workflow file can't give that.</summary>
-    public string Of(BlockDefinition process, Action<TraceEventType, string> log) => format switch
+    public string Of(BlockDefinition process, IEnumerable<string> sentVariables, Action<TraceEventType, string> log) => format switch
     {
-        ModelFormat.Xaml => XamlModel.Of(process, file, problem => log(TraceEventType.Warning, $"The Process model is bpmn, not xaml: {problem}")) ?? BpmnModel.Of(process),
+        ModelFormat.Xaml => XamlModel.Of(process, file, sentVariables, problem => log(TraceEventType.Warning, $"The Process model is bpmn, not xaml: {problem}")) ?? BpmnModel.Of(process),
         ModelFormat.Bpmn => BpmnModel.Of(process),
         ModelFormat.Compact => CompactModel.Of(process),
     };

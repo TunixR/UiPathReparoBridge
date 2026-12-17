@@ -153,7 +153,7 @@ public class FurtherControlFlowTests
         run.EnterPass(Queue, 1);
         reparo.Answer = new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
 
-        run.EnterEvent();
+        run.EnterEvent(Approve);
         await run.RecoveryOf(Approve, ElementMissing, application: null)!(default);
     }
 }

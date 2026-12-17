@@ -1,4 +1,5 @@
 using System.Activities;
+using System.Collections.Immutable;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
@@ -9,15 +10,19 @@ public sealed class ReparoEvent : ReparoBlock
 
     public InArgument<bool> Recoverable { get; set; } = true;
 
+    public bool Secret { get; set; }
+
     internal override Shape Shape => Shape.Event;
 
     internal override IReadOnlyList<BlockArm> Arms => Array.Empty<BlockArm>();
+
+    internal override bool HoldsSecret => Secret || (Body is not null && TypesSecureText(Body));
 
     protected override void Execute(NativeActivityContext context)
     {
         var (run, ids, variables) = CurrentRun.Of(context);
         run.SetRecoverable(ids.Of(this), Recoverable.Get(context));
-        context.GetExtension<UiTracker>().Watch(this, run.EnterEvent(variables.Read()));
+        context.GetExtension<UiTracker>().Watch(this, run.EnterEvent(ids.Of(this), variables.Read()));
         base.Execute(context);
     }
 
@@ -39,4 +44,10 @@ public sealed class ReparoEvent : ReparoBlock
         var (run, ids, _) = CurrentRun.Of(context);
         run.CloseEvent(ids.Of(this), DateTimeOffset.UtcNow);
     }
+
+    // Workflow's own list of what each UiPath activity may run: a walk over its properties misses the cases of a Switch or
+    // the nodes of a Flowchart, and Reparo would get what is typed there.
+    private static bool TypesSecureText(Activity activity) =>
+        UiPathActivities.TypesSecureText(new LiveUiPathActivity(activity, ImmutableDictionary<string, object>.Empty))
+        || WorkflowInspectionServices.GetActivities(activity).Any(TypesSecureText);
 }

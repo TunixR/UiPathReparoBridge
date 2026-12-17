@@ -6,9 +6,12 @@ public sealed class EventPerformance
     private const string PreviousUnavailable = "[Previous state unavailable]";
     private const string CurrentUnavailable = "[Current state unavailable]";
 
+    private readonly BlockDefinition? performed;
     private string? actionId;
     private LoggedUiPathActivity? action;
     private LoggedUiPathActivity? lastRead;
+
+    internal EventPerformance(BlockDefinition? performed) => this.performed = performed;
 
     internal Attempt? Attempt { get; private set; }
 
@@ -19,7 +22,7 @@ public sealed class EventPerformance
     public void Started(IUiPathActivity activity) => Attempt = UiPathActivities.KindOf(activity) switch
     {
         UiPathActivityKind.NotUi => Attempt,
-        UiPathActivityKind.Check or UiPathActivityKind.Read or UiPathActivityKind.Action => new(UiPathActivities.ActionTypeOf(activity), UiPathActivities.InputOf(activity)),
+        UiPathActivityKind.Check or UiPathActivityKind.Read or UiPathActivityKind.Action => new(UiPathActivities.ActionTypeOf(activity), InputOf(activity)),
     };
 
     public void CheckPassed() => Attempt = null;
@@ -57,25 +60,27 @@ public sealed class EventPerformance
 
     internal void StartOver() => (actionId, action, lastRead, Attempt, TwoActions) = (null, null, null, null, null);
 
-    private static LoggedUiPathActivity LoggedFrom(IUiPathActivity activity, string previousState, string currentState, string? application, DateTimeOffset at) => new(
+    private EventText? InputOf(IUiPathActivity activity) => EventText.Of(performed, UiPathActivities.InputOf(activity));
+
+    private LoggedUiPathActivity LoggedFrom(IUiPathActivity activity, string previousState, string currentState, string? application, DateTimeOffset at) => new(
         UiPathActivities.ActionTypeOf(activity),
-        UiPathActivities.InputOf(activity),
+        InputOf(activity),
         UiPathActivities.TargetOf(activity),
         UiPathActivities.GroupOf(activity),
-        UiPathActivities.Cut(previousState),
-        UiPathActivities.Cut(currentState),
+        EventText.Of(performed, UiPathActivities.Cut(previousState)),
+        EventText.Of(performed, UiPathActivities.Cut(currentState)),
         application,
         at);
 }
 
-internal sealed record Attempt(string ActionType, string? Input);
+internal sealed record Attempt(string ActionType, EventText? Input);
 
 internal sealed record LoggedUiPathActivity(
     string ActionType,
-    string? Input,
+    EventText? Input,
     string? Target,
     string? Group,
-    string PreviousState,
-    string CurrentState,
+    EventText PreviousState,
+    EventText CurrentState,
     string? Application,
     DateTimeOffset At);
