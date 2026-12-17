@@ -1,7 +1,6 @@
 import json
 import os
 import shutil
-import signal
 import subprocess
 import time
 from collections.abc import Callable, Iterator
@@ -11,6 +10,7 @@ from zipfile import ZipFile
 import pytest
 
 E2E = Path(__file__).parent
+PROJECTS = (E2E, E2E.parents[1] / "examples")
 BRIDGE = E2E.parents[1] / "src/Reparo.UiPathBridge.Activities"
 FEED = E2E.parents[1] / "artifacts/e2e"
 USER_FEEDS = os.path.expandvars(r"%APPDATA%\NuGet\NuGet.Config")
@@ -62,7 +62,8 @@ def project_file(
 ) -> Callable[[str], Path]:
     def project_file(name: str) -> Path:
         project = tmp_path_factory.mktemp(name) / "project.json"
-        shutil.copytree(E2E / name, project.parent, dirs_exist_ok=True)
+        [source] = (folder / name for folder in PROJECTS if (folder / name).exists())
+        shutil.copytree(source, project.parent, dirs_exist_ok=True)
         settings = json.loads(project.read_text("utf-8"))
         settings["dotNetVersion"] = target_framework
         settings["dependencies"]["Reparo.UiPathBridge.Activities"] = f"[{VERSION}]"
@@ -105,7 +106,9 @@ def run_in_studio(
     command = (uip, "rpa", "instances", "list", "--output", "json")
     for studio in json.loads(subprocess.check_output(command))["Data"]:
         if Path(studio["ProjectDirectory"]) in folders:
-            os.kill(studio["ProcessId"], signal.SIGTERM)
+            # uip also lists Studios that were killed, and Windows may have given their id to another process.
+            only_studio = ("/FI", "IMAGENAME eq UiPath.Studio*")
+            run_checked("taskkill", "/F", "/FI", f"PID eq {studio['ProcessId']}", *only_studio)
 
 
 @pytest.fixture(scope="session")

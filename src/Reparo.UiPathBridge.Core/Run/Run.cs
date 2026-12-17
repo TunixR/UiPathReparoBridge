@@ -16,7 +16,7 @@ public sealed class Run
     private readonly List<LoggedEvent> uiLog = new();
     private readonly Dictionary<string, int> runningPasses = new();
     private readonly Dictionary<(string Loop, string OuterPasses), int> highestPasses = new();
-    private EventPerformance performance = new();
+    private EventPerformance performance = new(performed: null);
     private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
     private RecoveryEnd? recovery;
@@ -51,9 +51,9 @@ public sealed class Run
     }
 
     /// <summary>Starts a performance of an Event, to be told what the Event's UiPath UI activities do.</summary>
-    public EventPerformance EnterEvent(params VariableState[] variables)
+    public EventPerformance EnterEvent(string eventId, params VariableState[] variables)
     {
-        performance = new();
+        performance = new(events.GetValueOrDefault(eventId).Event);
         variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
         return performance;
     }
@@ -293,7 +293,8 @@ public sealed class Run
         try
         {
             modalities = startModalities(recoveryLog);
-            var payload = Payload.Of(process, modelExport.Of(process, recoveryLog), variablesAtEventStart.Sent, uiLog, errored, CaseId, modalities.Names);
+            var variables = variablesAtEventStart.Sent;
+            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

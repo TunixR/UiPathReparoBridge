@@ -264,7 +264,7 @@ public class VariablesTests
     private async Task<Run> RecoveredRunAsync(params VariableState[] variables)
     {
         var run = NewRun();
-        run.EnterEvent(variables);
+        run.EnterEvent(Failed, variables);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
         return run;
     }

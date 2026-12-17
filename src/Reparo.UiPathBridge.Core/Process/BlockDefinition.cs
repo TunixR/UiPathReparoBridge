@@ -4,6 +4,8 @@ public sealed record BlockDefinition(string Id, string Name, Shape Shape, IReadO
 {
     public ForEachVariables? ForEach { get; init; }
 
+    public bool Secret { get; init; }
+
     public IEnumerable<BlockDefinition> Children => Arms.SelectMany(arm => arm.Blocks);
 
     public IEnumerable<BlockDefinition> Blocks => Children.SelectMany(child => child.Blocks.Prepend(child));

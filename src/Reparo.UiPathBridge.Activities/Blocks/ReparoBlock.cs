@@ -16,6 +16,8 @@ public abstract class ReparoBlock : NativeActivity
 
     internal virtual ForEachVariables? ForEach => null;
 
+    internal virtual bool HoldsSecret => false;
+
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);

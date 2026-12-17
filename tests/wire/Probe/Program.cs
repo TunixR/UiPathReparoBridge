@@ -13,9 +13,9 @@ var limits = new RecoveryLimits(int.Parse(args[0], CultureInfo.InvariantCulture)
 var reparo = new RecoveryClient(new(Environment.GetEnvironmentVariable("REPARO_BASE_URL")!), new NetworkCredential(string.Empty, Environment.GetEnvironmentVariable("REPARO_ROBOT_KEY")).SecurePassword, limits);
 var run = new Run(process, new(ModelFormat.Bpmn, new(AppContext.BaseDirectory, "Main.xaml")), reparo, _ => new Modalities(new ProbeModality()), Log);
 
-run.EnterEvent().ActionSucceeded("1.4", new ProbeClick(), stateBefore: "Pending", stateAfter: null, "Spending requests", DateTimeOffset.UtcNow);
+run.EnterEvent(Opened).ActionSucceeded("1.4", new ProbeClick(), stateBefore: "Pending", stateAfter: null, "Spending requests", DateTimeOffset.UtcNow);
 run.CloseEvent(Opened, DateTimeOffset.UtcNow);
-run.EnterEvent(new("budget", typeof(int), 400), new("rate", typeof(decimal), 1.2345678901234567890123m), new("password", typeof(SecureString), new SecureString())).Started(new ProbeClick());
+run.EnterEvent(Failed, new("budget", typeof(int), 400), new("rate", typeof(decimal), 1.2345678901234567890123m), new("password", typeof(SecureString), new SecureString())).Started(new ProbeClick());
 await run.RecoveryOf(Failed, new(FailureKind.UiFailure, new(ErrorCode.UiActionFailed, "A UI action in this Event failed (UiAutomationException).")), "Spending requests")!(default);
 var recovered = run.StepFor(Failed) == NextStep.RunFromStart;
 foreach (var (name, value) in run.ResumeVariables)
