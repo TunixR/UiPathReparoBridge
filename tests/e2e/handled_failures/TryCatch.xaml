@@ -31,17 +31,17 @@
       <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_1">
 <r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
 <r:ReparoActivity.Body>
-<r:ReparoEvent DisplayName="Open request 104" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
-<r:ReparoEvent.Body>
+<r:ReparoTask DisplayName="Open request 104" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+<r:ReparoTask.Body>
 <uix:NClick DisplayName="Click 'Open request 104'" sap2010:WorkflowViewState.IdRef="NClick_2" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="5" Version="V5">
   <uix:NClick.Target>
     <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Openrequest104' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe502" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
   </uix:NClick.Target>
 </uix:NClick>
-</r:ReparoEvent.Body>
-</r:ReparoEvent>
-<r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
-<r:ReparoEvent.Body>
+</r:ReparoTask.Body>
+</r:ReparoTask>
+<r:ReparoTask DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+<r:ReparoTask.Body>
 <TryCatch DisplayName="Try the Approve button" sap2010:WorkflowViewState.IdRef="TryCatch_1">
   <TryCatch.Try>
 <uix:NClick DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="99989d65-75ea-4487-8133-cb05f6e159ed" Timeout="2" Version="V5">
@@ -68,8 +68,8 @@
     </Catch>
   </TryCatch.Catches>
 </TryCatch>
-</r:ReparoEvent.Body>
-</r:ReparoEvent>
+</r:ReparoTask.Body>
+</r:ReparoTask>
 </r:ReparoActivity.Body>
 </r:ReparoActivity>
       </Sequence>

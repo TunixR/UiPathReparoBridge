@@ -10,7 +10,7 @@ public sealed record BlockDefinition(string Id, string Name, Shape Shape, IReadO
 
     public IEnumerable<BlockDefinition> Blocks => Children.SelectMany(child => child.Blocks.Prepend(child));
 
-    public IEnumerable<BlockDefinition> Events => Blocks.Where(block => block.Shape == Shape.Event);
+    public IEnumerable<BlockDefinition> Tasks => Blocks.Where(block => block.Shape == Shape.Task);
 
     /// <summary>
     /// The blocks that hold the block <paramref name="id"/>, outermost first, starting with this one, each with the arm

@@ -6,15 +6,15 @@ namespace Reparo.UiPathBridge.Activities.Tests;
 public class ReparoProcessTests
 {
     [Fact]
-    public void RunsItsEventsInOrder()
+    public void RunsItsTasksInOrder()
     {
         var run = new List<string>();
         var process = new ReparoProcess
         {
             Body =
             {
-                new ReparoActivity { Body = { EventThat(() => run.Add("open")), EventThat(() => run.Add("read")) } },
-                new ReparoActivity { Body = { EventThat(() => run.Add("approve")) } },
+                new ReparoActivity { Body = { TaskThat(() => run.Add("open")), TaskThat(() => run.Add("read")) } },
+                new ReparoActivity { Body = { TaskThat(() => run.Add("approve")) } },
             },
         };
 
@@ -27,21 +27,21 @@ public class ReparoProcessTests
     public void AnExceptionThatIsNoUiFailureNeverGoesToReparoAndEndsTheRun()
     {
         var thrown = new InvalidOperationException();
-        var laterEventRan = false;
+        var laterTaskRan = false;
         var reparo = Substitute.For<IRecoveryClient>();
         var process = new ReparoProcess
         {
             Body =
             {
-                new ReparoActivity { Body = { EventThat(() => throw thrown), EventThat(() => laterEventRan = true) } },
-                new ReparoActivity { Body = { EventThat(() => laterEventRan = true) } },
+                new ReparoActivity { Body = { TaskThat(() => throw thrown), TaskThat(() => laterTaskRan = true) } },
+                new ReparoActivity { Body = { TaskThat(() => laterTaskRan = true) } },
             },
         };
 
         var escaped = Record.Exception(() => CompiledWorkflow.Run(process, reparo: reparo));
 
         Assert.Same(thrown, escaped);
-        Assert.False(laterEventRan);
+        Assert.False(laterTaskRan);
         reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
     }
 
@@ -75,20 +75,20 @@ public class ReparoProcessTests
     {
         var thrown = new KeyNotFoundException();
         var logged = new List<string>();
-        var eventRan = false;
-        var process = ProcessWithCaseId(() => throw thrown, () => eventRan = true);
+        var taskRan = false;
+        var process = ProcessWithCaseId(() => throw thrown, () => taskRan = true);
 
         var escaped = Record.Exception(() => CompiledWorkflow.Run(process, logged: logged));
 
         Assert.Same(thrown, escaped);
-        Assert.False(eventRan);
+        Assert.False(taskRan);
         Assert.Equal($"[Reparo.run] The run ended: local (case_id={CompiledWorkflow.JobKey})", OutcomeLine(logged));
     }
 
     private static ReparoProcess ProcessWithCaseId(Func<string> caseId, Action? does = null) =>
-        new() { CaseId = new Gives<string>(caseId), Body = { new ReparoActivity { Body = { EventThat(does ?? (() => { })) } } } };
+        new() { CaseId = new Gives<string>(caseId), Body = { new ReparoActivity { Body = { TaskThat(does ?? (() => { })) } } } };
 
     private static string OutcomeLine(List<string> logged) => Assert.Single(logged, line => line.StartsWith("[Reparo.run] The run ended", StringComparison.Ordinal));
 
-    private static ReparoEvent EventThat(Action does) => new() { Body = new Do(does) };
+    private static ReparoTask TaskThat(Action does) => new() { Body = new Do(does) };
 }

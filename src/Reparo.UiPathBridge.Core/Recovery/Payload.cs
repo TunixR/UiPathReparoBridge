@@ -7,42 +7,42 @@ internal static class Payload
 {
     private const string NoUiActivity = "none";
 
-    public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<LoggedEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
+    public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<TaskEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
-            contract_version = 2,
-            task_name = process.Name,
+            contract_version = 3,
+            process_name = process.Name,
             platform = "uipath",
             os = "Windows",
             variables,
-            ui_log = uiLog.Select((logged, index) => new
+            ui_log = uiLog.Select((taskEvent, index) => new
             {
                 case_id = caseId,
-                activity_id = logged.Activity.Id,
-                activity_name = logged.Activity.Name,
+                activity_id = taskEvent.Activity.Id,
+                activity_name = taskEvent.Activity.Name,
                 event_id = Number(index + 1),
-                event_name = logged.EventName,
-                model_event_id = logged.Event.Id,
-                action_type = logged.Did?.ActionType ?? NoUiActivity,
-                application = logged.Did?.Application,
-                input = logged.Did?.Input?.Text,
-                ui_element_target = logged.Did?.Target,
-                ui_group = logged.Did?.Group,
-                timestamp = (logged.Did?.At ?? logged.ClosedAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
-                previous_state = logged.Did?.PreviousState.Text,
-                current_state = logged.Did?.CurrentState.Text,
+                event_name = taskEvent.Name,
+                task_id = taskEvent.Task.Id,
+                action_type = taskEvent.Logged?.ActionType ?? NoUiActivity,
+                application = taskEvent.Logged?.Application,
+                input = taskEvent.Logged?.Input?.Text,
+                ui_element_target = taskEvent.Logged?.Target,
+                ui_group = taskEvent.Logged?.Group,
+                timestamp = (taskEvent.Logged?.At ?? taskEvent.ClosedAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+                previous_state = taskEvent.Logged?.PreviousState.Text,
+                current_state = taskEvent.Logged?.CurrentState.Text,
             }),
             errored_act = new
             {
                 case_id = caseId,
-                activity_id = errored.Activity.Id,
-                activity_name = errored.Activity.Name,
+                activity_id = errored.Event.Activity.Id,
+                activity_name = errored.Event.Activity.Name,
                 event_id = Number(uiLog.Count + 1),
-                event_name = errored.EventName,
-                model_event_id = errored.Event.Id,
-                action_type = errored.Attempt?.ActionType ?? NoUiActivity,
+                event_name = errored.Event.Name,
+                task_id = errored.Event.Task.Id,
+                action_type = errored.Event.Attempt?.ActionType ?? NoUiActivity,
                 application = errored.Application,
-                input = errored.Attempt?.Input?.Text,
+                input = errored.Event.Attempt?.Input?.Text,
                 error_code = errored.Error.Code.ToString(),
                 error_description = errored.Error.Description,
             },

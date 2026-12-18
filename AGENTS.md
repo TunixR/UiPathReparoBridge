@@ -69,9 +69,9 @@ is right.
 kept in sync.
 
 ```diff
--// Skip the Event if it already completed.
+-// Skip the Task if it already completed.
 -if (done.Contains(id)) return;
-+if (completedEvents.Contains(eventId)) return;
++if (completedTasks.Contains(taskId)) return;
 ```
 
 **Comments on variables, fields, properties or parameters that explain what they are.** The name has
@@ -94,7 +94,7 @@ non-trivial, and then they must be excellent.
 +/// Finds the blocks to enter, outermost first, to resume at <paramref name="target"/>, with the pass
 +/// each loop on the way resumes at. Rejects a target this run can't reach.
 +/// </summary>
- public Continuation ContinueAt(EventPass target)
+ public Continuation ContinueAt(TaskPass target)
 ```
 
 ### Allowed and encouraged
@@ -109,7 +109,7 @@ of how the code was written. If the writing is the cause, rewrite the code.
 -if (!notResuming) SkipToTarget();
 +if (resuming) SkipToTarget();
 
-+// Reparo accepts a Continuation only to an Event id it finds in the model's text.
++// Reparo accepts a Continuation only to a Task id it finds in the model's text.
 +block.SetAttributeValue(IdRef, $"{fileStem}-{idRef}");
 ```
 

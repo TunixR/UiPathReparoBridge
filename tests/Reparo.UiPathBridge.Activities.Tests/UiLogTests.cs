@@ -22,8 +22,8 @@ public class UiLogTests
     private const string Reason = "<wnd aaname='Decision' /><wnd ctrlname='Reason' />";
 
     private readonly IRecoveryClient reparo = Substitute.For<IRecoveryClient>();
-    private readonly ReparoEvent first = new() { DisplayName = "Write the reason" };
-    private readonly ReparoEvent failing = new()
+    private readonly ReparoTask first = new() { DisplayName = "Write the reason" };
+    private readonly ReparoTask failing = new()
     {
         DisplayName = "Confirm the approval",
         Body = new NTypeInto { Target = new() { FriendlyName = "'Approver'" }, Text = Computed("The Robot"), Fails = new NodeNotFoundException() },
@@ -36,14 +36,14 @@ public class UiLogTests
 
     private JsonElement payload;
     private readonly List<string> log = new();
-    private Activity? betweenTheEvents;
+    private Activity? betweenTheTasks;
     private int passes;
 
     public UiLogTests() =>
         reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
         {
             payload = JsonDocument.Parse(call.ArgAt<string>(0)).RootElement;
-            return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+            return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
         });
 
     [Fact]
@@ -51,7 +51,7 @@ public class UiLogTests
     {
         var started = DateTime.UtcNow.AddMilliseconds(-1);
 
-        var logged = TheLoggedEvent(new Sequence
+        var logged = TheEvent(new Sequence
         {
             Activities = { new NTypeInto { Target = new() { FriendlyName = "'Reason'", ScopeSelectorArgument = Window, FullSelectorArgument = Reason }, Text = Computed("Over budget") } },
         });
@@ -59,8 +59,8 @@ public class UiLogTests
         var at = DateTime.ParseExact(logged["timestamp"]!, "yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
         Assert.InRange(at, started, DateTime.UtcNow);
         Assert.Equal(
-            ("Main-ReparoEvent_1", "type_into", "Spending requests", "Over budget", "'Reason'", "Decision"),
-            (logged["model_event_id"], logged["action_type"], logged["application"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
+            ("Main-ReparoTask_1", "type_into", "Spending requests", "Over budget", "'Reason'", "Decision"),
+            (logged["task_id"], logged["action_type"], logged["application"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
         var errored = payload.GetProperty("errored_act");
         Assert.Equal(
             ("2", "type_into", "The Robot", "Spending requests"),
@@ -76,7 +76,7 @@ public class UiLogTests
             ClickType = UiPath.Core.ClickType.CLICK_DOUBLE,
         };
 
-        var logged = TheLoggedEvent(click);
+        var logged = TheEvent(click);
 
         Assert.Equal(("click", "CLICK_DOUBLE", "Approve", "Decision"), (logged["action_type"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
     }
@@ -86,7 +86,7 @@ public class UiLogTests
     {
         var selector = new WrittenExpression { ExpressionText = "\"<ctrl name='\" + requester + \"' />\"" };
 
-        var logged = TheLoggedEvent(new Classic.Click { Target = new() { Selector = new InArgument<string>(selector) } });
+        var logged = TheEvent(new Classic.Click { Target = new() { Selector = new InArgument<string>(selector) } });
 
         Assert.Equal(("\"<ctrl name='\" + requester + \"' />\"", "root"), (logged["ui_element_target"], logged["ui_group"]));
     }
@@ -96,7 +96,7 @@ public class UiLogTests
     {
         var budget = new Variable<string>();
 
-        var logged = TheLoggedEvent(new Sequence
+        var logged = TheEvent(new Sequence
         {
             Variables = { budget },
             Activities =
@@ -116,7 +116,7 @@ public class UiLogTests
     {
         var requests = new Variable<DataTable>();
 
-        var logged = TheLoggedEvent(new Sequence
+        var logged = TheEvent(new Sequence
         {
             Variables = { requests },
             Activities = { new Classic.ExtractData { Target = new() { Selector = "<webctrl tag='TABLE' />" }, DataTable = requests } },
@@ -128,7 +128,7 @@ public class UiLogTests
     [Fact]
     public void WhatAUiPathActivityIsBuiltFromIsNotLogged()
     {
-        var logged = TheLoggedEvent(new Classic.SetValue { Target = new() { Selector = "<wnd aaname='Decision' /><wnd aaname='Reason' />" }, Text = "Over budget" });
+        var logged = TheEvent(new Classic.SetValue { Target = new() { Selector = "<wnd aaname='Decision' /><wnd aaname='Reason' />" }, Text = "Over budget" });
 
         Assert.Equal(("set_value", "Over budget", "Reason"), (logged["action_type"], logged["input"], logged["ui_element_target"]));
     }
@@ -142,7 +142,7 @@ public class UiLogTests
             Catches = { new Catch<InvalidOperationException> { Action = new() { Handler = new NClick { Target = new() { Text = "Approve anyway" }, ClickType = NClickType.Double } } } },
         };
 
-        var logged = TheLoggedEvent(fallback);
+        var logged = TheEvent(fallback);
 
         Assert.Equal(("click", "Double", "Approve anyway"), (logged["action_type"], logged["input"], logged["ui_element_target"]));
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
@@ -161,7 +161,7 @@ public class UiLogTests
             _ => new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Approve' />" }, ContinueOnError = true },
         };
 
-        var logged = TheLoggedEvent(activity);
+        var logged = TheEvent(activity);
 
         Assert.Equal("none", logged["action_type"]);
     }
@@ -171,7 +171,7 @@ public class UiLogTests
     {
         UiElement.Show(Window + "<wnd ctrlname='Urgent' />", ("aastate", "focusable"), ("text", "checked"));
 
-        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='Urgent' />" }, ContinueOnError = true });
+        var logged = TheEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='Urgent' />" }, ContinueOnError = true });
 
         Assert.Equal("click", logged["action_type"]);
     }
@@ -179,7 +179,7 @@ public class UiLogTests
     [Fact]
     public void AnActionThatRunsAgainIsStillTheEventsOneAction()
     {
-        var logged = TheLoggedEvent(new DoWhile { Body = new NClick { Target = new() { FriendlyName = "'Approve'" } }, Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+        var logged = TheEvent(new DoWhile { Body = new NClick { Target = new() { FriendlyName = "'Approve'" } }, Condition = new LambdaValue<bool>(_ => OneMorePass()) });
 
         Assert.Equal("click", logged["action_type"]);
     }
@@ -190,7 +190,7 @@ public class UiLogTests
         var password = new SecureString();
         password.AppendChar('x');
 
-        var logged = TheLoggedEvent(new NTypeInto { Target = new() { FriendlyName = "'Password'" }, SecureText = new LambdaValue<SecureString>(_ => password) });
+        var logged = TheEvent(new NTypeInto { Target = new() { FriendlyName = "'Password'" }, SecureText = new LambdaValue<SecureString>(_ => password) });
 
         Assert.Equal(("type_into", "***"), (logged["action_type"], logged["input"]));
     }
@@ -200,7 +200,7 @@ public class UiLogTests
     {
         var urgent = UiElement.Show(Window + "<wnd ctrlname='Urgent' />", ("aastate", "focusable"), ("text", "unchecked"));
 
-        var logged = TheLoggedEvent(new NClick
+        var logged = TheEvent(new NClick
         {
             Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = "<wnd ctrlname='Urgent' />" },
             Does = () => urgent.Shows("text", "checked"),
@@ -214,7 +214,7 @@ public class UiLogTests
     {
         UiElement.Show(Window + "<wnd ctrlname='Send' />", ("aastate", "focusable"), ("text", "Send"));
 
-        var logged = TheLoggedEvent(new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Send' />" } });
+        var logged = TheEvent(new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Send' />" } });
 
         Assert.Equal(("Send", "Send"), (logged["previous_state"], logged["current_state"]));
     }
@@ -235,7 +235,7 @@ public class UiLogTests
             UiElement.Show(Window + field, attributes);
         }
 
-        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field } });
+        var logged = TheEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field } });
 
         Assert.Equal(("[Previous state unavailable]", "[Current state unavailable]"), (logged["previous_state"], logged["current_state"]));
     }
@@ -246,7 +246,7 @@ public class UiLogTests
         UiElement.Show(Window, ("aastate", "focusable"), ("text", "Spending requests"));
         UiElement.Show(Window + "<wnd ctrlname='Approve' />", ("aastate", "focusable"), ("text", "Approve"));
 
-        var logged = TheLoggedEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = Computed("<wnd ctrlname='Approve' />") } });
+        var logged = TheEvent(new NClick { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = Computed("<wnd ctrlname='Approve' />") } });
 
         Assert.Equal(("[Previous state unavailable]", "Approve"), (logged["previous_state"], logged["current_state"]));
     }
@@ -263,7 +263,7 @@ public class UiLogTests
     {
         var password = UiElement.Show(Window + field, ("aastate", "enabled"), ("text", ""), says);
 
-        var logged = TheLoggedEvent(new NTypeInto { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field }, Text = "4321", Does = () => password.Shows("text", "4321") });
+        var logged = TheEvent(new NTypeInto { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field }, Text = "4321", Does = () => password.Shows("text", "4321") });
 
         Assert.Equal(("***", "***"), (logged["previous_state"], logged["current_state"]));
     }
@@ -279,7 +279,7 @@ public class UiLogTests
         states = _ => read == "throws" ? throw new InvalidOperationException() : testEnded.Wait(TimeSpan.FromSeconds(30)).ToString();
         var clock = Stopwatch.StartNew();
 
-        var logged = TheLoggedEvent(new NClick { Target = new() { FriendlyName = "'Approve'" } });
+        var logged = TheEvent(new NClick { Target = new() { FriendlyName = "'Approve'" } });
 
         testEnded.Set();
         Assert.Equal(("[Previous state unavailable]", "[Current state unavailable]"), (logged["previous_state"], logged["current_state"]));
@@ -287,7 +287,7 @@ public class UiLogTests
     }
 
     [Fact]
-    public void TwoUiActionsThatSucceedInOneEventAreAProcessBugThatReparoNeverGets()
+    public void TwoUiActionsThatSucceedInOneTaskAreAProcessBugThatReparoNeverGets()
     {
         first.Body = new Sequence
         {
@@ -300,7 +300,7 @@ public class UiLogTests
     }
 
     [Fact]
-    public void OutsideAnEventNoUiPathActivityWaitsForItsElementsStateToBeRead()
+    public void OutsideATaskNoUiPathActivityWaitsForItsElementsStateToBeRead()
     {
         var read = new List<string>();
         states = activity =>
@@ -308,9 +308,9 @@ public class UiLogTests
             read.Add(activity.TypeName);
             return null;
         };
-        betweenTheEvents = new NClick { Target = new() { FriendlyName = "'Refresh'" } };
+        betweenTheTasks = new NClick { Target = new() { FriendlyName = "'Refresh'" } };
 
-        TheLoggedEvent(new NCheckState { Target = new() { FriendlyName = "'Approve'" } });
+        TheEvent(new NCheckState { Target = new() { FriendlyName = "'Approve'" } });
 
         Assert.Equal(new[] { "NTypeInto" }, read);
     }
@@ -318,7 +318,7 @@ public class UiLogTests
     [Fact]
     public void AUiPathActivityThatCannotBeReadIsLeftOutAndTheRunGoesOn()
     {
-        var logged = TheLoggedEvent(new DoWhile { Body = new Unreadable(), Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+        var logged = TheEvent(new DoWhile { Body = new Unreadable(), Condition = new LambdaValue<bool>(_ => OneMorePass()) });
 
         Assert.Equal("none", logged["action_type"]);
         Assert.Equal(
@@ -330,7 +330,7 @@ public class UiLogTests
 
     private static InArgument<string> Computed(string text) => new LambdaValue<string>(_ => text);
 
-    private Dictionary<string, string?> TheLoggedEvent(Activity body)
+    private Dictionary<string, string?> TheEvent(Activity body)
     {
         first.Body = body;
         Assert.Throws<NodeNotFoundException>(Run);
@@ -339,8 +339,8 @@ public class UiLogTests
 
     private void Run()
     {
-        var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, betweenTheEvents ?? new Sequence(), failing } };
-        var idRefs = new Dictionary<object, string> { [activity] = "ReparoActivity_1", [first] = "ReparoEvent_1", [failing] = "ReparoEvent_2" };
+        var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, betweenTheTasks ?? new Sequence(), failing } };
+        var idRefs = new Dictionary<object, string> { [activity] = "ReparoActivity_1", [first] = "ReparoTask_1", [failing] = "ReparoTask_2" };
         var process = new ReparoProcess { Body = { activity } };
         CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: log, foreground: "Spending requests", states: states, stateReadLimit: stateReadLimit);
     }

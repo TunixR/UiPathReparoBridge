@@ -28,7 +28,7 @@ def sign_in(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess
 async def test_the_robot_types_the_pin_and_reparo_never_gets_it(
     sign_in: RunProcess, robot_environment: Callable[..., None]
 ) -> None:
-    repair = [*BRINGS_APPROVE_BACK, Continue("Main-ReparoEvent_4", [])]
+    repair = [*BRINGS_APPROVE_BACK, Continue("Main-ReparoTask_4", [])]
     async with SpendingReparo(repair) as reparo:
         robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
         run = await asyncio.to_thread(sign_in, AppArguments="--pin --changed-ui")
@@ -56,7 +56,7 @@ def analyzer_errors(uipath: dict[str, Path]) -> Callable[[Path], list[str]]:
     return analyzer_errors
 
 
-def test_the_workflow_analyzer_allows_the_secret_only_in_the_event_that_types_it(
+def test_the_workflow_analyzer_allows_the_secret_only_in_the_task_that_types_it(
     project_file: Callable[[str], Path], analyzer_errors: Callable[[Path], list[str]]
 ) -> None:
     project = project_file("sign_in")

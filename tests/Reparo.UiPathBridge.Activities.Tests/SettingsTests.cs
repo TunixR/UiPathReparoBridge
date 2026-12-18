@@ -24,8 +24,8 @@ public class SettingsTests
                 {
                     Body =
                     {
-                        new ReparoEvent { Body = new Do(() => performed.Add("open")) },
-                        new ReparoEvent { Body = new Do(() => throw failure) },
+                        new ReparoTask { Body = new Do(() => performed.Add("open")) },
+                        new ReparoTask { Body = new Do(() => throw failure) },
                     },
                 },
             },
@@ -64,7 +64,7 @@ public class SettingsTests
         settings.Variables["REPARO_ROBOT_KEY_ASSET"] = "Missing";
         var completes = new ReparoProcess
         {
-            Body = { new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => performed.Add("open")) } } } },
+            Body = { new ReparoActivity { Body = { new ReparoTask { Body = new Do(() => performed.Add("open")) } } } },
         };
 
         CompiledWorkflow.Run(completes, logged: logged, settings: settings);

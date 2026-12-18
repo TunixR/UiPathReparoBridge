@@ -35,23 +35,23 @@ public class ControlFlowTests
 
     public ControlFlowTests()
     {
-        var list = EventDoing("ReparoEvent_1", _ => "list");
+        var list = TaskDoing("ReparoTask_1", _ => "list");
         var eachLine = new ReparoForEach
         {
             DisplayName = "Each line",
             Over = new InArgument<IList>(new Written<IList>("lines")),
             Item = new InArgument<object>((Activity<object>)new Written<object>("line")),
-            Body = { EventDoing("ReparoEvent_3", context => "check " + request.Get(context) + " " + line.Get(context)) },
+            Body = { TaskDoing("ReparoTask_3", context => "check " + request.Get(context) + " " + line.Get(context)) },
         };
         var overBudget = new ReparoIf
         {
             DisplayName = "Over budget?",
             Condition = new InArgument<bool>(new LambdaValue<bool>(context => request.Get(context) == "106")),
-            Then = { EventDoing("ReparoEvent_4", context => "escalate " + request.Get(context)) },
-            Else = { EventDoing("ReparoEvent_5", context => "approve " + request.Get(context)) },
+            Then = { TaskDoing("ReparoTask_4", context => "escalate " + request.Get(context)) },
+            Else = { TaskDoing("ReparoTask_5", context => "approve " + request.Get(context)) },
         };
         opening = new ReparoActivity { Body = { list } };
-        review = new ReparoActivity { Body = { EventDoing("ReparoEvent_2", context => "open " + request.Get(context)), eachLine, overBudget } };
+        review = new ReparoActivity { Body = { TaskDoing("ReparoTask_2", context => "open " + request.Get(context)), eachLine, overBudget } };
         var eachRequest = new ReparoForEach
         {
             DisplayName = "Each request",
@@ -78,7 +78,7 @@ public class ControlFlowTests
     [Fact]
     public void EachPassReadsTheListAgain()
     {
-        review.Body.Insert(0, new ReparoEvent { Body = new Change<List<string>>(requests, old => old.Contains("107") ? old : new List<string>(old) { "107" }) });
+        review.Body.Insert(0, new ReparoTask { Body = new Change<List<string>>(requests, old => old.Contains("107") ? old : new List<string>(old) { "107" }) });
 
         RunProcess();
 
@@ -87,17 +87,17 @@ public class ControlFlowTests
 
     public static TheoryData<string, int[], string[]> Continuations => new()
     {
-        { "Main-ReparoEvent_3", new[] { 1, 0 }, new[] { "check 105 paper", FailingCheck, "approve 105", "open 106", "check 106 paper", "check 106 toner", "escalate 106" } },
-        { "Main-ReparoEvent_2", new[] { 2 }, new[] { "open 106", "check 106 paper", "check 106 toner", "escalate 106" } },
-        { "Main-ReparoEvent_1", Array.Empty<int>(), UpToTheFailure.Append("approve 105").Concat(new[] { "open 106", "check 106 paper", "check 106 toner", "escalate 106" }).ToArray() },
+        { "Main-ReparoTask_3", new[] { 1, 0 }, new[] { "check 105 paper", FailingCheck, "approve 105", "open 106", "check 106 paper", "check 106 toner", "escalate 106" } },
+        { "Main-ReparoTask_2", new[] { 2 }, new[] { "open 106", "check 106 paper", "check 106 toner", "escalate 106" } },
+        { "Main-ReparoTask_1", Array.Empty<int>(), UpToTheFailure.Append("approve 105").Concat(new[] { "open 106", "check 106 paper", "check 106 toner", "escalate 106" }).ToArray() },
     };
 
     [Theory]
     [MemberData(nameof(Continuations))]
-    public void TheRunGoesOnAtTheEventAndPassesReparoNames(string eventId, int[] passes, string[] afterTheFailure)
+    public void TheRunGoesOnAtTheTaskAndPassesReparoNames(string taskId, int[] passes, string[] afterTheFailure)
     {
         failsOnce = FailingCheck;
-        ReparoContinuesAt(eventId, passes);
+        ReparoContinuesAt(taskId, passes);
 
         RunProcess();
 
@@ -109,7 +109,7 @@ public class ControlFlowTests
     public void ReparosArmWinsOverTheConditionWithAWarning()
     {
         failsOnce = FailingCheck;
-        ReparoContinuesAt("Main-ReparoEvent_4", 1);
+        ReparoContinuesAt("Main-ReparoTask_4", 1);
 
         RunProcess();
 
@@ -122,7 +122,7 @@ public class ControlFlowTests
     {
         process.Body[0] = new Sequence { Activities = { new Do(() => performed.Add("open the app")), opening } };
         failsOnce = FailingCheck;
-        ReparoContinuesAt("Main-ReparoEvent_2", 2);
+        ReparoContinuesAt("Main-ReparoTask_2", 2);
 
         RunProcess();
 
@@ -131,7 +131,7 @@ public class ControlFlowTests
     }
 
     [Fact]
-    public void WhenReparoFinishesTheProcessInsideTheLoopsNoEventRuns()
+    public void WhenReparoFinishesTheProcessInsideTheLoopsNoTaskRuns()
     {
         failsOnce = FailingCheck;
         reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
@@ -166,9 +166,9 @@ public class ControlFlowTests
         Assert.Equal(reason, bug.Reason);
     }
 
-    private ReparoEvent EventDoing(string idRef, Expression<Func<ActivityContext, string>> what)
+    private ReparoTask TaskDoing(string idRef, Expression<Func<ActivityContext, string>> what)
     {
-        var block = new ReparoEvent { Body = new Perform(what, Did) };
+        var block = new ReparoTask { Body = new Perform(what, Did) };
         idRefs[block] = idRef;
         return block;
     }
@@ -183,9 +183,9 @@ public class ControlFlowTests
         }
     }
 
-    private void ReparoContinuesAt(string eventId, params int[] passes) =>
+    private void ReparoContinuesAt(string taskId, params int[] passes) =>
         reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
-            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>())));
+            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>())));
 
     private void RunProcess() => CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: logged);
 }

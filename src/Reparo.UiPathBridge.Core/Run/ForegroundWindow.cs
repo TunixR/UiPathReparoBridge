@@ -3,7 +3,7 @@ using Reparo.UiPathBridge.Core.Vision;
 
 namespace Reparo.UiPathBridge.Core;
 
-/// <summary>The application a Logged event names: the title of the window in the foreground, else the name of its process.</summary>
+/// <summary>The application an Event in the UI log names: the title of the window in the foreground, else the name of its process.</summary>
 public delegate string? ForegroundApplication();
 
 public static class ForegroundWindow

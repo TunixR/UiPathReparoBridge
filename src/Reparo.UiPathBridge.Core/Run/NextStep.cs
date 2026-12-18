@@ -1,6 +1,6 @@
 namespace Reparo.UiPathBridge.Core;
 
-public sealed record NextStep(StepKind Kind, int Arm = 0, int Pass = 0, string? TargetEventId = null)
+public sealed record NextStep(StepKind Kind, int Arm = 0, int Pass = 0, string? TargetTaskId = null)
 {
     public static readonly NextStep RunNextChild = new(StepKind.RunNextChild);
 

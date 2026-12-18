@@ -2,9 +2,9 @@
 
 **Reparo-wide terms live in home's
 [`GLOSSARY.md`](https://github.com/TunixR/ReparoHome/blob/main/GLOSSARY.md)** (private;
-`../ReparoHome/GLOSSARY.md` in a local clone): Robot, Bridge, Platform, Process, Event, Event id,
-Activity, Variables, Process model, Logged event, UI log, Completion check, Run outcome, Modality,
-Observation, Recovery action, the kinds of Failure, Recovery, Continuation and the rest. They bind
+`../ReparoHome/GLOSSARY.md` in a local clone): Robot, Bridge, Platform, Process, Process name, Task,
+Task id, Event, Event id, Activity, Variables, Process model, UI log, Completion check, Run outcome,
+Modality, Observation, Recovery action, the kinds of Failure, Recovery, Continuation and the rest. They bind
 this repo. This file adds only what is particular to UiPath and this Bridge, and contradicts
 nothing there.
 
@@ -35,7 +35,7 @@ _Avoid_: recovery, recover (for Healing Agent's work)
 
 **UiPath activity**: UiPath's executable block in a workflow, identified within its workflow file
 by its `IdRef` (such as `NClick_1`). It is not an Activity. Every UiPath activity in a Process sits
-inside a Reparo Event, except a UiPath scope that holds Reparo Activities, such as a Use
+inside a Reparo Task, except a UiPath scope that holds Reparo Activities, such as a Use
 Application/Browser card.
 _Avoid_: activity (alone)
 
@@ -49,7 +49,7 @@ _Avoid_: process (alone, for the deployment)
 
 **Workflow file**: One `.xaml` file of a Process project, rooted in a Sequence, a Flowchart or a
 State Machine. A project's files are joined by Invoke Workflow File. A Process lives in one: a file it
-invokes runs inside a Reparo Subprocess, as one Event of the invoking Process.
+invokes runs inside a Reparo Subprocess, as one Task of the invoking Process.
 _Avoid_: workflow (alone)
 
 **Coded workflow**: A C# workflow file in a Process project, with no XAML and no `IdRef`.
@@ -61,7 +61,7 @@ Reparo: it keeps its value in the run.
 
 **Use Application/Browser card**: UiPath's scope that opens or attaches to the application or browser
 its UiPath activities act on, and may close it when it ends or fails. It may sit between Reparo
-Process and the Reparo Activities it holds, never inside a Reparo Activity or a Reparo Event.
+Process and the Reparo Activities it holds, never inside a Reparo Activity or a Reparo Task.
 _Avoid_: scope (alone), application scope
 
 **UiPath argument**: A workflow file's In, Out or In/Out parameter. It is not one of the Variables
@@ -69,35 +69,36 @@ unless the Bridge sends it as one.
 
 ## The Bridge's blocks
 
-The UiPath Bridge's own UiPath activities, which give a Process its structure. Each block's Event id or
-node id is its workflow file's stem and `IdRef`, such as `Main-ReparoEvent_5`.
+The UiPath Bridge's own UiPath activities, which give a Process its structure. Each block's Task id or
+node id is its workflow file's stem and `IdRef`, such as `Main-ReparoTask_5`.
 
 **Reparo Process**: The block that holds a Process and its Variables.
 
-**Reparo Activity**: The block that groups the Events of one Activity.
+**Reparo Activity**: The block that groups the Tasks of one Activity.
 
-**Reparo Event**: The block whose body is one Event. Its body holds only UiPath activities with no
+**Reparo Task**: The block whose body is one Task. Its body holds only UiPath activities with no
 body of their own, which a Sequence may group and a Try Catch or Retry Scope may wrap. It catches the UI failures that
 nothing inside it resolved, so Reparo sees the screen before any UiPath scope around it closes an
 application, and it continues the run after the Recovery.
+_Avoid_: Reparo Event (its old name)
 
-**Reparo Subprocess**: The Reparo Event whose body is one Invoke Workflow File, the only way a
+**Reparo Subprocess**: The Reparo Task whose body is one Invoke Workflow File, the only way a
 Process runs another workflow file. Instrumented, the invoked file has its own Reparo Process, runs
 as its own run and recovers its own UI failures; uninstrumented, a UI failure inside it is this
-Event's.
-_Avoid_: invoke Event, nested Process
+Task's.
+_Avoid_: invoke Task, nested Process
 
-**Secret Event**: As home defines it. Here, a Reparo Event whose `Secret` setting is on, or whose
+**Secret Task**: As home defines it. Here, a Reparo Task whose `Secret` setting is on, or whose
 body holds a UiPath activity that types secure text or types into a password field; the process
 author can't turn the second kind off.
 
 **Reparo If**, **Reparo Switch**, **Reparo For Each** and **Reparo While**: The only control flow
-between Events: two exclusive gateways (on a condition, or on a value with one arm per case and a
+between Tasks: two exclusive gateways (on a condition, or on a value with one arm per case and a
 Default) and two loops (over a list that is one of the Variables, whose item is also one of the
 Variables, or while a condition holds, checked before or after each pass).
 
 **Reparo Break** and **Reparo Continue**: Leave the innermost Reparo For Each or Reparo While around
-them, or start its next pass. They sit between Events, never in one.
+them, or start its next pass. They sit between Tasks, never in one.
 _Avoid_: Break, Continue (alone: UiPath's own, which only UiPath's loops take)
 
 ## What an Event records
@@ -107,7 +108,7 @@ does, not by its type: an action, a read (it takes a value off the UI) or a chec
 the UI, and is never logged).
 _Avoid_: UI activity (alone: an Activity is home's)
 
-**Logged UiPath activity**: The one UiPath activity an Event's Logged event records: its action
+**Logged UiPath activity**: The one UiPath activity an Event records in the UI log: its action
 that succeeded, else its last read that succeeded. An Event with neither is logged as `none`, and
 a second action that succeeds is a Process bug.
 _Avoid_: logged call (the Playwright Bridge's word)

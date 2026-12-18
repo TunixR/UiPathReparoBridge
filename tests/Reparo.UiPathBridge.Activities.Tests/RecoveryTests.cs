@@ -13,7 +13,7 @@ public class RecoveryTests
 {
     private readonly IRecoveryClient reparo = Substitute.For<IRecoveryClient>();
     private readonly List<string> performed = new();
-    private readonly ReparoEvent approve;
+    private readonly ReparoTask approve;
     private readonly ReparoProcess process;
     private readonly NodeNotFoundException failure = new();
     private readonly List<string> logged = new();
@@ -22,21 +22,21 @@ public class RecoveryTests
     public RecoveryTests()
     {
         read = () => performed.Add("read");
-        approve = new ReparoEvent { Body = new Do(Approve) };
+        approve = new ReparoTask { Body = new Do(Approve) };
         process = new ReparoProcess
         {
             Body =
             {
-                new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => performed.Add("open")) }, approve } },
-                new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => read()) } } },
+                new ReparoActivity { Body = { new ReparoTask { Body = new Do(() => performed.Add("open")) }, approve } },
+                new ReparoActivity { Body = { new ReparoTask { Body = new Do(() => read()) } } },
             },
         };
     }
 
     [Fact]
-    public void TheFailedEventRunsAgainAndTheRunGoesOn()
+    public void TheFailedTaskRunsAgainAndTheRunGoesOn()
     {
-        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
+        ReparoAnswers(Recovered("Main-ReparoTask_2"));
 
         RunProcess();
 
@@ -56,7 +56,7 @@ public class RecoveryTests
     }
 
     [Fact]
-    public void NoLaterEventRunsOnceReparoFinishedTheProcess()
+    public void NoLaterTaskRunsOnceReparoFinishedTheProcess()
     {
         ReparoAnswers(Finished);
 
@@ -82,7 +82,7 @@ public class RecoveryTests
     [Fact]
     public void ABusinessExceptionAfterARecoveryPassesThroughAndReportsFailure()
     {
-        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
+        ReparoAnswers(Recovered("Main-ReparoTask_2"));
         var rejected = new BusinessRuleException();
         read = () => throw rejected;
 
@@ -94,7 +94,7 @@ public class RecoveryTests
     [Fact]
     public void AUiFailureAfterAContinuationIsNeverHandedOver()
     {
-        ReparoAnswers(Recovered("Main-ReparoEvent_2"));
+        ReparoAnswers(Recovered("Main-ReparoTask_2"));
         var later = new NodeNotFoundException();
         read = () => throw later;
 
@@ -124,7 +124,7 @@ public class RecoveryTests
         Assert.Equal(sent, JsonDocument.Parse(payload).RootElement.GetProperty("recovery_task").GetString());
     }
 
-    public static TheoryData<string> OptedOut => new() { "Activity", "Event" };
+    public static TheoryData<string> OptedOut => new() { "Activity", "Task" };
 
     [Theory]
     [MemberData(nameof(OptedOut))]
@@ -145,10 +145,10 @@ public class RecoveryTests
     }
 
     [Fact]
-    public void AProcessBugInAnEventIsNeverHandedOver()
+    public void AProcessBugInATaskIsNeverHandedOver()
     {
         var bug = StandIn.Of("UiPath.UIAutomationNext.Exceptions.InvalidSelectorException < UiPath.UIAutomationNext.Exceptions.UiAutomationException");
-        var failing = new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoEvent { Body = new Do(() => throw bug) } } } } };
+        var failing = new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoTask { Body = new Do(() => throw bug) } } } } };
 
         Assert.Same(bug, Record.Exception(() => CompiledWorkflow.Run(failing, reparo: reparo, logged: logged)));
         reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
@@ -171,12 +171,12 @@ public class RecoveryTests
         return new(RecoveryEnding.Unavailable);
     }
 
-    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private static RecoveryEnd Recovered(string eventId) =>
-        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd Recovered(string taskId) =>
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
     private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(end);
 
@@ -184,7 +184,7 @@ public class RecoveryTests
 
     private void RunProcess() => Run(process);
 
-    private void Run(Activity workflow) => CompiledWorkflow.Run(workflow, idRefs: new() { [approve] = "ReparoEvent_2" }, reparo: reparo, logged: logged);
+    private void Run(Activity workflow) => CompiledWorkflow.Run(workflow, idRefs: new() { [approve] = "ReparoTask_2" }, reparo: reparo, logged: logged);
 
     private void Approve()
     {

@@ -32,10 +32,10 @@ internal static class XamlModel
         workflow.Descendants().Where(element => DesignerOnly.Contains(element.Name.LocalName)).Remove();
         workflow.DescendantNodes().Where(node => node is XComment or XProcessingInstruction).Remove();
         var written = WriteBlockIds(workflow, process, file);
-        var missing = process.Events.FirstOrDefault(block => !written.Contains(block.Id));
+        var missing = process.Tasks.FirstOrDefault(block => !written.Contains(block.Id));
         if (missing is not null)
         {
-            warn($"{file.FullPath} has no IdRef for Event '{missing.Name}'");
+            warn($"{file.FullPath} has no IdRef for Task '{missing.Name}'");
             return null;
         }
 
@@ -45,7 +45,7 @@ internal static class XamlModel
 
     private static void MaskSecrets(XElement workflow, BlockDefinition process, HashSet<string> sentVariables)
     {
-        var events = process.Events.ToDictionary(block => block.Id);
+        var tasks = process.Tasks.ToDictionary(block => block.Id);
         var bodies = workflow.Descendants().Where(IsSecret).Elements();
         var neverSent = workflow.Descendants().Where(element => element.Name.LocalName == "ReparoProcess.Variables").Elements()
             .Where(variable => !sentVariables.Contains((string?)variable.Attribute("Name") ?? ""));
@@ -54,16 +54,16 @@ internal static class XamlModel
             XamlMask.Values(element);
         }
 
-        // An Event the definition misses, such as one in a UiPath Switch, may be secret without anyone knowing.
+        // A Task the definition misses, such as one in a UiPath Switch, may be secret without anyone knowing.
         bool IsSecret(XElement element) =>
-            events.TryGetValue(IdRefOf(element) ?? "", out var known) ? known.Secret : element.Name.LocalName == "ReparoEvent";
+            tasks.TryGetValue(IdRefOf(element) ?? "", out var known) ? known.Secret : element.Name.LocalName == "ReparoTask";
     }
 
     private static string? IdRefOf(XElement element) =>
         element.Attributes().FirstOrDefault(attribute => attribute.Name.LocalName == XamlMask.IdRef)?.Value
         ?? element.Elements().FirstOrDefault(property => property.Name.LocalName == XamlMask.IdRef)?.Value;
 
-    // Reparo accepts a Continuation only to an Event id it finds in the model's text, and the file holds only its IdRef.
+    // Reparo accepts a Continuation only to a Task id it finds in the model's text, and the file holds only its IdRef.
     private static HashSet<string> WriteBlockIds(XElement workflow, BlockDefinition process, WorkflowFile file)
     {
         var ids = process.Blocks.Prepend(process).Select(block => block.Id).ToHashSet();

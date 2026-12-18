@@ -27,9 +27,9 @@ def recover(
     """Runs a workflow whose one failure Reparo answers with `repair`, and then the Continuation."""
 
     async def recover(
-        workflow: str, repair: list[Act], event: str, *passes: int
+        workflow: str, repair: list[Act], task: str, *passes: int
     ) -> Recovered:
-        goes_on = Continue(f"{workflow}-{event}", list(passes))
+        goes_on = Continue(f"{workflow}-{task}", list(passes))
         async with SpendingReparo([*repair, goes_on]) as reparo:
             robot_environment(
                 REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key
@@ -47,21 +47,21 @@ def closes_the_application() -> Iterator[None]:
 
 
 @pytest.mark.parametrize(
-    ("repair", "event", "rest"),
+    ("repair", "task", "rest"),
     [
-        (BRINGS_APPROVE_BACK, "ReparoEvent_3", "approve left report"),
-        (APPROVES_ITSELF, "ReparoEvent_4", "left report"),
-        (APPROVES_ITSELF, "ReparoEvent_5", "report"),
+        (BRINGS_APPROVE_BACK, "ReparoTask_3", "approve left report"),
+        (APPROVES_ITSELF, "ReparoTask_4", "left report"),
+        (APPROVES_ITSELF, "ReparoTask_5", "report"),
     ],
-    ids=["the-failed-event", "the-same-activity", "a-later-activity"],
+    ids=["the-failed-task", "the-same-activity", "a-later-activity"],
 )
 async def test_the_run_goes_on_in_the_card_with_the_application_still_open(
     recover: Callable[..., Awaitable[Recovered]],
     repair: list[Act],
-    event: str,
+    task: str,
     rest: str,
 ) -> None:
-    run, reparo = await recover("OpensTheApp", repair, event)
+    run, reparo = await recover("OpensTheApp", repair, task)
 
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout) == {
@@ -74,7 +74,7 @@ async def test_the_run_goes_on_in_the_card_with_the_application_still_open(
 async def test_a_jump_back_in_a_card_that_opened_the_application_loses_the_repair(
     recover: Callable[..., Awaitable[Recovered]],
 ) -> None:
-    run, reparo = await recover("OpensTheApp", BRINGS_APPROVE_BACK, "ReparoEvent_2")
+    run, reparo = await recover("OpensTheApp", BRINGS_APPROVE_BACK, "ReparoTask_2")
 
     assert run.returncode == 1
     assert "Click 'Approve'" in run.stderr
@@ -87,7 +87,7 @@ async def test_a_jump_back_in_a_card_that_only_attaches_keeps_the_application_op
     recover: Callable[..., Awaitable[Recovered]],
 ) -> None:
     run, reparo = await recover(
-        "AttachesToTheApp", BRINGS_APPROVE_BACK, "ReparoEvent_2"
+        "AttachesToTheApp", BRINGS_APPROVE_BACK, "ReparoTask_2"
     )
 
     assert run.returncode == 0, run.stderr
@@ -98,17 +98,17 @@ async def test_a_jump_back_in_a_card_that_only_attaches_keeps_the_application_op
 
 
 @pytest.mark.parametrize(
-    ("event", "request_pass", "rest"),
-    [("ReparoEvent_4", 1, "left105 "), ("ReparoEvent_1", 2, "")],
+    ("task", "request_pass", "rest"),
+    [("ReparoTask_4", 1, "left105 "), ("ReparoTask_1", 2, "")],
     ids=["the-outer-card", "the-next-pass"],
 )
-async def test_nested_cards_in_a_loop_continue_at_the_event_and_pass_reparo_names(
+async def test_nested_cards_in_a_loop_continue_at_the_task_and_pass_reparo_names(
     recover: Callable[..., Awaitable[Recovered]],
-    event: str,
+    task: str,
     request_pass: int,
     rest: str,
 ) -> None:
-    run, _ = await recover("NestedCards", APPROVES_ITSELF, event, request_pass)
+    run, _ = await recover("NestedCards", APPROVES_ITSELF, task, request_pass)
 
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout) == {

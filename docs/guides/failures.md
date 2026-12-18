@@ -1,19 +1,19 @@
 # Failures
 
-Reparo gets a failure only when it is a UI failure that nothing inside its Reparo Event resolved. Process bugs,
+Reparo gets a failure only when it is a UI failure that nothing inside its Reparo Task resolved. Process bugs,
 Infrastructure failures and business exceptions go to your own handlers, as they did without the Bridge.
 
 ## What acts first
 
-When an activity in a Reparo Event fails, these act in order, innermost first:
+When an activity in a Reparo Task fails, these act in order, innermost first:
 
-1. Healing Agent, Verify execution, ContinueOnError and Retry Scope inside the Event.
-2. Your Try Catch inside the Event, and the Global Exception Handler at your own levels inside it.
-3. Reparo, while the failed screen is still open, before any Use Application/Browser card around the Event closes
+1. Healing Agent, Verify execution, ContinueOnError and Retry Scope inside the Task.
+2. Your Try Catch inside the Task, and the Global Exception Handler at your own levels inside it.
+3. Reparo, while the failed screen is still open, before any Use Application/Browser card around the Task closes
    its app.
-4. Everything outside the Event: your Try Catch blocks, the Global Exception Handler, REFramework.
+4. Everything outside the Task: your Try Catch blocks, the Global Exception Handler, REFramework.
 
-If Reparo can't help, the Reparo Event rethrows the original exception, the same object, and everything in step 4
+If Reparo can't help, the Reparo Task rethrows the original exception, the same object, and everything in step 4
 gets it as it would without the Bridge.
 
 Reparo gets at most one failure per run. A UI failure after Reparo's Continuation goes straight to your handlers.
@@ -71,15 +71,15 @@ The name comes from the exception that decided, so a `SelectorNotFoundException`
 | `VerifyActivityExecutionException` (Modern) | `ExpectationNotMet` | The check after this Event's UI action found the UI in another state than it expects (VerifyActivityExecutionException). |
 | Any other Modern or Classic UI exception | `UiActionFailed` | A UI action in this Event failed (PopupDetectedException). |
 
-A failure outside every Reparo Event, such as in a condition or a loop's list, never reaches Reparo.
+A failure outside every Reparo Task, such as in a condition or a loop's list, never reaches Reparo.
 
 ## Keeping a failure from Reparo: Recoverable
 
-Reparo Activity and Reparo Event have a **Recoverable** property, a Boolean expression that is True by default. Set it
+Reparo Activity and Reparo Task have a **Recoverable** property, a Boolean expression that is True by default. Set it
 to False, or to an expression, to send that block's UI failures straight to your handlers. The expression is read
 each time the block starts.
 
-An Event can't opt back in: if its Activity is not recoverable, neither are its Events.
+A Task can't opt back in: if its Activity is not recoverable, neither are its Tasks.
 
 When the Bridge doesn't hand a failure over, it writes why to the Execution log at Information, for example
 `[Reparo.recovery] Not handed to Reparo: Activity 'Approve the request' is not recoverable`.
@@ -92,35 +92,35 @@ With the Bridge's blocks:
 - **Return Continue** to hand a failure on to Reparo. Ignore, Abort and a Retry that succeeds keep it from Reparo.
 - **Retry only at the activity that failed.** A Retry at a Sequence above it runs the whole Sequence again,
   actions that already succeeded included.
-- **It runs again after a failed Recovery**, at your levels above the Event, because the Reparo Event rethrows the
+- **It runs again after a failed Recovery**, at your levels above the Task, because the Reparo Task rethrows the
   original exception.
 
 Known limitations:
 
-- **It never runs at a level a Bridge block schedules:** the activity directly in a Reparo Event's Body, the Event
+- **It never runs at a level a Bridge block schedules:** the activity directly in a Reparo Task's Body, the Task
   itself, a Reparo Activity directly in a Reparo Process, and a card directly in a Reparo Process. Put the
-  activities in an Event's Body inside a Sequence if your handler must see them.
+  activities in a Task's Body inside a Sequence if your handler must see them.
 - **A Reparo Activity inside a card gets one call**, because the card's Sequence is a UiPath level.
 
 For example, the same thrown failure calls the handler at these levels:
 
 | Workflow | Levels where the Global Exception Handler runs |
 | --- | --- |
-| Sequences only: Process > Activity > Event > Sequence > Throw | Throw, Sequence, Event, Activity, Process |
+| Sequences only: Process > Activity > Task > Sequence > Throw | Throw, Sequence, Task, Activity, Process |
 | The Bridge's blocks | Throw, Process |
-| Sequences only, inside a card | Throw, Sequence, Event, Activity, card, Process |
+| Sequences only, inside a card | Throw, Sequence, Task, Activity, card, Process |
 | The Bridge's blocks, inside a card | Throw, Activity, Process |
 
-## Writing Events Reparo can recover
+## Writing Tasks Reparo can recover
 
-- **Check with a UiPath activity that throws**, such as Verify execution on the Event's action, also when the
+- **Check with a UiPath activity that throws**, such as Verify execution on the Task's action, also when the
   application ends in the wrong state. Your own Throw is a Process bug, and Reparo never sees it.
 - **Turn on Healing Agent.** It repairs a target before the failure reaches Reparo.
 - **ContinueOnError hides failures.** An activity with ContinueOnError True never fails, so Reparo never sees it,
-  and the Event goes on as if it had succeeded. The UI log Reparo gets shows a Modern activity only when it found
+  and the Task goes on as if it had succeeded. The UI log Reparo gets shows a Modern activity only when it found
   its element, and never shows a Classic one, as the Bridge can't tell whether it failed.
-- **Keep a Try Catch inside the Event, around one action.** A Try Catch around several Activities gets a UI failure
+- **Keep a Try Catch inside the Task, around one action.** A Try Catch around several Activities gets a UI failure
   only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
   inside it.
-- **A Finally inside an Event runs while Reparo looks at the screen,** so it must not change what the screen
+- **A Finally inside a Task runs while Reparo looks at the screen,** so it must not change what the screen
   shows.

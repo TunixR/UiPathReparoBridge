@@ -11,7 +11,7 @@ Ctrl+Alt+Del screen each end the Recovery. The exception then leaves Reparo Proc
 be reached, and the log says why:
 
 ```
-[Reparo.recovery] the screen is locked or on a secure desktop; ending the Recovery (case_id=..., activity_id=..., event_id=...)
+[Reparo.recovery] the screen is locked or on a secure desktop; ending the Recovery (case_id=..., activity_id=..., task_id=...)
 ```
 
 So turn off the screen saver's lock and sleep on the Robot machine, and don't lock it while a run may fail.
@@ -77,4 +77,4 @@ The value is `keys`, `unicode` or `paste`, in lowercase. Any other value is a
 
 Keep your hands off the mouse and keyboard while Reparo repairs the screen. Your clicks and keys mix with Reparo's,
 and a window you bring to the front gets the keys Reparo meant for another. The Recovery lasts from the failure
-until the run goes on at the Event Reparo names or the exception leaves Reparo Process.
+until the run goes on at the Task Reparo names or the exception leaves Reparo Process.

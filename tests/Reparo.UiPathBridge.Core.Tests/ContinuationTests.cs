@@ -28,7 +28,7 @@ public class ContinuationTests
 
     [Theory]
     [MemberData(nameof(Targets))]
-    public async Task TheRunGoesOnAtTheEventAndPassesReparoNames(RecoveryEnd answer, string[] way)
+    public async Task TheRunGoesOnAtTheTaskAndPassesReparoNames(RecoveryEnd answer, string[] way)
     {
         reparo.Answer = answer;
 
@@ -88,8 +88,8 @@ public class ContinuationTests
     public async Task ReparoSeesEachEventNamedWithItsLoopPasses()
     {
         run.EnterPass(Requests, 1);
-        run.EnterEvent(OpenRequest);
-        run.CloseEvent(OpenRequest, DateTimeOffset.UnixEpoch);
+        run.EnterTask(OpenRequest);
+        run.CloseTask(OpenRequest, DateTimeOffset.UnixEpoch);
 
         await FailAsync(CheckLine, requestPass: 1, linePass: 0);
 
@@ -100,11 +100,11 @@ public class ContinuationTests
 
     public static TheoryData<RecoveryEnd, string> Rejected => new()
     {
-        { Recovered(CheckLine, 1), "it gives 1 loop passes for an Event inside 2 loops" },
+        { Recovered(CheckLine, 1), "it gives 1 loop passes for a Task inside 2 loops" },
         { Recovered(CheckLine, 3, 0), "it names pass 3 of loop 'Each request', but requests has 3 items" },
         { Recovered(CheckLine, 1, 2), "it names pass 2 of loop 'Each line', but lines has 2 items" },
         { Recovered(CheckLine, -1, 0), "it names pass -1 of loop 'Each request'" },
-        { Recovered(Lines, 1), "it names an Event this Process doesn't have" },
+        { Recovered(Lines, 1), "it names a Task this Process doesn't have" },
     };
 
     [Theory]
@@ -117,14 +117,14 @@ public class ContinuationTests
         await run.EndAsync(RunEnd.Failure);
 
         Assert.Equal(NextStep.RunNextChild, run.StepFor(CheckLine));
-        Assert.Contains($"Warning [Reparo.recovery] Reparo's Continuation can't be followed: {reason} (case_id=1, activity_id={Review}, event_id={CheckLine}, loop_iteration=[1,0])", logged);
+        Assert.Contains($"Warning [Reparo.recovery] Reparo's Continuation can't be followed: {reason} (case_id=1, activity_id={Review}, task_id={CheckLine}, loop_iteration=[1,0])", logged);
         Assert.Contains("Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", logged);
     }
 
-    private static RecoveryEnd Recovered(string eventId, params int[] passes) =>
-        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd Recovered(string taskId, params int[] passes) =>
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>()));
 
-    private async Task FailAsync(string eventId, int requestPass, int? linePass = null)
+    private async Task FailAsync(string taskId, int requestPass, int? linePass = null)
     {
         run.EnterPass(Requests, requestPass);
         if (linePass is { } pass)
@@ -132,16 +132,16 @@ public class ContinuationTests
             run.EnterPass(Lines, pass);
         }
 
-        run.EnterEvent(
-            eventId,
+        run.EnterTask(
+            taskId,
             new VariableState("requests", typeof(List<string>), new List<string> { "104", "105", "106" }),
             new VariableState("request", typeof(string), "105"),
             new VariableState("lines", typeof(List<string>), new List<string> { "paper", "toner" }),
             new VariableState("line", typeof(string), "paper"));
-        await run.RecoveryOf(eventId, ElementMissing, application: null)!(default);
+        await run.RecoveryOf(taskId, ElementMissing, application: null)!(default);
     }
 
-    // Asks Run what to do next, as the blocks do: each block on the way up from the failed Event completes, until one
+    // Asks Run what to do next, as the blocks do: each block on the way up from the failed Task completes, until one
     // turns down towards the target.
     private List<string> WayToTheTarget(string failed, (string Id, int Arm)? picked = null)
     {
@@ -169,7 +169,7 @@ public class ContinuationTests
                 way.Add($"{block.Id} arm {step.Arm}");
             }
 
-            block = block.Arms[step.Arm].Blocks.Single(child => child.Id == step.TargetEventId || child.PathTo(step.TargetEventId!) is not null);
+            block = block.Arms[step.Arm].Blocks.Single(child => child.Id == step.TargetTaskId || child.PathTo(step.TargetTaskId!) is not null);
             step = StepFor(block);
         }
 

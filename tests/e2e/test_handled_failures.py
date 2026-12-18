@@ -23,7 +23,7 @@ def handled(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess
         ("RetryScope.xaml", {"RemainingBudget": 700}),
     ],
 )
-async def test_a_handler_in_the_event_resolves_a_failure_reparo_never_sees(
+async def test_a_handler_in_the_task_resolves_a_failure_reparo_never_sees(
     handled: RunProcess,
     robot_environment: Callable[..., None],
     entry: str,

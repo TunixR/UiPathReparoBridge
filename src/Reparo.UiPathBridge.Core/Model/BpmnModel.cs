@@ -60,7 +60,7 @@ internal static class BpmnModel
                     Shape.ForEach => ForEach(block, exits),
                     Shape.While => While(block, exits),
                     Shape.DoWhile => DoWhile(block, exits),
-                    Shape.Event => Task(block, exits),
+                    Shape.Task => Task(block, exits),
                     Shape.Break => Break(exits),
                     Shape.Continue => Continue(exits),
                 };

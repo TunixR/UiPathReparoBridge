@@ -25,7 +25,7 @@ from fake_reparo import (
 
 PROBE = Path(__file__).parent / "Probe"
 SCREENSHOT_SIZE = (8, 6)
-FAILED_EVENT = "Main-ReparoEvent_2"
+FAILED_TASK = "Main-ReparoTask_2"
 OUTCOME_LINE = "[Reparo.run] The run ended: "
 
 
@@ -127,10 +127,10 @@ async def dropping_after_the_payload(request: web.Request) -> web.StreamResponse
 @pytest.mark.parametrize(
     ("answer", "outcome", "success"),
     [
-        (Continue(FAILED_EVENT, []), "completed", True),
+        (Continue(FAILED_TASK, []), "completed", True),
         (Fail("The button is gone"), "recovery_failed", False),
-        (Continue("Main-ReparoEvent_9", []), "continuation_rejected", False),
-        (Continue(FAILED_EVENT, [0]), "continuation_rejected", False),
+        (Continue("Main-ReparoTask_9", []), "continuation_rejected", False),
+        (Continue(FAILED_TASK, [0]), "continuation_rejected", False),
     ],
 )
 async def test_reparo_gets_the_payload_once_and_the_result_once(
@@ -144,16 +144,22 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
     assert run.exit_code == (0 if success else 1)
     [payload] = reparo.payloads
     [logged] = payload["ui_log"]
-    assert (logged["event_id"], logged["action_type"], logged["ui_group"]) == ("1", "click", "Pending")
+    assert (logged["event_id"], logged["task_id"], logged["action_type"], logged["ui_group"]) == (
+        "1",
+        "Main-ReparoTask_1",
+        "click",
+        "Pending",
+    )
     assert (logged["previous_state"], logged["current_state"]) == ("Pending", "[Current state unavailable]")
-    assert (payload["errored_act"]["event_id"], payload["errored_act"]["action_type"]) == ("2", "click")
+    errored = payload["errored_act"]
+    assert (errored["event_id"], errored["task_id"], errored["action_type"]) == ("2", FAILED_TASK, "click")
     assert [report.body for report in reparo.reports] == [{"success": success}]
 
 
 async def test_reparo_sees_the_carried_variables_and_changes_them(
     probe_dll: Path,
 ) -> None:
-    answer = Continue(FAILED_EVENT, [], {"budget": 500, "rate": 1.2345678901234567890123})
+    answer = Continue(FAILED_TASK, [], {"budget": 500, "rate": 1.2345678901234567890123})
     async with FakeReparo([answer]) as reparo:
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
 
@@ -202,7 +208,7 @@ async def test_a_message_the_bridge_does_not_know_is_skipped(probe_dll: Path) ->
     script = [
         SendRaw({"type": "news"}),
         SendRaw("not JSON"),
-        Continue(FAILED_EVENT, []),
+        Continue(FAILED_TASK, []),
     ]
     async with FakeReparo(script) as reparo:
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
@@ -234,7 +240,7 @@ async def test_a_recovery_that_takes_too_long_is_aborted(
 async def test_without_a_deadline_only_silence_ends_a_recovery(
     probe_dll: Path,
 ) -> None:
-    script = [Silence(3), Continue(FAILED_EVENT, [])]
+    script = [Silence(3), Continue(FAILED_TASK, [])]
     async with FakeReparo(script, ping_interval=0.2) as reparo:
         run = await run_probe(
             probe_dll, reparo.url, reparo.robot_key, silence_timeout=1
@@ -298,7 +304,7 @@ async def test_reparo_sees_the_screen_and_gets_a_reply_to_each_action(
         Act("left_single", [0.5, 0.5]),
         Act("type", content="Señal ✓ 🚀\n"),
         Act("refuse"),
-        Continue(FAILED_EVENT, []),
+        Continue(FAILED_TASK, []),
     ]
     async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
@@ -320,7 +326,7 @@ async def test_reparo_sees_the_screen_and_gets_a_reply_to_each_action(
 async def test_a_lost_session_aborts_the_recovery_and_the_run_ends_locally(
     probe_dll: Path,
 ) -> None:
-    script = [Act("lose_session"), Continue(FAILED_EVENT, [])]
+    script = [Act("lose_session"), Continue(FAILED_TASK, [])]
     async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
 

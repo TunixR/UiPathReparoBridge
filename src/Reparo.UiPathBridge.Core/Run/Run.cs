@@ -13,11 +13,11 @@ public sealed class Run
     private readonly Action<TraceEventType, string> log;
     private readonly HashSet<string> notRecoverable = new();
     private readonly Dictionary<string, string> recoveryTasks = new();
-    private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
-    private readonly List<LoggedEvent> uiLog = new();
+    private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Task)> tasks;
+    private readonly List<TaskEvent> uiLog = new();
     private readonly Dictionary<string, int> runningPasses = new();
     private readonly Dictionary<(string Loop, string OuterPasses), int> highestPasses = new();
-    private EventPerformance performance = new(performed: null);
+    private TaskEvent? runningEvent;
     private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
     private RecoveryEnd? recovery;
@@ -32,7 +32,7 @@ public sealed class Run
         this.reparo = reparo;
         this.startModalities = startModalities;
         this.log = log;
-        events = process.Events.ToDictionary(block => block.Id, block => (ActivityOf(block), block));
+        tasks = process.Tasks.ToDictionary(block => block.Id, block => (ActivityOf(block), block));
     }
 
     public IReadOnlyDictionary<string, object?> ResumeVariables { get; private set; } = new Dictionary<string, object?>();
@@ -52,57 +52,63 @@ public sealed class Run
         }
     }
 
-    /// <summary>Starts a performance of an Event, to be told what the Event's UiPath UI activities do.</summary>
-    public EventPerformance EnterEvent(string eventId, params VariableState[] variables)
+    /// <summary>
+    /// Starts an Event of a Task, to be told what the Task's UiPath UI activities do. Returns null for a Task the Process
+    /// definition doesn't list.
+    /// </summary>
+    public TaskEvent? EnterTask(string taskId, params VariableState[] variables)
     {
-        performance = new(events.GetValueOrDefault(eventId).Event);
+        runningEvent = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task)) : null;
         variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
-        return performance;
+        return runningEvent;
     }
 
-    /// <summary>Adds the Event that ran to its end to the UI log. Throws when more than one of its UI actions succeeded.</summary>
-    public void CloseEvent(string eventId, DateTimeOffset at)
+    /// <summary>Adds the Event of the Task that ran to its end to the UI log. Throws when more than one of its UI actions succeeded.</summary>
+    public void CloseTask(string taskId, DateTimeOffset at)
     {
         // The definition doesn't look inside every UiPath activity, such as a Switch. And a Continuation that goes on
-        // elsewhere completes the failed Event without running it to its end.
-        if (resumePoint is not null || !events.TryGetValue(eventId, out var closed))
+        // elsewhere completes the failed Task without running it to its end.
+        if (resumePoint is not null || runningEvent is null || runningEvent.Task.Id != taskId)
         {
             return;
         }
 
-        if (performance.TwoActions is { } actions)
+        if (runningEvent.TwoActions is { } actions)
         {
-            throw new ProcessBugException($"Event '{closed.Event.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. An Event holds one UI action: give each its own Reparo Event.");
+            throw new ProcessBugException($"Task '{runningEvent.Task.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. A Task holds one UI action: give each its own Reparo Task.");
         }
 
-        uiLog.Add(new(closed.Activity, closed.Event, InPasses(closed.Event), performance.Logged, at));
+        // The UI log keeps the Event itself, which nothing changes once it closes: the UiTracker lets go of it as its Task
+        // ends, and StartOver reaches only the Event of a Task that hasn't closed.
+        runningEvent.Close(at);
+        uiLog.Add(runningEvent);
     }
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
     public void MissedUiPathActivity(Exception exception) =>
         log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={caseId})");
 
-    public Func<CancellationToken, Task>? RecoveryOf(string eventId, Failure failure, string? application)
+    public Func<CancellationToken, Task>? RecoveryOf(string taskId, Failure failure, string? application)
     {
-        if (reparo is null || !events.TryGetValue(eventId, out var failed))
+        if (reparo is null || runningEvent is not { } failed || failed.Task.Id != taskId)
         {
             return null;
         }
 
         var activity = failed.Activity;
-        if (RefusalOf(failure, activity, eventId) is { } refusal)
+        if (RefusalOf(failure, activity, taskId) is { } refusal)
         {
-            RecoveryLog(activity, eventId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
+            RecoveryLog(activity, taskId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
             return null;
         }
 
         // Only a UI failure gets past the refusals, and every UI failure has its error.
-        var errored = new ErroredActivity(activity, recoveryTasks.GetValueOrDefault(activity.Id, activity.Name), failed.Event, InPasses(failed.Event), performance.Attempt, application, failure.Error!);
+        var errored = new ErroredActivity(failed, recoveryTasks.GetValueOrDefault(activity.Id, activity.Name), application, failure.Error!);
         handedOver = true;
         return cancellation => RecoverAsync(reparo, errored, cancellation);
     }
 
-    // An Activity or Event says so each time it starts, since its expression may give another answer in another pass.
+    // An Activity or Task says so each time it starts, since its expression may give another answer in another pass.
     public void SetRecoverable(string blockId, bool recoverable)
     {
         if (recoverable)
@@ -155,7 +161,7 @@ public sealed class Run
         var jump = process.Blocks.FirstOrDefault(block => block.Id == blockId);
         if (jump is null || process.PathTo(blockId)!.Loops().LastOrDefault() is not { } loop)
         {
-            throw new ProcessBugException($"Reparo Break or Reparo Continue '{jump?.Name ?? blockId}' sits outside every Reparo For Each and Reparo While, or inside a Reparo Event.");
+            throw new ProcessBugException($"Reparo Break or Reparo Continue '{jump?.Name ?? blockId}' sits outside every Reparo For Each and Reparo While, or inside a Reparo Task.");
         }
 
         resumePoint = new(jump.Shape == Shape.Break ? ResumeKind.OutOfLoop : ResumeKind.NextPass, loop.Id, Array.Empty<int>(), Array.Empty<Enclosing>());
@@ -163,13 +169,13 @@ public sealed class Run
 
     /// <summary>
     /// What block <paramref name="blockId"/> does next. On the way to where a Continuation, Break or Continue goes on, a
-    /// block completes unless it holds the target Event in the passes running now, or is the loop a Break leaves or a
-    /// Continue goes on in. A block that holds the target Event enters the arm and pass that lead there, which wins over
+    /// block completes unless it holds the target Task in the passes running now, or is the loop a Break leaves or a
+    /// Continue goes on in. A block that holds the target Task enters the arm and pass that lead there, which wins over
     /// <paramref name="armPicked"/>, the arm its condition picks.
     /// </summary>
     public NextStep StepFor(string blockId, int? armPicked = null) => resumePoint is null ? NextStep.RunNextChild : resumePoint.Kind switch
     {
-        ResumeKind.AtEvent => StepTowards(blockId, armPicked),
+        ResumeKind.AtTask => StepTowards(blockId, armPicked),
         ResumeKind.ProcessEnd => NextStep.SkipRest,
         ResumeKind.OutOfLoop => StepOutOf(resumePoint.BlockId, blockId, NextStep.SkipRest),
         ResumeKind.NextPass => StepOutOf(resumePoint.BlockId, blockId, NextStep.NextPass),
@@ -220,7 +226,7 @@ public sealed class Run
             }
 
             resumePoint = null;
-            performance.StartOver();
+            runningEvent?.StartOver();
             return NextStep.RunFromStart;
         }
 
@@ -245,7 +251,7 @@ public sealed class Run
             path.Take(blocksAround).Loops().Select((loop, index) => runningPasses.TryGetValue(loop.Id, out var running) && running == passes[index]).All(same => same);
     }
 
-    // The Reparo Activity is the nearest Sequence: control flow may sit between it and the Event, never a Process.
+    // The Reparo Activity is the nearest Sequence: control flow may sit between it and the Task, never a Process.
     private BlockDefinition ActivityOf(BlockDefinition block) =>
         process.PathTo(block.Id)!.Last(enclosing => enclosing.Block.Shape == Shape.Sequence).Block;
 
@@ -281,26 +287,25 @@ public sealed class Run
         RecoveryEnding.SessionLost => Outcome.Local,
     };
 
-    private string? RefusalOf(Failure failure, BlockDefinition activity, string eventId) => failure.Kind switch
+    private string? RefusalOf(Failure failure, BlockDefinition activity, string taskId) => failure.Kind switch
     {
         FailureKind.ProcessBug => "it is a Process bug",
         FailureKind.InfrastructureFailure => "it is an Infrastructure failure",
         FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
-        FailureKind.UiFailure when notRecoverable.Contains(eventId) => "the Event is not recoverable",
+        FailureKind.UiFailure when notRecoverable.Contains(taskId) => "the Task is not recoverable",
         FailureKind.UiFailure when handedOver => "the run already had its one Recovery",
         FailureKind.UiFailure => null,
     };
 
-    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId)
+    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string taskId)
     {
-        var passes = string.Join(',', RunningPassesAround(eventId).Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
-        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={caseId}, activity_id={activity.Id}, event_id={eventId}, loop_iteration=[{passes}])");
+        var passes = string.Join(',', RunningPassesAround(taskId).Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
+        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={caseId}, activity_id={activity.Id}, task_id={taskId}, loop_iteration=[{passes}])");
     }
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
-        var eventId = errored.Event.Id;
-        var recoveryLog = RecoveryLog(errored.Activity, eventId);
+        var recoveryLog = RecoveryLog(errored.Event.Activity, errored.Event.Task.Id);
 
         recoveryLog(TraceEventType.Information, "UI failure handed to Reparo");
         Modalities? modalities = null;
@@ -351,15 +356,15 @@ public sealed class Run
         ResumeVariables = variables;
         resumePoint = target is null
             ? new(ResumeKind.ProcessEnd, process.Id, Array.Empty<int>(), Array.Empty<Enclosing>())
-            : new(ResumeKind.AtEvent, target.EventId, target.Passes, process.PathTo(target.EventId)!);
+            : new(ResumeKind.AtTask, target.TaskId, target.Passes, process.PathTo(target.TaskId)!);
         continued = true;
-        recoveryLog(TraceEventType.Information, target is null ? "Reparo finished the Process" : $"Reparo recovered the UI: the run goes on at Event '{events[target.EventId].Event.Name}{PassesText(target.Passes)}'");
+        recoveryLog(TraceEventType.Information, target is null ? "Reparo finished the Process" : $"Reparo recovered the UI: the run goes on at Task '{tasks[target.TaskId].Task.Name}{PassesText(target.Passes)}'");
     }
 
     // A While has no list to check a pass against, only the passes this run started.
-    private string? WhilePassRejection(EventPass target)
+    private string? WhilePassRejection(TaskPass target)
     {
-        var loops = process.PathTo(target.EventId)!.Loops().ToList();
+        var loops = process.PathTo(target.TaskId)!.Loops().ToList();
         for (var at = 0; at < loops.Count; at++)
         {
             var (loop, pass) = (loops[at], target.Passes[at]);
@@ -395,7 +400,7 @@ public sealed class Run
 
     private enum ResumeKind
     {
-        AtEvent,
+        AtTask,
         ProcessEnd,
         OutOfLoop,
         NextPass,
