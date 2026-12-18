@@ -20,6 +20,7 @@ can't use in red as you type it, and won't save until you fix it.
 | Connect attempts | `REPARO_CONNECT_ATTEMPTS` | `3` | How many times a run tries to reach Reparo before it gives up the Recovery |
 | Silence timeout (seconds) | `REPARO_SILENCE_TIMEOUT` | `120` | How long Reparo may stay silent during a Recovery before the run gives it up |
 | Recovery deadline (seconds) | `REPARO_RECOVERY_DEADLINE` | blank: no deadline | The longest a Recovery may take |
+| Eval agent id | `REPARO_EVAL_AGENT_ID` | blank: Recoveries | A GUI agent's id in Reparo, a UUID. Only to judge that agent. See [Eval mode](#eval-mode) |
 | Credential asset | `REPARO_ROBOT_KEY_ASSET` | blank | The Credential asset that holds the Robot key. See [The Robot key](#the-robot-key) |
 | Asset folder | `REPARO_ROBOT_KEY_ASSET_FOLDER` | blank: the job's folder | The Credential asset's Orchestrator folder, such as `Shared/Finance` |
 | Process model format | `REPARO_MODEL_FORMAT` | `xaml` | `xaml`, `bpmn` or `compact`. See [What Reparo reads of your workflow file](building-a-process.md#what-reparo-reads-of-your-workflow-file) |
@@ -50,6 +51,22 @@ Settings in plain text. Give the Bridge the key one of two ways:
 When a Credential asset is named but the Bridge can't read it, it doesn't fall back to `REPARO_ROBOT_KEY`: that's a
 bad setting. The Bridge holds the key only in memory and sends it only to Reparo. It isn't in any argument,
 property, UiPath variable or log record.
+
+## Eval mode
+
+Reparo's own evaluation uses eval mode to judge one GUI agent; a production Robot never does. With an eval agent id
+set, the run is in eval mode: every Recovery is run by that agent, and Reparo judges how it did. The Recovery acts on
+the screen and the run continues just as without it. Leave the field blank everywhere else.
+
+Reparo refuses an agent id it doesn't know, as it refuses a wrong Robot key. The failure then goes to your own
+handlers, and the log has an Error:
+
+```
+[Reparo.recovery] Reparo rejected the Robot key or the eval agent id (HTTP 403) (case_id=..., ...)
+```
+
+A project that targets .NET 6 can't tell a refused key or agent id from a server it can't reach. It tries again, up to
+the Connect attempts, and logs a Warning that it could not connect.
 
 ## A bad setting
 

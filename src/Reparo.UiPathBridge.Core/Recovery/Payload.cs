@@ -48,7 +48,7 @@ internal static class Payload
             },
             model,
             capabilities = new { modalities, ocr = false },
-            recovery_task = errored.Activity.Name,
+            recovery_task = errored.RecoveryTask,
         });
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);

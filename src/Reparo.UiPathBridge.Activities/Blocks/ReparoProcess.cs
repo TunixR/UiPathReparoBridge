@@ -11,16 +11,20 @@ namespace Reparo.UiPathBridge.Activities;
 public sealed class ReparoProcess : ReparoContainer
 {
     private readonly Variable<Settings?> settings = new();
+    private readonly Variable<IRecoveryClient?> client = new();
     private readonly CredentialAsset credentialAsset = new();
     private Activity? root;
 
     public Collection<Variable> Variables { get; } = new();
+
+    public Activity<string>? CaseId { get; set; }
 
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);
         root = metadata.Environment.Root;
         metadata.AddImplementationVariable(settings);
+        metadata.AddImplementationVariable(client);
         credentialAsset.Declare(metadata);
         metadata.AddDefaultExtensionProvider(() => new UiTracker());
     }
@@ -99,15 +103,34 @@ public sealed class ReparoProcess : ReparoContainer
 
     private void Start(NativeActivityContext context, Settings? read, IRecoveryClient? reparo)
     {
-        var runtime = context.GetExtension<IExecutorRuntime>();
-        var log = Log(runtime);
-        var job = runtime.RunningJobInformation;
-        var file = new WorkflowFile(job.ProjectDirectory, job.WorkflowFilePath);
-        var ids = new BlockIds(root!, file);
-        var typeMethod = read?.TypeMethod ?? TypeMethod.Keys;
-        var startModalities = context.GetExtension<StartModalities>() ?? (modalityLog => new Modalities(new VisionModality(typeMethod, modalityLog)));
-        var modelExport = new ModelExport(read?.ModelFormat ?? ModelFormat.Xaml, file);
-        var run = new Run(BlockTree.DefinitionOf(this, ids), modelExport, reparo, startModalities, log);
+        settings.Set(context, read);
+        client.Set(context, reparo);
+        if (CaseId is null)
+        {
+            Begin(context, null);
+        }
+        else
+        {
+            context.ScheduleActivity(CaseId, CaseIdGiven, CaseIdFaulted);
+        }
+    }
+
+    private void CaseIdGiven(NativeActivityContext context, ActivityInstance evaluation, string? caseId)
+    {
+        if (context.IsCancellationRequested)
+        {
+            return;
+        }
+
+        Begin(context, caseId);
+    }
+
+    private void CaseIdFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance evaluation) =>
+        NewRun(context, null).Run.EndAsync(RunEnd.Failure).GetAwaiter().GetResult();
+
+    private void Begin(NativeActivityContext context, string? caseId)
+    {
+        var (run, ids) = NewRun(context, caseId);
         var variables = new ProcessVariables(context, Variables);
         run.Start(variables.Read());
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids, variables));
@@ -117,6 +140,20 @@ public sealed class ReparoProcess : ReparoContainer
             context.GetExtension<ReadElementState>() ?? ElementState.Read,
             run.MissedUiPathActivity);
         base.Execute(context);
+    }
+
+    private (Run Run, BlockIds Ids) NewRun(NativeActivityContext context, string? caseId)
+    {
+        var runtime = context.GetExtension<IExecutorRuntime>();
+        var read = settings.Get(context);
+        var job = runtime.RunningJobInformation;
+        var file = new WorkflowFile(job.ProjectDirectory, job.WorkflowFilePath);
+        var ids = new BlockIds(root!, file);
+        var typeMethod = read?.TypeMethod ?? TypeMethod.Keys;
+        var startModalities = context.GetExtension<StartModalities>() ?? (modalityLog => new Modalities(new VisionModality(typeMethod, modalityLog)));
+        var modelExport = new ModelExport(read?.ModelFormat ?? ModelFormat.Xaml, file);
+        caseId = string.IsNullOrWhiteSpace(caseId) ? job.JobId.ToString() : caseId;
+        return (new Run(BlockTree.DefinitionOf(this, ids), caseId, modelExport, client.Get(context), startModalities, Log(runtime)), ids);
     }
 }
 

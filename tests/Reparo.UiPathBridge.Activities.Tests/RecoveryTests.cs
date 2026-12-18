@@ -42,7 +42,7 @@ public class RecoveryTests
 
         Assert.Equal(new[] { "open", "approve", "approve", "read" }, performed);
         reparo.Received(1).ReportAsync("recovery-1", true);
-        Assert.Equal("[Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", OutcomeLine());
+        Assert.Equal($"[Reparo.run] The run ended: completed after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class RecoveryTests
 
         Assert.Same(rejected, Assert.Throws<BusinessRuleException>(RunProcess));
         reparo.Received(1).ReportAsync("recovery-1", false);
-        Assert.Equal("[Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id=1)", OutcomeLine());
+        Assert.Equal($"[Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
 
     [Fact]
@@ -101,7 +101,27 @@ public class RecoveryTests
         Assert.Same(later, Assert.Throws<NodeNotFoundException>(RunProcess));
         reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
         reparo.Received(1).ReportAsync("recovery-1", false);
-        Assert.Equal("[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", OutcomeLine());
+        Assert.Equal($"[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
+    }
+
+    [Theory]
+    [InlineData("Approve the spending request", "Approve the spending request")]
+    [InlineData(" ", "Approve")]
+    public void ReparoGetsTheActivitysRecoveryTaskOrElseItsName(string task, string sent)
+    {
+        var payload = "";
+        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        {
+            payload = call.ArgAt<string>(0);
+            return NotRecovered;
+        });
+        var activity = (ReparoActivity)process.Body[0];
+        activity.DisplayName = "Approve";
+        activity.RecoveryTask = task;
+
+        Assert.Throws<NodeNotFoundException>(RunProcess);
+
+        Assert.Equal(sent, JsonDocument.Parse(payload).RootElement.GetProperty("recovery_task").GetString());
     }
 
     public static TheoryData<string> OptedOut => new() { "Activity", "Event" };

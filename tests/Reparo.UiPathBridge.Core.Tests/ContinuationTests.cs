@@ -13,7 +13,7 @@ public class ContinuationTests
     private readonly Run run;
 
     public ContinuationTests() =>
-        run = new(Definition, new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")), reparo, _ => new Modalities(), (level, message) => logged.Add($"{level} {message}"));
+        run = new(Definition, "1", new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")), reparo, _ => new Modalities(), (level, message) => logged.Add($"{level} {message}"));
 
     public static TheoryData<RecoveryEnd, string[]> Targets => new()
     {

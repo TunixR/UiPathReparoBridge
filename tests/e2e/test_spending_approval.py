@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from uuid import UUID
 from xml.etree import ElementTree
 
 import pytest
@@ -109,8 +110,9 @@ async def test_reparo_gets_the_chosen_model_and_the_ui_log_up_to_the_failure(
     [opened] = payload["ui_log"]
     closed = datetime.fromisoformat(opened.pop("timestamp"))
     assert started - timedelta(seconds=1) <= closed <= datetime.now(UTC)
+    job_key = UUID(opened.pop("case_id"))
+    assert job_key.int != 0
     assert opened == {
-        "case_id": "1",
         "activity_id": "Main-ReparoActivity_1",
         "activity_name": "Open the request",
         "event_id": "1",

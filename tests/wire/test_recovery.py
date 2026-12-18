@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -57,11 +58,14 @@ async def run_probe(
     connect_attempts: int = 3,
     silence_timeout: float = 120,
     deadline: float | None = None,
+    eval_agent_id: str | None = None,
 ) -> ProbeRun:
     limits = [str(connect_attempts), str(silence_timeout)]
     if deadline is not None:
         limits.append(str(deadline))
     settings = {"REPARO_BASE_URL": url, "REPARO_ROBOT_KEY": robot_key}
+    if eval_agent_id is not None:
+        settings["REPARO_EVAL_AGENT_ID"] = eval_agent_id
     probe = await asyncio.create_subprocess_exec(
         "dotnet",
         probe_dll,
@@ -335,3 +339,54 @@ async def test_a_lost_session_aborts_the_recovery_and_the_run_ends_locally(
     ]
     assert reparo.reports == []
     assert run.lines.count("Released") == 1
+
+
+async def test_an_eval_result_from_the_chosen_agent_continues_the_run(
+    probe_dll: Path,
+) -> None:
+    exception_id = str(uuid.uuid4())
+    eval_result = {
+        "type": "eval_result",
+        "content": {
+            "success": True,
+            "process_finished": False,
+            "continue_from_model_event_id": FAILED_EVENT,
+            "loop_iteration": [],
+            "variables": {},
+        },
+        "exception_id": exception_id,
+        "request_id": "r-1",
+    }
+    async with FakeReparo([SendRaw(eval_result)]) as reparo:
+        run = await run_probe(
+            probe_dll, reparo.url, reparo.robot_key, eval_agent_id=reparo.agent_id
+        )
+
+    assert run.outcome == "completed"
+    assert f"after Recovery {exception_id} " in next(
+        line for line in run.lines if OUTCOME_LINE in line
+    )
+    [payload] = reparo.payloads
+    assert payload["recovery_task"] == "Approve the request"
+
+
+async def test_an_unknown_agent_id_ends_the_run_local(probe_dll: Path) -> None:
+    async with FakeReparo([Continue(FAILED_EVENT, [])]) as reparo:
+        run = await run_probe(
+            probe_dll, reparo.url, reparo.robot_key, eval_agent_id=str(uuid.uuid4())
+        )
+
+    assert run.outcome == "local"
+    assert reparo.payloads == []
+
+
+async def test_an_eval_validation_error_ends_the_run_payload_rejected(
+    probe_dll: Path,
+) -> None:
+    script = [SendError("VALIDATION_ERROR", "recovery_task must be a non-empty string")]
+    async with FakeReparo(script) as reparo:
+        run = await run_probe(
+            probe_dll, reparo.url, reparo.robot_key, eval_agent_id=reparo.agent_id
+        )
+
+    assert run.outcome == "recovery_unavailable/payload_rejected"

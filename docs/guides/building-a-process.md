@@ -174,6 +174,22 @@ when the screen changes.
 | Reparo Activity | Open the request | Sequence 2 |
 | Reparo Event | Confirm the approval | Click the green button |
 
+## Case id
+
+Reparo tells one run's failures from another's by the run's case id. By default it's the job's Key, the id Orchestrator
+shows for the job. Every run has one, a run from Studio too.
+
+To use your own, such as an invoice number, set Reparo Process's **CaseId** to a String expression, such as
+`in_InvoiceId`. The Bridge evaluates it once, when the run starts. A blank result, or `Nothing`, gives the job's Key.
+If the expression throws, the run stops there: no block runs, and the exception leaves Reparo Process for your own
+handlers.
+
+## Recovery task
+
+Reparo Activity's **RecoveryTask** tells Reparo what the Activity must achieve, in words, such as "Approve the request
+on the open spending form". It is a String expression, evaluated each time the Activity starts. Blank: the Activity's
+name. It is experimental: today only [eval mode](install-and-settings.md#eval-mode) reads it, and it may change.
+
 ## Variables
 
 Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio, open Data Manager >

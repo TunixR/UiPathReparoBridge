@@ -160,6 +160,17 @@ public static class SettingsTable
         "a whole number of seconds, at least 1, or blank",
         text => text.Length == 0 ? (true, null) : Whole(text) is { } seconds ? (true, TimeSpan.FromSeconds(seconds)) : (false, null));
 
+    public static Setting<Guid?> EvalAgentId { get; } = new(
+        "REPARO_EVAL_AGENT_ID",
+        SettingSection.Connection,
+        "EvalAgentId",
+        "Eval agent id",
+        "Eval mode, only for Reparo's own evaluation: every Recovery is run by this GUI agent, to judge it. Blank: Reparo's own agents.",
+        SettingEditor.Text,
+        fallback: "",
+        "a UUID, or blank",
+        text => text.Length == 0 ? (true, null) : Guid.TryParse(text, out var agent) ? (true, agent) : (false, null));
+
     public static Setting<string?> RobotKeyAsset { get; } = new(
         "REPARO_ROBOT_KEY_ASSET",
         SettingSection.RobotKey,
@@ -202,7 +213,7 @@ public static class SettingsTable
 
     public static IReadOnlyList<Setting> Tab { get; } = new Setting[]
     {
-        BaseUrl, ConnectAttempts, SilenceTimeout, RecoveryDeadline, RobotKeyAsset, RobotKeyAssetFolder, ModelFormat, TypeMethod,
+        BaseUrl, ConnectAttempts, SilenceTimeout, RecoveryDeadline, EvalAgentId, RobotKeyAsset, RobotKeyAssetFolder, ModelFormat, TypeMethod,
     };
 
     private static int? Whole(string text) =>
