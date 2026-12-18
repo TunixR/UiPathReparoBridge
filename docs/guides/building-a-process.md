@@ -144,8 +144,8 @@ Reparo Task "Log in"                     Reparo Task "Enter the user name"
 Checks, such as Check App State, can go in the same Task as the action they belong to. So can UiPath
 activities that read from the application, such as Get Text.
 
-Each time a Task runs, Reparo is told one thing about that Event: its action, or else the last value it read. A
-Task where two different actions succeed is a Process bug. It fails as it ends, with this message:
+Reparo is told one thing about each Event of a Task: its action, or else the last value it read. A Task where
+two different actions succeed is a Process bug. It fails as it ends, with this message:
 
 ```
 Task 'Log in' did two UI actions, 'type_into' and then 'click'. A Task holds one UI action: give each its own Reparo Task.

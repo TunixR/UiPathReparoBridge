@@ -80,7 +80,7 @@ node id is its workflow file's stem and `IdRef`, such as `Main-ReparoTask_5`.
 body of their own, which a Sequence may group and a Try Catch or Retry Scope may wrap. It catches the UI failures that
 nothing inside it resolved, so Reparo sees the screen before any UiPath scope around it closes an
 application, and it continues the run after the Recovery.
-_Avoid_: Reparo Event (its name before contract version 3)
+_Avoid_: Reparo Event (its old name)
 
 **Reparo Subprocess**: The Reparo Task whose body is one Invoke Workflow File, the only way a
 Process runs another workflow file. Instrumented, the invoked file has its own Reparo Process, runs
