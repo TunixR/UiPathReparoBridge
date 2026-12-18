@@ -10,18 +10,27 @@ internal sealed class ScriptedReparo : IRecoveryClient
 
     public Exception? RecoveryThrows { get; set; }
 
+    public bool WaitsUntilEnded { get; set; }
+
+    public bool ReportHangs { get; set; }
+
     public Exception? ReportThrows { get; set; }
 
     public List<string> Payloads { get; } = new();
 
     public List<(string RecoveryId, bool Success)> Reports { get; } = new();
 
-    public Task<RecoveryEnd> RecoverAsync(string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
+    public Task<RecoveryEnd> RecoverAsync(string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken stopped, CancellationToken killed)
     {
         Payloads.Add(payload);
-        if (cancellation.IsCancellationRequested)
+        if (killed.IsCancellationRequested)
         {
-            return Task.FromCanceled<RecoveryEnd>(cancellation);
+            return Task.FromCanceled<RecoveryEnd>(killed);
+        }
+
+        if (WaitsUntilEnded)
+        {
+            return EndedAsync(stopped, killed);
         }
 
         if (Says is { } said)
@@ -32,9 +41,21 @@ internal sealed class ScriptedReparo : IRecoveryClient
         return RecoveryThrows is null ? Task.FromResult(Answer) : Task.FromException<RecoveryEnd>(RecoveryThrows);
     }
 
-    public Task ReportAsync(string recoveryId, bool success)
+    private static async Task<RecoveryEnd> EndedAsync(CancellationToken stopped, CancellationToken killed)
+    {
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(stopped, killed);
+        await Task.Delay(Timeout.Infinite, either.Token).ContinueWith(_ => { }, TaskScheduler.Default);
+        return new(killed.IsCancellationRequested ? RecoveryEnding.Killed : RecoveryEnding.Stopped);
+    }
+
+    public Task ReportAsync(string recoveryId, bool success, CancellationToken cancellation)
     {
         Reports.Add((recoveryId, success));
+        if (ReportHangs)
+        {
+            return Task.Delay(Timeout.Infinite, cancellation);
+        }
+
         return ReportThrows is null ? Task.CompletedTask : Task.FromException(ReportThrows);
     }
 }

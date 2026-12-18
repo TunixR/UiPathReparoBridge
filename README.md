@@ -27,6 +27,8 @@ there.
 - [Secrets](docs/guides/secrets.md): how to type a password Reparo never gets, and what leaves the machine
 - [The Robot machine](docs/guides/robot-machine.md): the session, elevated applications, typing, and what Reparo
   sees
+- [Orchestrator and logs](docs/guides/orchestrator-and-logs.md): Stop and Kill during a Recovery, what a job's logs
+  show, and the levels to run at
 
 ## Development
 

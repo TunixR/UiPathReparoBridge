@@ -40,7 +40,7 @@ public class UiLogTests
     private int passes;
 
     public UiLogTests() =>
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(call =>
         {
             payload = JsonDocument.Parse(call.ArgAt<string>(0)).RootElement;
             return new RecoveryEnd(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
@@ -145,7 +145,7 @@ public class UiLogTests
         var logged = TheEvent(fallback);
 
         Assert.Equal(("click", "Double", "Approve anyway"), (logged["action_type"], logged["input"], logged["ui_element_target"]));
-        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
+        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default, default);
     }
 
     public static TheoryData<string> ActivitiesThatMayHaveFailed => new() { "Modern action that failed", "Modern read that failed", "Classic action" };
@@ -296,7 +296,7 @@ public class UiLogTests
 
         Assert.Throws<ProcessBugException>(Run);
 
-        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default, default);
     }
 
     [Fact]

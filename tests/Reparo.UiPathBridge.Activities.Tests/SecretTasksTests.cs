@@ -25,7 +25,7 @@ public sealed class SecretTasksTests : IDisposable
     private string payload = "";
 
     public SecretTasksTests() =>
-        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default).ReturnsForAnyArgs(new RecoveryEnd(RecoveryEnding.Failed));
+        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default, default).ReturnsForAnyArgs(new RecoveryEnd(RecoveryEnding.Failed));
 
     public void Dispose() => Directory.Delete(project, recursive: true);
 

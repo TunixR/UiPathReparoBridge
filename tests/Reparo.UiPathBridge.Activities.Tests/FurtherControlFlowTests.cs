@@ -100,7 +100,7 @@ public class FurtherControlFlowTests
 
         Assert.Equal(new[] { "close the app", "start the app", "open 4", "approve 4", "close the app", "close" }, performed.SkipWhile(done => done != "approve 3").Skip(1));
         Assert.Equal(warns, logged.Contains(Overruled));
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class FurtherControlFlowTests
     }
 
     private void ReparoContinuesAt(string taskId, int[] passes, params (string Name, int Value)[] variables) =>
-        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default).ReturnsForAnyArgs(
+        reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default, default).ReturnsForAnyArgs(
             new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, variables.ToDictionary(
                 variable => variable.Name,
                 variable => JsonDocument.Parse(variable.Value.ToString(CultureInfo.InvariantCulture)).RootElement))));

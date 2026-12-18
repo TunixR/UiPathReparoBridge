@@ -41,7 +41,7 @@ public class RecoveryTests
         RunProcess();
 
         Assert.Equal(new[] { "open", "approve", "approve", "read" }, performed);
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
         Assert.Equal($"[Reparo.run] The run ended: completed after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
 
@@ -52,7 +52,7 @@ public class RecoveryTests
 
         Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
         Assert.Equal(new[] { "open", "approve" }, performed);
-        reparo.Received(1).ReportAsync("recovery-1", false);
+        reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class RecoveryTests
         RunProcess();
 
         Assert.Equal(new[] { "open", "approve" }, performed);
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class RecoveryTests
         process.Body.Add(card);
 
         Assert.Same(closing, Assert.Throws<IOException>(RunProcess));
-        reparo.Received(1).ReportAsync("recovery-1", false);
+        reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class RecoveryTests
         read = () => throw rejected;
 
         Assert.Same(rejected, Assert.Throws<BusinessRuleException>(RunProcess));
-        reparo.Received(1).ReportAsync("recovery-1", false);
+        reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());
         Assert.Equal($"[Reparo.run] The run ended: business_exception after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
 
@@ -99,8 +99,8 @@ public class RecoveryTests
         read = () => throw later;
 
         Assert.Same(later, Assert.Throws<NodeNotFoundException>(RunProcess));
-        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
-        reparo.Received(1).ReportAsync("recovery-1", false);
+        reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default, default);
+        reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());
         Assert.Equal($"[Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
 
@@ -110,7 +110,7 @@ public class RecoveryTests
     public void ReparoGetsTheActivitysRecoveryTaskOrElseItsName(string task, string sent)
     {
         var payload = "";
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(call =>
         {
             payload = call.ArgAt<string>(0);
             return NotRecovered;
@@ -141,7 +141,7 @@ public class RecoveryTests
         }
 
         Assert.Same(failure, Assert.Throws<NodeNotFoundException>(RunProcess));
-        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default, default);
     }
 
     [Fact]
@@ -151,19 +151,54 @@ public class RecoveryTests
         var failing = new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoTask { Body = new Do(() => throw bug) } } } } };
 
         Assert.Same(bug, Record.Exception(() => CompiledWorkflow.Run(failing, reparo: reparo, logged: logged)));
-        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default, default);
         Assert.Contains(logged, line => line.StartsWith("[Reparo.recovery] Not handed to Reparo: it is a Process bug", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void CancelingTheRunEndsTheWaitForReparo()
+    public void AKillDuringARecoveryEndsTheWaitAndTheRunWithoutRethrowing()
     {
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call => NeverAnswer(call.Arg<CancellationToken>()));
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(call => NeverAnswer(call.ArgAt<CancellationToken>(4)));
 
-        Run(new System.Activities.Statements.Parallel { CompletionCondition = true, Branches = { process, new Do(() => performed.Add("cancel")) } });
+        Run(Killed(process, when: Task.CompletedTask));
 
-        Assert.Equal(new[] { "open", "approve", "cancel" }, performed);
+        Assert.Equal(new[] { "open", "approve" }, performed);
+        reparo.DidNotReceiveWithAnyArgs().ReportAsync(default!, default, default);
+        Assert.Equal($"[Reparo.run] The run ended: killed (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
     }
+
+    [Fact]
+    public void AKillAfterDoneReportsThatTheRunFailed()
+    {
+        ReparoAnswers(Recovered("Main-ReparoTask_2"));
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.Body[1] = new ReparoActivity { Body = { new ReparoTask { Body = new Awaits(cancel => { reading.SetResult(); return Task.Delay(Timeout.Infinite, cancel); }) } } };
+
+        Run(Killed(process, when: reading.Task));
+
+        reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());
+        Assert.Equal($"[Reparo.run] The run ended: killed after Recovery recovery-1 (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
+    }
+
+    [Fact]
+    public void AStopDuringARecoveryHandsTheOriginalExceptionToTheAuthor()
+    {
+        var job = new WorkflowRuntime();
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(async call =>
+        {
+            job.Stop = true;
+            var stopped = call.ArgAt<CancellationToken>(3);
+            await Task.Delay(TimeSpan.FromSeconds(10), stopped).ContinueWith(_ => { }, TaskScheduler.Default);
+            return new RecoveryEnd(stopped.IsCancellationRequested ? RecoveryEnding.Stopped : RecoveryEnding.Unavailable);
+        });
+
+        Assert.Same(failure, Record.Exception(() => CompiledWorkflow.Run(process, idRefs: new() { [approve] = "ReparoTask_2" }, reparo: reparo, logged: logged, job: job)));
+        Assert.Equal($"[Reparo.run] The run ended: stopped (case_id={CompiledWorkflow.JobKey})", OutcomeLine());
+    }
+
+    // Workflow cancels the run as a Kill does once the other branch ends.
+    private static System.Activities.Statements.Parallel Killed(Activity run, Task when) =>
+        new() { CompletionCondition = true, Branches = { run, new Awaits(_ => when) } };
 
     private static async Task<RecoveryEnd> NeverAnswer(CancellationToken cancellation)
     {
@@ -178,9 +213,9 @@ public class RecoveryTests
     private static RecoveryEnd Recovered(string taskId) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(end);
+    private void ReparoAnswers(RecoveryEnd end) => reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(end);
 
-    private string OutcomeLine() => Assert.Single(logged, line => line.StartsWith("[Reparo.run]", StringComparison.Ordinal));
+    private string OutcomeLine() => Assert.Single(logged, line => line.StartsWith("[Reparo.run] The run ended", StringComparison.Ordinal));
 
     private void RunProcess() => Run(process);
 

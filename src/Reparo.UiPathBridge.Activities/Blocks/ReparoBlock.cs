@@ -111,10 +111,23 @@ public abstract class ReparoBlock : NativeActivity
     private protected virtual void Schedule(NativeActivityContext context, Activity child) =>
         context.ScheduleActivity(child, ChildEnded, ChildFaulted);
 
+    private protected virtual void Canceled(NativeActivityContext context)
+    {
+    }
+
     private protected void ChildEnded(NativeActivityContext context, ActivityInstance child)
     {
         // A failed body's Finally may outlast the Recovery.
-        if (!context.IsCancellationRequested && context.GetChildren().Count == 0)
+        if (context.GetChildren().Count > 0)
+        {
+            return;
+        }
+
+        if (context.IsCancellationRequested)
+        {
+            Canceled(context);
+        }
+        else
         {
             ScheduleNext(context, child.Activity);
         }

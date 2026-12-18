@@ -57,11 +57,12 @@ async def run_probe(
     connect_attempts: int = 3,
     silence_timeout: float = 120,
     deadline: float | None = None,
+    job: dict[str, str] | None = None,
 ) -> ProbeRun:
     limits = [str(connect_attempts), str(silence_timeout)]
     if deadline is not None:
         limits.append(str(deadline))
-    settings = {"REPARO_BASE_URL": url, "REPARO_ROBOT_KEY": robot_key}
+    settings = {"REPARO_BASE_URL": url, "REPARO_ROBOT_KEY": robot_key} | (job or {})
     probe = await asyncio.create_subprocess_exec(
         "dotnet",
         probe_dll,
@@ -144,22 +145,36 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
     assert run.exit_code == (0 if success else 1)
     [payload] = reparo.payloads
     [logged] = payload["ui_log"]
-    assert (logged["event_id"], logged["task_id"], logged["action_type"], logged["ui_group"]) == (
+    assert (
+        logged["event_id"],
+        logged["task_id"],
+        logged["action_type"],
+        logged["ui_group"],
+    ) == (
         "1",
         "Main-ReparoTask_1",
         "click",
         "Pending",
     )
-    assert (logged["previous_state"], logged["current_state"]) == ("Pending", "[Current state unavailable]")
+    assert (logged["previous_state"], logged["current_state"]) == (
+        "Pending",
+        "[Current state unavailable]",
+    )
     errored = payload["errored_act"]
-    assert (errored["event_id"], errored["task_id"], errored["action_type"]) == ("2", FAILED_TASK, "click")
+    assert (errored["event_id"], errored["task_id"], errored["action_type"]) == (
+        "2",
+        FAILED_TASK,
+        "click",
+    )
     assert [report.body for report in reparo.reports] == [{"success": success}]
 
 
 async def test_reparo_sees_the_carried_variables_and_changes_them(
     probe_dll: Path,
 ) -> None:
-    answer = Continue(FAILED_TASK, [], {"budget": 500, "rate": 1.2345678901234567890123})
+    answer = Continue(
+        FAILED_TASK, [], {"budget": 500, "rate": 1.2345678901234567890123}
+    )
     async with FakeReparo([answer]) as reparo:
         run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
 
@@ -250,6 +265,36 @@ async def test_without_a_deadline_only_silence_ends_a_recovery(
     assert reparo.aborts == []
 
 
+@pytest.mark.parametrize(
+    ("job", "code", "outcome"),
+    [
+        ({"PROBE_STOP_AFTER": "1"}, "JobStopped", "stopped"),
+        ({"PROBE_KILL_AFTER": "1"}, "JobKilled", "killed"),
+    ],
+)
+async def test_a_stop_or_a_kill_during_a_recovery_aborts_it(
+    probe_dll: Path, job: dict[str, str], code: str, outcome: str
+) -> None:
+    async with FakeReparo([Silence(30)], ping_interval=0.2) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key, job=job)
+
+    assert run.outcome == outcome
+    assert [abort["error_code"] for abort in reparo.aborts] == [code]
+    assert reparo.reports == []
+
+
+async def test_a_stop_before_reparo_has_the_failure_ends_the_recovery_without_connecting_again(
+    probe_dll: Path,
+) -> None:
+    async with serving(answering(503)) as server:
+        run = await run_probe(
+            probe_dll, server.url, "key", job={"PROBE_STOP_AFTER": "0.5"}
+        )
+
+    assert run.outcome == "stopped"
+    assert server.asked == ["/recovery/robot_exception/ws"]
+
+
 async def test_a_key_rejected_on_the_handshake_is_never_retried(
     probe_dll: Path,
 ) -> None:
@@ -321,6 +366,56 @@ async def test_reparo_sees_the_screen_and_gets_a_reply_to_each_action(
         {"content": "Señal ✓ 🚀\n"}
     ]
     assert run.lines.count("Released") == 1
+
+
+async def test_a_recovery_logs_its_milestones_at_information_and_its_steps_at_trace(
+    probe_dll: Path,
+) -> None:
+    script = [
+        Act("type", content="Over budget"),
+        Act("refuse"),
+        Continue(FAILED_TASK, []),
+    ]
+    async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
+
+    screenshot = (PROBE / "screenshot.jpg").stat().st_size
+    assert [
+        line.split(" (case_id=")[0] for line in run.lines if "[Reparo.recovery]" in line
+    ] == [
+        "Information [Reparo.recovery] UI failure handed to Reparo",
+        "Verbose [Reparo.recovery] Connecting to Reparo (attempt 1 of 3)",
+        "Information [Reparo.recovery] Connected to Reparo",
+        f"Verbose [Reparo.recovery] Observation sent: a screenshot of {screenshot} bytes",
+        "Verbose [Reparo.recovery] Recovery action type done, typed 11 characters",
+        f"Verbose [Reparo.recovery] Observation sent: a screenshot of {screenshot} bytes",
+        "Verbose [Reparo.recovery] Recovery action refuse refused",
+        "Information [Reparo.recovery] Reparo recovered the UI: the run goes on at Task 'Confirm the approval'",
+    ]
+
+
+async def test_the_bridge_never_logs_a_secret_typed_text_a_value_or_the_payload(
+    probe_dll: Path,
+) -> None:
+    typed = "typed-sentinel"
+    script = [
+        Act("type", content=typed),
+        Act("left_single", [0.5, 0.5]),
+        Continue(FAILED_TASK, []),
+    ]
+    async with FakeReparo(script, expected_size=SCREENSHOT_SIZE) as reparo:
+        run = await run_probe(probe_dll, reparo.url, reparo.robot_key)
+
+    [payload] = reparo.payloads
+    bridge_lines = [
+        line
+        for line in run.lines
+        if line.startswith(("Verbose ", "Information ", "Warning ", "Error "))
+    ]
+    never = [reparo.robot_key, typed, "1.2345678901234567890123", "Pending", '"ui_log"']
+    assert "ui_log" in payload
+    assert bridge_lines
+    assert [line for line in bridge_lines if any(text in line for text in never)] == []
 
 
 async def test_a_lost_session_aborts_the_recovery_and_the_run_ends_locally(

@@ -11,4 +11,6 @@ internal enum Outcome
     ContinuationRejected,
     ContinuationFailed,
     BusinessException,
+    Stopped,
+    Killed,
 }

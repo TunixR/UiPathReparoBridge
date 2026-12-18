@@ -102,7 +102,7 @@ public class ControlFlowTests
         RunProcess();
 
         Assert.Equal(UpToTheFailure.Concat(afterTheFailure), performed);
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -134,13 +134,13 @@ public class ControlFlowTests
     public void WhenReparoFinishesTheProcessInsideTheLoopsNoTaskRuns()
     {
         failsOnce = FailingCheck;
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(
             new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, null, Array.Empty<int>(), new Dictionary<string, JsonElement>())));
 
         RunProcess();
 
         Assert.Equal(UpToTheFailure, performed);
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class ControlFlowTests
     }
 
     private void ReparoContinuesAt(string taskId, params int[] passes) =>
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(
             new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>())));
 
     private void RunProcess() => CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: logged);

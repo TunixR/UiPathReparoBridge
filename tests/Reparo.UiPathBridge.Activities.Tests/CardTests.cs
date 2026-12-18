@@ -87,7 +87,7 @@ public class CardTests
         RunProcess();
 
         Assert.Equal(new[] { "close web", "close app", "start app" }.Concat(oncePassStarts), AfterTheFailure("approve 105").Take(3 + oncePassStarts.Length));
-        reparo.Received(1).ReportAsync("recovery-1", true);
+        reparo.Received(1).ReportAsync("recovery-1", true, Arg.Any<CancellationToken>());
     }
 
     private static ReparoForEach Each(string over, string item, Activity body) => new()
@@ -124,7 +124,7 @@ public class CardTests
     private IEnumerable<string> AfterTheFailure(string failing) => performed.SkipWhile(done => done != failing).Skip(1);
 
     private void ReparoContinuesAt(string taskId, int[] passes) =>
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(
             new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>())));
 
     private void RunProcess() => CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo);

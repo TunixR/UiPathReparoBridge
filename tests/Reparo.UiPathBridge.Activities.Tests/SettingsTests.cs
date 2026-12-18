@@ -55,7 +55,7 @@ public class SettingsTests
         Assert.Equal(new Uri("https://reparo.example/"), baseUrl);
         Assert.Equal("asset-key", new NetworkCredential(string.Empty, robotKey).Password);
         Assert.DoesNotContain(logged, line => line.Contains("asset-key", StringComparison.Ordinal));
-        settings.Reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default);
+        settings.Reparo.ReceivedWithAnyArgs(1).RecoverAsync(default!, default!, default!, default, default);
     }
 
     [Fact]
