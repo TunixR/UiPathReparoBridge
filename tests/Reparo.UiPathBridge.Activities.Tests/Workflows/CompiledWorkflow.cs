@@ -27,7 +27,8 @@ internal sealed class CompiledWorkflow : Activity
         ReadElementState? states = null,
         TimeSpan? stateReadLimit = null,
         string project = @"C:\project",
-        ProjectSettings? settings = null)
+        ProjectSettings? settings = null,
+        WorkflowRuntime? job = null)
     {
         var runtime = Substitute.For<IExecutorRuntime>();
         runtime.When(robot => robot.LogMessage(Arg.Any<LogMessage>())).Do(call => logged?.Add(call.Arg<LogMessage>().Message));
@@ -43,6 +44,7 @@ internal sealed class CompiledWorkflow : Activity
         };
         settings.Give(runtime, invoker.Extensions);
 
+        invoker.Extensions.Add(job ?? new WorkflowRuntime());
         invoker.Extensions.Add((StartModalities)(_ => new Modalities()));
         invoker.Extensions.Add((ForegroundApplication)(() => foreground));
         if (states is not null)

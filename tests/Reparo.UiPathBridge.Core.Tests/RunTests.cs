@@ -25,6 +25,10 @@ public class RunTests
     private readonly ScriptedReparo reparo = new();
     private readonly FakeModality vision = new();
     private readonly List<string> logged = new();
+    private volatile bool jobStopping;
+
+    // What a job's logs show at the UiPath Robot's default level.
+    private IEnumerable<string> ShownAtInformation => logged.Where(line => !line.StartsWith("Verbose ", StringComparison.Ordinal));
 
     [Fact]
     public async Task TheFailedTaskRunsAgainWhenReparoNamesIt()
@@ -82,6 +86,8 @@ public class RunTests
         { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/payload_rejected (case_id=1)", null },
         { new(RecoveryEnding.TimedOut), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/timeout (case_id=1)", null },
         { new(RecoveryEnding.SessionLost), RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
+        { null, RunEnd.Killed, "Error [Reparo.run] The run ended: killed (case_id=1)", null },
+        { Recovered(Failed), RunEnd.Killed, "Error [Reparo.run] The run ended: killed after Recovery recovery-1 (case_id=1)", false },
     };
 
     [Theory]
@@ -98,8 +104,24 @@ public class RunTests
 
         await run.EndAsync(end);
 
-        Assert.Equal(outcomeLine, Assert.Single(logged, line => line.Contains("[Reparo.run]", StringComparison.Ordinal)));
+        Assert.Equal(outcomeLine, Assert.Single(ShownAtInformation, line => line.Contains("[Reparo.run]", StringComparison.Ordinal)));
         Assert.Equal(reportedSuccess is { } success ? new[] { ("recovery-1", success) } : Array.Empty<(string, bool)>(), reparo.Reports);
+    }
+
+    [Fact]
+    public async Task AKilledRunGivesUpReportingAfterTwoSeconds()
+    {
+        reparo.Answer = Recovered(Failed);
+        var run = NewRun();
+        run.EnterTask(Failed);
+        await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
+        reparo.ReportHangs = true;
+
+        var took = Stopwatch.StartNew();
+        await run.EndAsync(RunEnd.Killed).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.InRange(took.Elapsed, TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(3));
+        Assert.Equal("Warning [Reparo.report] report_result for Recovery recovery-1 failed: TaskCanceledException (case_id=1)", logged.Last());
     }
 
     [Fact]
@@ -181,7 +203,7 @@ public class RunTests
         run.EnterTask(Failed);
 
         Assert.Null(run.RecoveryOf(Failed, new Failure(kind), application: null));
-        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
+        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, ShownAtInformation);
     }
 
     public static TheoryData<bool, bool, string> NotRecoverable => new()
@@ -200,7 +222,70 @@ public class RunTests
         run.SetRecoverable(Failed, failedTask);
 
         Assert.Null(run.RecoveryOf(Failed, ElementMissing, application: null));
-        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
+        Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, ShownAtInformation);
+    }
+
+    [Fact]
+    public void AUiFailureWhileTheJobIsStoppingIsNeverHandedOver()
+    {
+        jobStopping = true;
+        var run = NewRun();
+        run.EnterTask(Failed);
+
+        Assert.Null(run.RecoveryOf(Failed, ElementMissing, application: null));
+        Assert.Equal($"Information [Reparo.recovery] Not handed to Reparo: the job is stopping {Where}", logged.Last());
+    }
+
+    [Fact]
+    public async Task AStopDuringARecoveryEndsItAndTheRunEndsStopped()
+    {
+        reparo.WaitsUntilEnded = true;
+        var run = NewRun();
+        run.EnterTask(Failed);
+
+        var recovering = run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
+        jobStopping = true;
+        await recovering.WaitAsync(TimeSpan.FromSeconds(5));
+        await run.EndAsync(RunEnd.Failure);
+
+        Assert.Equal(NextStep.RunNextChild, run.StepFor(Failed));
+        Assert.Equal("Error [Reparo.run] The run ended: stopped (case_id=1)", logged.Last());
+    }
+
+    [Fact]
+    public void AnActivityEnteredIsLoggedAtInformationInItsPasses()
+    {
+        var run = new Run(ReviewProcess.Definition, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
+        run.EnterPass(ReviewProcess.Requests, 2);
+
+        run.EnterActivity(ReviewProcess.Review);
+
+        Assert.Equal("Information [Reparo.run] Activity 'Review the request' entered (case_id=1, activity_id=Main-ReparoActivity_2, loop_iteration=[2])", Assert.Single(logged));
+    }
+
+    public static TheoryData<string?, bool, string> EventEnds => new()
+    {
+        { "Over budget", false, "type_into on 'Reason', input of 11 characters" },
+        { "Over budget", true, "type_into on 'Reason', input masked" },
+        { null, false, "no UI action" },
+    };
+
+    [Theory]
+    [MemberData(nameof(EventEnds))]
+    public void AnEventIsLoggedAtTraceAsItStartsAndEndsWithItsInputOnlyByLength(string? typed, bool secret, string ending)
+    {
+        var process = Blocks.Sequence("Main-ReparoProcess_1", "Approve a spending request", Blocks.Sequence("Main-ReparoActivity_1", "Approve the request", Blocks.Task(First, "Write the reason", secret)));
+        var run = new Run(process, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
+        var taskEvent = run.EnterTask(First)!;
+        if (typed is not null)
+        {
+            taskEvent.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'") with { Properties = new() { ["Text"] = typed } }, typed, typed, "Spending requests", At);
+        }
+
+        run.CloseTask(First, At);
+
+        const string Ids = $"(case_id=1, activity_id=Main-ReparoActivity_1, task_id={First}, loop_iteration=[])";
+        Assert.Equal(new[] { $"Verbose [Reparo.run] Event of Task 'Write the reason' started {Ids}", $"Verbose [Reparo.run] Event of Task 'Write the reason' ended: {ending} {Ids}" }, logged);
     }
 
     [Fact]
@@ -257,7 +342,7 @@ public class RunTests
                 "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
                 $"Warning [Reparo.report] report_result for Recovery recovery-1 failed: {failure.GetType().Name} (case_id=1)",
             },
-            logged.Skip(2));
+            ShownAtInformation.Skip(2));
     }
 
     [Fact]
@@ -311,7 +396,7 @@ public class RunTests
                 "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
                 "Information [Reparo.report] report_result sent for Recovery recovery-1: success true (case_id=1)",
             },
-            logged);
+            ShownAtInformation);
     }
 
     [Fact]
@@ -542,5 +627,5 @@ public class RunTests
     private static RecoveryEnd Recovered(string? taskId, params int[] passes) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>()));
 
-    private Run NewRun() => new(Process, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
+    private Run NewRun() => new(Process, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"), () => jobStopping);
 }

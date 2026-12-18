@@ -65,7 +65,7 @@ public class VariablesTests
     }
 
     private void ReparoReturns(string variables) =>
-        reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(call =>
+        reparo.RecoverAsync(default!, default!, default!, default, default).ReturnsForAnyArgs(call =>
         {
             sent = JsonDocument.Parse(call.Arg<string>()).RootElement.GetProperty("variables");
             var returned = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(variables)!;

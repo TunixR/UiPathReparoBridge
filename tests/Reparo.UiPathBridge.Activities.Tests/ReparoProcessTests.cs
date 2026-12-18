@@ -24,6 +24,17 @@ public class ReparoProcessTests
     }
 
     [Fact]
+    public void EachActivityItEntersIsLogged()
+    {
+        var logged = new List<string>();
+        var process = new ReparoProcess { Body = { new ReparoActivity { DisplayName = "Open the request", Body = { TaskThat(() => { }) } } } };
+
+        CompiledWorkflow.Run(process, logged: logged);
+
+        Assert.Contains(logged, line => line.StartsWith($"[Reparo.run] Activity 'Open the request' entered (case_id={CompiledWorkflow.JobKey}, activity_id=", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AnExceptionThatIsNoUiFailureNeverGoesToReparoAndEndsTheRun()
     {
         var thrown = new InvalidOperationException();
@@ -42,7 +53,7 @@ public class ReparoProcessTests
 
         Assert.Same(thrown, escaped);
         Assert.False(laterTaskRan);
-        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default);
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default, default);
     }
 
     [Fact]

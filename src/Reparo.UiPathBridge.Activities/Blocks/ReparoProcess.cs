@@ -60,6 +60,13 @@ public sealed class ReparoProcess : ReparoContainer
         CurrentRun.Of(context).Run.EndAsync(end).GetAwaiter().GetResult();
     }
 
+    // The run ends as Cancel returns, and the UiPath Robot may end the Executor right after, so Reparo hears first.
+    private protected override void Canceled(NativeActivityContext context)
+    {
+        CurrentRun.Of(context).Run.EndAsync(RunEnd.Killed).GetAwaiter().GetResult();
+        context.MarkCanceled();
+    }
+
     // A variable set after the UiPath Robot started is only in the registry.
     private static string? ReadVariable(string name) =>
         Environment.GetEnvironmentVariable(name)
@@ -152,7 +159,7 @@ public sealed class ReparoProcess : ReparoContainer
         var modelExport = new ModelExport(read?.ModelFormat ?? ModelFormat.Xaml, file);
         var given = caseId.Get(context);
         var id = string.IsNullOrWhiteSpace(given) ? job.JobId.ToString() : given;
-        return (new Run(BlockTree.DefinitionOf(this, ids), id, modelExport, reparo, startModalities, Log(runtime)), ids);
+        return (new Run(BlockTree.DefinitionOf(this, ids), id, modelExport, reparo, startModalities, Log(runtime), ShouldStop.Of(context)), ids);
     }
 }
 

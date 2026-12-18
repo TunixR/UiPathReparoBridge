@@ -9,4 +9,6 @@ public enum RecoveryEnding
     PayloadRejected,
     TimedOut,
     SessionLost,
+    Stopped,
+    Killed,
 }

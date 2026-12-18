@@ -5,12 +5,16 @@ namespace Reparo.UiPathBridge.Core;
 
 public sealed class Run
 {
+    private static readonly TimeSpan StopPoll = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan KillReportLimit = TimeSpan.FromSeconds(2);
+
     private readonly BlockDefinition process;
     private readonly string caseId;
     private readonly ModelExport modelExport;
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
+    private readonly JobStopping jobStopping;
     private readonly HashSet<string> notRecoverable = new();
     private readonly Dictionary<string, string> recoveryTasks = new();
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Task)> tasks;
@@ -24,7 +28,7 @@ public sealed class Run
     private ResumePoint? resumePoint;
     private bool continued;
 
-    public Run(BlockDefinition process, string caseId, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
+    public Run(BlockDefinition process, string caseId, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log, JobStopping? jobStopping = null)
     {
         this.process = process;
         this.caseId = caseId;
@@ -32,6 +36,7 @@ public sealed class Run
         this.reparo = reparo;
         this.startModalities = startModalities;
         this.log = log;
+        this.jobStopping = jobStopping ?? (() => false);
         tasks = process.Tasks.ToDictionary(block => block.Id, block => (ActivityOf(block), block));
     }
 
@@ -52,6 +57,15 @@ public sealed class Run
         }
     }
 
+    /// <summary>Says in the log that an Activity starts, in the loop passes running now.</summary>
+    public void EnterActivity(string activityId)
+    {
+        if (process.Blocks.FirstOrDefault(block => block.Id == activityId) is { } activity)
+        {
+            log(TraceEventType.Information, $"[Reparo.run] Activity '{activity.Name}' entered (case_id={caseId}, activity_id={activityId}, loop_iteration=[{PassesField(activityId)}])");
+        }
+    }
+
     /// <summary>
     /// Starts an Event of a Task, to be told what the Task's UiPath UI activities do. Returns null for a Task the Process
     /// definition doesn't list.
@@ -60,6 +74,11 @@ public sealed class Run
     {
         runningEvent = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task)) : null;
         variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
+        if (runningEvent is not null)
+        {
+            EventLog(runningEvent)(UiPathLevel.Trace, $"Event of Task '{runningEvent.Task.Name}' started");
+        }
+
         return runningEvent;
     }
 
@@ -82,6 +101,7 @@ public sealed class Run
         // ends, and StartOver reaches only the Event of a Task that hasn't closed.
         runningEvent.Close(at);
         uiLog.Add(runningEvent);
+        EventLog(runningEvent)(UiPathLevel.Trace, $"Event of Task '{runningEvent.Task.Name}' ended: {ActionText(runningEvent.Logged)}");
     }
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
@@ -146,7 +166,7 @@ public sealed class Run
         }
 
         runningPasses[loopId] = pass;
-        var started = (loopId, PassesKey(RunningPassesAround(loopId)));
+        var started = (loopId, PassesField(loopId));
         highestPasses[started] = Math.Max(pass, highestPasses.GetValueOrDefault(started, pass));
     }
 
@@ -193,9 +213,11 @@ public sealed class Run
         }
 
         var success = outcome == Outcome.Completed;
+        // The UiPath Robot ends the Executor a few seconds after a Kill, whether or not the run finished.
+        using var killWindow = new CancellationTokenSource(end == RunEnd.Killed ? KillReportLimit : Timeout.InfiniteTimeSpan);
         try
         {
-            await reparo.ReportAsync(recoveryId, success).ConfigureAwait(false);
+            await reparo.ReportAsync(recoveryId, success, killWindow.Token).ConfigureAwait(false);
             log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={caseId})");
         }
         catch (Exception exception)
@@ -266,12 +288,15 @@ public sealed class Run
         Outcome.ContinuationRejected => "continuation_rejected",
         Outcome.ContinuationFailed => "continuation_failed",
         Outcome.BusinessException => "business_exception",
+        Outcome.Stopped => "stopped",
+        Outcome.Killed => "killed",
     };
 
     private Outcome OutcomeOf(RunEnd end) => end switch
     {
         RunEnd.ReachedEnd => Outcome.Completed,
         RunEnd.BusinessException => Outcome.BusinessException,
+        RunEnd.Killed => Outcome.Killed,
         RunEnd.Failure when continued => Outcome.ContinuationFailed,
         RunEnd.Failure => recovery is null ? Outcome.Local : FailedAfter(recovery.Ending),
     };
@@ -285,6 +310,8 @@ public sealed class Run
         RecoveryEnding.PayloadRejected => Outcome.PayloadRejected,
         RecoveryEnding.TimedOut => Outcome.RecoveryTimedOut,
         RecoveryEnding.SessionLost => Outcome.Local,
+        RecoveryEnding.Stopped => Outcome.Stopped,
+        RecoveryEnding.Killed => Outcome.Killed,
     };
 
     private string? RefusalOf(Failure failure, BlockDefinition activity, string taskId) => failure.Kind switch
@@ -294,14 +321,28 @@ public sealed class Run
         FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
         FailureKind.UiFailure when notRecoverable.Contains(taskId) => "the Task is not recoverable",
         FailureKind.UiFailure when handedOver => "the run already had its one Recovery",
+        FailureKind.UiFailure when jobStopping() => "the job is stopping",
         FailureKind.UiFailure => null,
     };
 
-    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string taskId)
+    private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string taskId) => TaskLog("recovery", activity, taskId);
+
+    private Action<TraceEventType, string> EventLog(TaskEvent taskEvent) => TaskLog("run", taskEvent.Activity, taskEvent.Task.Id);
+
+    private Action<TraceEventType, string> TaskLog(string tag, BlockDefinition activity, string taskId)
     {
-        var passes = string.Join(',', RunningPassesAround(taskId).Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
-        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={caseId}, activity_id={activity.Id}, task_id={taskId}, loop_iteration=[{passes}])");
+        var passes = PassesField(taskId);
+        return (level, message) => log(level, $"[Reparo.{tag}] {message} (case_id={caseId}, activity_id={activity.Id}, task_id={taskId}, loop_iteration=[{passes}])");
     }
+
+    // What an Event typed is never logged, only how long it is.
+    private static string ActionText(LoggedUiPathActivity? logged) => logged switch
+    {
+        null => "no UI action",
+        { Input: null } => $"{logged.ActionType} on {logged.Target}",
+        { Input.Text: UiPathActivities.Masked } => $"{logged.ActionType} on {logged.Target}, input masked",
+        _ => $"{logged.ActionType} on {logged.Target}, input of {logged.Input.Text.Length} characters",
+    };
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
@@ -314,7 +355,18 @@ public sealed class Run
             modalities = startModalities(recoveryLog);
             var variables = variablesAtEventStart.Sent;
             var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, caseId, modalities.Names);
-            recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
+            using var stopped = new CancellationTokenSource();
+            using var recovering = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            var watching = WatchForStopAsync(stopped, recovering.Token);
+            try
+            {
+                recovery = await client.RecoverAsync(payload, modalities, recoveryLog, stopped.Token, cancellation).ConfigureAwait(false);
+            }
+            finally
+            {
+                recovering.Cancel();
+                await watching.ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -340,6 +392,22 @@ public sealed class Run
         else if (recovery.Ending == RecoveryEnding.Failed)
         {
             recoveryLog(TraceEventType.Warning, "Reparo did not recover the UI");
+        }
+    }
+
+    private async Task WatchForStopAsync(CancellationTokenSource stopped, CancellationToken recovering)
+    {
+        try
+        {
+            while (!jobStopping())
+            {
+                await Task.Delay(StopPoll, recovering).ConfigureAwait(false);
+            }
+
+            stopped.Cancel();
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
@@ -389,6 +457,8 @@ public sealed class Run
     }
 
     private static string PassesKey(IEnumerable<int> passes) => string.Join(',', passes.Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
+
+    private string PassesField(string blockId) => PassesKey(RunningPassesAround(blockId));
 
     private string InPasses(BlockDefinition block) => block.Name + PassesText(RunningPassesAround(block.Id));
 
