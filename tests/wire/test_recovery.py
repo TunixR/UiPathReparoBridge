@@ -144,9 +144,15 @@ async def test_reparo_gets_the_payload_once_and_the_result_once(
     assert run.exit_code == (0 if success else 1)
     [payload] = reparo.payloads
     [logged] = payload["ui_log"]
-    assert (logged["event_id"], logged["action_type"], logged["ui_group"]) == ("1", "click", "Pending")
+    assert (logged["event_id"], logged["task_id"], logged["action_type"], logged["ui_group"]) == (
+        "1",
+        "Main-ReparoTask_1",
+        "click",
+        "Pending",
+    )
     assert (logged["previous_state"], logged["current_state"]) == ("Pending", "[Current state unavailable]")
-    assert (payload["errored_act"]["event_id"], payload["errored_act"]["action_type"]) == ("2", "click")
+    errored = payload["errored_act"]
+    assert (errored["event_id"], errored["task_id"], errored["action_type"]) == ("2", FAILED_TASK, "click")
     assert [report.body for report in reparo.reports] == [{"success": success}]
 
 

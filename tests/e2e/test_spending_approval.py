@@ -117,7 +117,7 @@ async def test_reparo_gets_the_chosen_model_and_the_ui_log_up_to_the_failure(
         "activity_name": "Open the request",
         "event_id": "1",
         "event_name": "Open request 104",
-        "model_event_id": "Main-ReparoTask_1",
+        "task_id": "Main-ReparoTask_1",
         "action_type": "click",
         "application": WINDOW,
         "input": None,

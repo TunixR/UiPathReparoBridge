@@ -13,7 +13,7 @@ there.
 
 - A Windows project in Studio, on .NET 6, 8 or 10, with XAML workflow files
 - One monitor on the machine that runs it
-- A Reparo server that speaks robot contract version 2
+- A Reparo server that speaks robot contract version 3
 
 ## Guide
 

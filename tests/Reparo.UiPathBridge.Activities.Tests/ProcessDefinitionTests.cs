@@ -25,7 +25,7 @@ public class ProcessDefinitionTests
 
         var failed = payload.GetProperty("errored_act");
         Assert.Equal("Framework_x002F_Process-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
-        Assert.Equal("Framework_x002F_Process-ReparoTask_5", failed.GetProperty("model_event_id").GetString());
+        Assert.Equal("Framework_x002F_Process-ReparoTask_5", failed.GetProperty("task_id").GetString());
         Assert.Equal(new[] { "Framework_x002F_Process-ReparoTask_5" }, TasksIn(payload, "id"));
     }
 

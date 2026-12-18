@@ -60,7 +60,7 @@ public class UiLogTests
         Assert.InRange(at, started, DateTime.UtcNow);
         Assert.Equal(
             ("Main-ReparoTask_1", "type_into", "Spending requests", "Over budget", "'Reason'", "Decision"),
-            (logged["model_event_id"], logged["action_type"], logged["application"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
+            (logged["task_id"], logged["action_type"], logged["application"], logged["input"], logged["ui_element_target"], logged["ui_group"]));
         var errored = payload.GetProperty("errored_act");
         Assert.Equal(
             ("2", "type_into", "The Robot", "Spending requests"),

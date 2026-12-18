@@ -249,13 +249,13 @@ public class RunTests
         await NewRun().RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
-        Assert.Equal(2, payload.GetProperty("contract_version").GetInt32());
-        Assert.Equal("Approve a spending request", payload.GetProperty("task_name").GetString());
+        Assert.Equal(3, payload.GetProperty("contract_version").GetInt32());
+        Assert.Equal("Approve a spending request", payload.GetProperty("process_name").GetString());
         Assert.Equal("Approve the request", payload.GetProperty("recovery_task").GetString());
         var failed = payload.GetProperty("errored_act");
         Assert.Equal("Main-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
         Assert.Equal("Confirm the approval", failed.GetProperty("event_name").GetString());
-        Assert.Equal(Failed, failed.GetProperty("model_event_id").GetString());
+        Assert.Equal(Failed, failed.GetProperty("task_id").GetString());
         var capabilities = payload.GetProperty("capabilities");
         Assert.Equal(new[] { "vision" }, capabilities.GetProperty("modalities").EnumerateArray().Select(modality => modality.GetString()));
         Assert.False(capabilities.GetProperty("ocr").GetBoolean());
@@ -314,7 +314,7 @@ public class RunTests
                 ["activity_name"] = "Approve the request",
                 ["event_id"] = "1",
                 ["event_name"] = "Write the reason",
-                ["model_event_id"] = "Main-ReparoTask_1",
+                ["task_id"] = "Main-ReparoTask_1",
                 ["action_type"] = "type_into",
                 ["application"] = "Spending requests",
                 ["input"] = "Over budget",

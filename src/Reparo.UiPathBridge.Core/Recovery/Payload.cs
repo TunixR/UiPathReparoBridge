@@ -10,8 +10,8 @@ internal static class Payload
     public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<TaskEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
         JsonSerializer.Serialize(new
         {
-            contract_version = 2,
-            task_name = process.Name,
+            contract_version = 3,
+            process_name = process.Name,
             platform = "uipath",
             os = "Windows",
             variables,
@@ -22,7 +22,7 @@ internal static class Payload
                 activity_name = taskEvent.Activity.Name,
                 event_id = Number(index + 1),
                 event_name = taskEvent.Name,
-                model_event_id = taskEvent.Task.Id,
+                task_id = taskEvent.Task.Id,
                 action_type = taskEvent.Logged?.ActionType ?? NoUiActivity,
                 application = taskEvent.Logged?.Application,
                 input = taskEvent.Logged?.Input?.Text,
@@ -39,7 +39,7 @@ internal static class Payload
                 activity_name = errored.Activity.Name,
                 event_id = Number(uiLog.Count + 1),
                 event_name = errored.EventName,
-                model_event_id = errored.Task.Id,
+                task_id = errored.Task.Id,
                 action_type = errored.Attempt?.ActionType ?? NoUiActivity,
                 application = errored.Application,
                 input = errored.Attempt?.Input?.Text,
