@@ -188,7 +188,7 @@ handlers.
 
 Reparo Activity's **RecoveryTask** tells Reparo what the Activity must achieve, in words, such as "Approve the request
 on the open spending form". It is a String expression, evaluated each time the Activity starts. Blank: the Activity's
-name. It is experimental: today only [eval mode](install-and-settings.md#eval-mode) reads it, and it may change.
+name. It is experimental: Reparo doesn't use it yet, and it may change.
 
 ## Variables
 

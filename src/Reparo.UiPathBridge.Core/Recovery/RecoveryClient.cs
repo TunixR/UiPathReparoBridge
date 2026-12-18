@@ -12,13 +12,12 @@ namespace Reparo.UiPathBridge.Core;
 public sealed class RecoveryClient : IRecoveryClient
 {
     private const string KeyHeader = "X-ROBOT-KEY";
-    private const string AgentHeader = "X-AGENT-ID";
 
     // A redirect would hand the Robot key to another host.
     private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
 
     private static readonly TimeSpan[] ConnectBackoff = { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4) };
-    private static readonly string[] PayloadRejectedCodes = { "INVALID_RECOVERY_PAYLOAD", "UNSUPPORTED_CONTRACT_VERSION", "VALIDATION_ERROR" };
+    private static readonly string[] PayloadRejectedCodes = { "INVALID_RECOVERY_PAYLOAD", "UNSUPPORTED_CONTRACT_VERSION" };
     private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(2);
 
     // Reparo refuses a Robot key with HTTP 403 on the handshake. ClientWebSocket tells the status only from .NET 7 on, and
@@ -29,33 +28,21 @@ public sealed class RecoveryClient : IRecoveryClient
     private readonly string baseUrl;
     private readonly SecureString robotKey;
     private readonly RecoveryLimits limits;
-    private readonly Guid? evalAgentId;
-    private readonly string endpoint;
-    private readonly string refusal;
 
-    public RecoveryClient(Uri baseUrl, SecureString robotKey, RecoveryLimits limits, Guid? evalAgentId)
+    public RecoveryClient(Uri baseUrl, SecureString robotKey, RecoveryLimits limits)
     {
         this.baseUrl = baseUrl.AbsoluteUri.TrimEnd('/');
         this.robotKey = robotKey;
         this.limits = limits;
-        this.evalAgentId = evalAgentId;
-        (endpoint, refusal) = evalAgentId is null
-            ? ("/recovery/robot_exception/ws", "Reparo rejected the Robot key (HTTP 403)")
-            : ("/evals/recovery/ws", "Reparo rejected the Robot key or the eval agent id (HTTP 403)");
     }
 
     public async Task<RecoveryEnd> RecoverAsync(string payload, Modalities modalities, Action<TraceEventType, string> log, CancellationToken cancellation)
     {
-        var url = new Uri($"ws{baseUrl["http".Length..]}{endpoint}");
+        var url = new Uri($"ws{baseUrl["http".Length..]}/recovery/robot_exception/ws");
         for (var attempt = 1; ; attempt++)
         {
             var socket = new ClientWebSocket();
             socket.Options.SetRequestHeader(KeyHeader, PlainKey());
-            if (evalAgentId is { } agent)
-            {
-                socket.Options.SetRequestHeader(AgentHeader, agent.ToString());
-            }
-
             CollectHttpResponseDetails?.SetValue(socket.Options, true);
             string? why = null;
             try
@@ -71,7 +58,7 @@ public sealed class RecoveryClient : IRecoveryClient
                 socket.Dispose();
                 if (status == HttpStatusCode.Forbidden)
                 {
-                    log(TraceEventType.Error, refusal);
+                    log(TraceEventType.Error, "Reparo rejected the Robot key (HTTP 403)");
                     return new(RecoveryEnding.KeyRejected);
                 }
 
@@ -174,9 +161,7 @@ public sealed class RecoveryClient : IRecoveryClient
                         await socket.SendAsync(reply, WebSocketMessageType.Text, endOfMessage: true, cancellation).ConfigureAwait(false);
                         break;
                     case "done":
-                        return DoneIn(message!.Value, type, "id", log);
-                    case "eval_result":
-                        return DoneIn(message!.Value, type, "exception_id", log);
+                        return DoneIn(message!.Value, log);
                     case "error":
                         return ErrorIn(message!.Value, log);
                     default:
@@ -243,9 +228,9 @@ public sealed class RecoveryClient : IRecoveryClient
         return new(RecoveryEnding.Unavailable);
     }
 
-    private static RecoveryEnd DoneIn(JsonElement message, string type, string idField, Action<TraceEventType, string> log)
+    private static RecoveryEnd DoneIn(JsonElement message, Action<TraceEventType, string> log)
     {
-        if (message.TryGetProperty(idField, out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } recoveryId
+        if (message.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } recoveryId
             && message.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Object
             && BooleanIn(content, "success") is { } success
             && BooleanIn(content, "process_finished") is { } processFinished
@@ -256,7 +241,7 @@ public sealed class RecoveryClient : IRecoveryClient
             return new(success ? RecoveryEnding.Recovered : RecoveryEnding.Failed, new Done(recoveryId, processFinished, eventId.GetString(), passes, variables.Deserialize<Dictionary<string, JsonElement>>()!));
         }
 
-        log(TraceEventType.Warning, $"Reparo sent a {type} the Bridge can't read");
+        log(TraceEventType.Warning, "Reparo sent a done the Bridge can't read");
         return new(RecoveryEnding.Unavailable);
     }
 

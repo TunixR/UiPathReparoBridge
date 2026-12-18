@@ -10,7 +10,7 @@ public sealed record RobotKeyAsset(string Name, string? Folder) : RobotKeySource
 
 public sealed record RobotKeyFromVariable(SecureString Key) : RobotKeySource;
 
-public sealed record Settings(Uri BaseUrl, RobotKeySource RobotKey, RecoveryLimits Limits, TypeMethod TypeMethod, ModelFormat ModelFormat, Guid? EvalAgentId)
+public sealed record Settings(Uri BaseUrl, RobotKeySource RobotKey, RecoveryLimits Limits, TypeMethod TypeMethod, ModelFormat ModelFormat)
 {
     private const string NothingGoesToReparo = "[Reparo.run] No failure will go to Reparo: ";
 
@@ -27,11 +27,10 @@ public sealed record Settings(Uri BaseUrl, RobotKeySource RobotKey, RecoveryLimi
         var assetFolder = Value(SettingsTable.RobotKeyAssetFolder);
         var modelFormat = Value(SettingsTable.ModelFormat);
         var typeMethod = Value(SettingsTable.TypeMethod);
-        var evalAgentId = Value(SettingsTable.EvalAgentId);
 
         // A malformed asset name is its own Error, not a reason to look for the variable.
         var robotKey = !assetAccepted ? null : asset is null ? KeyFromVariable() : new RobotKeyAsset(asset, assetFolder);
-        return good && robotKey is not null ? new(baseUrl, robotKey, limits, typeMethod, modelFormat, evalAgentId) : null;
+        return good && robotKey is not null ? new(baseUrl, robotKey, limits, typeMethod, modelFormat) : null;
 
         T Value<T>(Setting<T> setting)
         {
@@ -76,5 +75,5 @@ public sealed record Settings(Uri BaseUrl, RobotKeySource RobotKey, RecoveryLimi
     public static void UnreadableAsset(Action<TraceEventType, string> log, string why) =>
         log(TraceEventType.Error, $"{NothingGoesToReparo}the Credential asset named for the Robot key can't be read: {why}");
 
-    public IRecoveryClient Client(SecureString robotKey) => new RecoveryClient(BaseUrl, robotKey, Limits, EvalAgentId);
+    public IRecoveryClient Client(SecureString robotKey) => new RecoveryClient(BaseUrl, robotKey, Limits);
 }

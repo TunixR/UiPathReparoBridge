@@ -24,7 +24,7 @@ public class ReparoTabTests
             new[]
             {
                 "Reparo.Connection.BaseUrl", "Reparo.Connection.ConnectAttempts", "Reparo.Connection.SilenceTimeoutSeconds",
-                "Reparo.Connection.RecoveryDeadlineSeconds", "Reparo.Connection.EvalAgentId", "Reparo.RobotKey.Asset", "Reparo.RobotKey.AssetFolder",
+                "Reparo.Connection.RecoveryDeadlineSeconds", "Reparo.RobotKey.Asset", "Reparo.RobotKey.AssetFolder",
                 "Reparo.Recovery.ModelFormat", "Reparo.Recovery.TypeMethod",
             },
             shown.Keys);

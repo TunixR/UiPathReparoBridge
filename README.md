@@ -18,7 +18,7 @@ there.
 ## Guide
 
 - [Settings](docs/guides/install-and-settings.md): the Reparo tab, the environment variables that override it, and
-  the Robot key, and eval mode
+  the Robot key
 - [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, what to name them, the case
   id, Recovery tasks, and what Reparo reads
 - [Applications](docs/guides/applications.md): where a Use Application/Browser card goes, and when the application

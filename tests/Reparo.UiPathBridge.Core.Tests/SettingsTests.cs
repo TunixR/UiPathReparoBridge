@@ -87,16 +87,6 @@ public class SettingsTests
     }
 
     [Fact]
-    public void FailuresGoToAnEvalAgentOnlyWhenTheSettingNamesOne()
-    {
-        Assert.Null(Read()!.EvalAgentId);
-
-        variables["REPARO_EVAL_AGENT_ID"] = "8c0e5a7d-3b1f-4d2a-9e6c-5f4b3a2d1c0e";
-
-        Assert.Equal(new Guid(0x8c0e5a7d, 0x3b1f, 0x4d2a, 0x9e, 0x6c, 0x5f, 0x4b, 0x3a, 0x2d, 0x1c, 0x0e), Read()!.EvalAgentId);
-    }
-
-    [Fact]
     public void TheRobotKeyComesFromTheVariableWhenNoAssetIsNamed()
     {
         var key = Assert.IsType<RobotKeyFromVariable>(Read()!.RobotKey).Key;
@@ -136,7 +126,6 @@ public class SettingsTests
     [InlineData("REPARO_SILENCE_TIMEOUT", "0", "REPARO_SILENCE_TIMEOUT must be")]
     [InlineData("REPARO_SILENCE_TIMEOUT", "1.5", "REPARO_SILENCE_TIMEOUT must be")]
     [InlineData("REPARO_RECOVERY_DEADLINE", "-600", "REPARO_RECOVERY_DEADLINE must be")]
-    [InlineData("REPARO_EVAL_AGENT_ID", "agent-7", "REPARO_EVAL_AGENT_ID must be")]
     public void ABadSettingIsNamedInOneErrorAndNothingGoesToReparo(string name, string? value, string error)
     {
         variables[name] = value;
