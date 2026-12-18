@@ -16,7 +16,7 @@ package = false
 
 [tool.uv.sources.fake-reparo]
 # An archive, because a git checkout also wants the private skills submodule.
-url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/adb204725f6d7a44442e49dc05ba080860f1e79b.tar.gz"
+url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/bd3701b3eb98b1e537e4b21048394fd83b6d5d5b.tar.gz"
 subdirectory = "packages/fake-reparo"
 
 [tool.pytest.ini_options]

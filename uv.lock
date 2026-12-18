@@ -176,12 +176,12 @@ wheels = [
 [[package]]
 name = "fake-reparo"
 version = "0.1.0"
-source = { url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/adb204725f6d7a44442e49dc05ba080860f1e79b.tar.gz", subdirectory = "packages/fake-reparo" }
+source = { url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/bd3701b3eb98b1e537e4b21048394fd83b6d5d5b.tar.gz", subdirectory = "packages/fake-reparo" }
 dependencies = [
     { name = "aiohttp" },
     { name = "pydantic" },
 ]
-sdist = { hash = "sha256:2db85e2d1ea49219901b325253554908c1869aa82010fde155ec12f3d6f7f70a" }
+sdist = { hash = "sha256:df6f4176dded7e8b252791ef883358447556c476bdbd6df37305b5e272ee654f" }
 
 [package.metadata]
 requires-dist = [
@@ -670,7 +670,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "aiohttp", specifier = ">=3.14.5" },
-    { name = "fake-reparo", url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/adb204725f6d7a44442e49dc05ba080860f1e79b.tar.gz", subdirectory = "packages/fake-reparo" },
+    { name = "fake-reparo", url = "https://github.com/TunixR/PlaywrightReparoBridge/archive/bd3701b3eb98b1e537e4b21048394fd83b6d5d5b.tar.gz", subdirectory = "packages/fake-reparo" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
 ]
