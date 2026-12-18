@@ -83,9 +83,16 @@ writes its own lines, and a Secret Task doesn't change those:
 - **A failed Verify execution quotes the text.** The Robot logs UiPath's exception message, at Error. For secure text
   it says only "Masked due to SecureString usage." For plain text it holds both the text it expected and the text it
   found. The Bridge never passes that message on to Reparo.
-- **At the Verbose level, the Robot logs every activity's arguments and variables.** To keep an activity's values out,
+- **At the Verbose level, the Robot logs every activity's arguments and variables.** It logs each activity as it
+  starts and as it closes, with the value of every Variable in scope, in clear. To keep an activity's values out,
   start its name with `Private:`. Activities with a **Private** tick box do that when you tick it. This only concerns
   UiPath's log: it doesn't make a Task secret.
+  - `Private:` on a container, such as a Sequence, keeps the values out of the container's lines and those of every
+    activity in it, however deep. A value set inside still shows in the lines of the activities after the container.
+  - A Variable whose name holds `password` is left out of every line.
+  - A SecureString shows as `System.Security.SecureString`, never as its value.
+- **At Trace, the Robot logs no activity's arguments or variables.** A Use Application/Browser activity still logs
+  the path and the arguments of the app it opens.
 
 ## What leaves the machine
 

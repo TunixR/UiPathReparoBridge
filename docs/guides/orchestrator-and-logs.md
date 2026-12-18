@@ -16,16 +16,14 @@ A Stop doesn't end the workflow by itself. The job shows Stopping until your wor
 Stop activity where your Process can end early.
 
 **Kill** cancels the workflow. Reparo Process tells Reparo the job was killed, and the job ends Stopped, with no
-error. The UiPath Robot ends the run a few seconds after a Kill, so the Bridge tries for 2 seconds at most to tell
-Reparo how the run ended.
+error. A Kill after Reparo repaired the screen tells Reparo the run failed. The UiPath Robot ends the run a few
+seconds after a Kill, so the Bridge tries for 2 seconds at most to tell Reparo how the run ended. On the jobs tried,
+Reparo heard within half a second.
 
 The run's outcome line says which one ended it: `stopped` or `killed`.
 
-Not yet verified:
-
-- Stop and Kill on an Unattended job. They were seen on an Attended one.
-- Whether Reparo hears how a killed run ended before the Robot ends it.
-- Whether a Kill always shows as a Kill: it also raises the flag a Stop raises.
+Stop and Kill were seen on Attended jobs. An Unattended job gets them from Orchestrator the same way, but that wasn't
+seen yet.
 
 ## What a job's logs show
 
@@ -83,7 +81,8 @@ logs and Reparo's records of it share an id. To use your own, such as an invoice
 
 ## Levels in production
 
-Run production jobs at Information. Use Trace while you look into a Recovery, and only as long as you need it.
+Run production jobs at Information. Use Trace while you look into a Recovery, and only as long as you need it. The
+UiPath Robot reads its level as it starts, so restart it after you change the level.
 
 Avoid Verbose. The Bridge never writes at Verbose, but the UiPath Robot then logs every activity's arguments and
 variables. See [UiPath's own logs](secrets.md#uipaths-own-logs).
