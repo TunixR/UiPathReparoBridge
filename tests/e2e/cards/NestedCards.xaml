@@ -39,10 +39,10 @@
                 <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_6">
                   <r:ReparoActivity DisplayName="Check the limit" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
                     <r:ReparoActivity.Body>
-                      <r:ReparoEvent DisplayName="Read the limit" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
-                        <r:ReparoEvent.Body>
+                      <r:ReparoTask DisplayName="Read the limit" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+                        <r:ReparoTask.Body>
                           <Sequence DisplayName="Read the limit" sap2010:WorkflowViewState.IdRef="Sequence_1">
-                            <Assign DisplayName="Note the Event" sap2010:WorkflowViewState.IdRef="Assign_1">
+                            <Assign DisplayName="Note the Task" sap2010:WorkflowViewState.IdRef="Assign_1">
                               <Assign.To>
                                 <OutArgument x:TypeArguments="x:String">[trail]</OutArgument>
                               </Assign.To>
@@ -56,8 +56,8 @@
                               </uix:NGetText.Target>
                             </uix:NGetText>
                           </Sequence>
-                        </r:ReparoEvent.Body>
-                      </r:ReparoEvent>
+                        </r:ReparoTask.Body>
+                      </r:ReparoTask>
                     </r:ReparoActivity.Body>
                   </r:ReparoActivity>
                   <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="6d1f0a52-93c7-4be8-a1d4-0c5e7b9f3b03" Version="V2">
@@ -72,10 +72,10 @@
                         <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_4">
                           <r:ReparoActivity DisplayName="Open the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_2">
                             <r:ReparoActivity.Body>
-                              <r:ReparoEvent DisplayName="Open the request" sap2010:WorkflowViewState.IdRef="ReparoEvent_2">
-                                <r:ReparoEvent.Body>
+                              <r:ReparoTask DisplayName="Open the request" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+                                <r:ReparoTask.Body>
                                   <Sequence DisplayName="Open the request" sap2010:WorkflowViewState.IdRef="Sequence_2">
-                                    <Assign DisplayName="Note the Event" sap2010:WorkflowViewState.IdRef="Assign_2">
+                                    <Assign DisplayName="Note the Task" sap2010:WorkflowViewState.IdRef="Assign_2">
                                       <Assign.To>
                                         <OutArgument x:TypeArguments="x:String">[trail]</OutArgument>
                                       </Assign.To>
@@ -89,16 +89,16 @@
                                       </uix:NClick.Target>
                                     </uix:NClick>
                                   </Sequence>
-                                </r:ReparoEvent.Body>
-                              </r:ReparoEvent>
+                                </r:ReparoTask.Body>
+                              </r:ReparoTask>
                             </r:ReparoActivity.Body>
                           </r:ReparoActivity>
                           <r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_3">
                             <r:ReparoActivity.Body>
-                              <r:ReparoEvent DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoEvent_3">
-                                <r:ReparoEvent.Body>
+                              <r:ReparoTask DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="ReparoTask_3">
+                                <r:ReparoTask.Body>
                                   <Sequence DisplayName="Confirm the approval" sap2010:WorkflowViewState.IdRef="Sequence_3">
-                                    <Assign DisplayName="Note the Event" sap2010:WorkflowViewState.IdRef="Assign_3">
+                                    <Assign DisplayName="Note the Task" sap2010:WorkflowViewState.IdRef="Assign_3">
                                       <Assign.To>
                                         <OutArgument x:TypeArguments="x:String">[trail]</OutArgument>
                                       </Assign.To>
@@ -112,8 +112,8 @@
                                       </uix:NClick.Target>
                                     </uix:NClick>
                                   </Sequence>
-                                </r:ReparoEvent.Body>
-                              </r:ReparoEvent>
+                                </r:ReparoTask.Body>
+                              </r:ReparoTask>
                             </r:ReparoActivity.Body>
                           </r:ReparoActivity>
                         </Sequence>
@@ -122,10 +122,10 @@
                   </uix:NApplicationCard>
                   <r:ReparoActivity DisplayName="Check the limit again" sap2010:WorkflowViewState.IdRef="ReparoActivity_4">
                     <r:ReparoActivity.Body>
-                      <r:ReparoEvent DisplayName="Read the limit left" sap2010:WorkflowViewState.IdRef="ReparoEvent_4">
-                        <r:ReparoEvent.Body>
+                      <r:ReparoTask DisplayName="Read the limit left" sap2010:WorkflowViewState.IdRef="ReparoTask_4">
+                        <r:ReparoTask.Body>
                           <Sequence DisplayName="Read the limit left" sap2010:WorkflowViewState.IdRef="Sequence_5">
-                            <Assign DisplayName="Note the Event" sap2010:WorkflowViewState.IdRef="Assign_4">
+                            <Assign DisplayName="Note the Task" sap2010:WorkflowViewState.IdRef="Assign_4">
                               <Assign.To>
                                 <OutArgument x:TypeArguments="x:String">[trail]</OutArgument>
                               </Assign.To>
@@ -139,8 +139,8 @@
                               </uix:NGetText.Target>
                             </uix:NGetText>
                           </Sequence>
-                        </r:ReparoEvent.Body>
-                      </r:ReparoEvent>
+                        </r:ReparoTask.Body>
+                      </r:ReparoTask>
                     </r:ReparoActivity.Body>
                   </r:ReparoActivity>
                 </Sequence>
@@ -151,9 +151,9 @@
       </r:ReparoForEach>
       <r:ReparoActivity DisplayName="Report the run" sap2010:WorkflowViewState.IdRef="ReparoActivity_5">
         <r:ReparoActivity.Body>
-          <r:ReparoEvent DisplayName="Note how the run went" sap2010:WorkflowViewState.IdRef="ReparoEvent_5">
-            <r:ReparoEvent.Body>
-              <Assign DisplayName="Return the Events run" sap2010:WorkflowViewState.IdRef="Assign_5">
+          <r:ReparoTask DisplayName="Note how the run went" sap2010:WorkflowViewState.IdRef="ReparoTask_5">
+            <r:ReparoTask.Body>
+              <Assign DisplayName="Return the Tasks run" sap2010:WorkflowViewState.IdRef="Assign_5">
                 <Assign.To>
                   <OutArgument x:TypeArguments="x:String">[EventsRun]</OutArgument>
                 </Assign.To>
@@ -161,8 +161,8 @@
                   <InArgument x:TypeArguments="x:String">[trail.Trim()]</InArgument>
                 </Assign.Value>
               </Assign>
-            </r:ReparoEvent.Body>
-          </r:ReparoEvent>
+            </r:ReparoTask.Body>
+          </r:ReparoTask>
         </r:ReparoActivity.Body>
       </r:ReparoActivity>
     </r:ReparoProcess.Body>

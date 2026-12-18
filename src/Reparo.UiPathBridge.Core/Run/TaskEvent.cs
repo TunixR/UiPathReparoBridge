@@ -1,17 +1,24 @@
 namespace Reparo.UiPathBridge.Core;
 
-/// <summary>What the UiPath UI activities of one Event did in one performance of it, as they start and succeed.</summary>
-public sealed class EventPerformance
+/// <summary>One performance of a Task: what its UiPath UI activities did, as they start and succeed.</summary>
+public sealed class TaskEvent
 {
     private const string PreviousUnavailable = "[Previous state unavailable]";
     private const string CurrentUnavailable = "[Current state unavailable]";
 
-    private readonly BlockDefinition? performed;
     private string? actionId;
     private LoggedUiPathActivity? action;
     private LoggedUiPathActivity? lastRead;
 
-    internal EventPerformance(BlockDefinition? performed) => this.performed = performed;
+    internal TaskEvent(BlockDefinition activity, BlockDefinition task, string name) => (Activity, Task, Name) = (activity, task, name);
+
+    internal BlockDefinition Activity { get; }
+
+    internal BlockDefinition Task { get; }
+
+    internal string Name { get; }
+
+    internal DateTimeOffset ClosedAt { get; private set; }
 
     internal Attempt? Attempt { get; private set; }
 
@@ -58,17 +65,19 @@ public sealed class EventPerformance
         }
     }
 
+    internal void Close(DateTimeOffset at) => ClosedAt = at;
+
     internal void StartOver() => (actionId, action, lastRead, Attempt, TwoActions) = (null, null, null, null, null);
 
-    private EventText? InputOf(IUiPathActivity activity) => EventText.Of(performed, UiPathActivities.InputOf(activity));
+    private EventText? InputOf(IUiPathActivity activity) => EventText.Of(Task, UiPathActivities.InputOf(activity));
 
     private LoggedUiPathActivity LoggedFrom(IUiPathActivity activity, string previousState, string currentState, string? application, DateTimeOffset at) => new(
         UiPathActivities.ActionTypeOf(activity),
         InputOf(activity),
         UiPathActivities.TargetOf(activity),
         UiPathActivities.GroupOf(activity),
-        EventText.Of(performed, UiPathActivities.Cut(previousState)),
-        EventText.Of(performed, UiPathActivities.Cut(currentState)),
+        EventText.Of(Task, UiPathActivities.Cut(previousState)),
+        EventText.Of(Task, UiPathActivities.Cut(currentState)),
         application,
         at);
 }

@@ -30,13 +30,13 @@
       <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_2">
 <r:ReparoActivity DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
 <r:ReparoActivity.Body>
-<r:ReparoEvent DisplayName="Fail" sap2010:WorkflowViewState.IdRef="ReparoEvent_1">
-<r:ReparoEvent.Body>
+<r:ReparoTask DisplayName="Fail" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+<r:ReparoTask.Body>
 <Sequence DisplayName="Fail here" sap2010:WorkflowViewState.IdRef="Sequence_1">
 <Throw DisplayName="Throw" Exception="[New InvalidOperationException(&quot;planned&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_1" />
 </Sequence>
-</r:ReparoEvent.Body>
-</r:ReparoEvent>
+</r:ReparoTask.Body>
+</r:ReparoTask>
 </r:ReparoActivity.Body>
 </r:ReparoActivity>
       </Sequence>

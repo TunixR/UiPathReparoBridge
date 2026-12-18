@@ -6,11 +6,11 @@ public class FurtherControlFlowTests
 {
     private const string Queues = "Main-ReparoForEach_1";
     private const string Queue = "Main-ReparoWhile_1";
-    private const string Approve = "Main-ReparoEvent_2";
+    private const string Approve = "Main-ReparoTask_2";
     private const string NotSaved = "Main-ReparoWhile_2";
-    private const string Save = "Main-ReparoEvent_4";
+    private const string Save = "Main-ReparoTask_4";
     private const string QueueState = "Main-ReparoSwitch_1";
-    private const string Archive = "Main-ReparoEvent_6";
+    private const string Archive = "Main-ReparoTask_6";
     private const string Work = "Main-ReparoActivity_1";
     private const string AlreadyDone = "Main-ReparoIf_1";
     private const string LastOne = "Main-ReparoIf_2";
@@ -31,17 +31,17 @@ public class FurtherControlFlowTests
                 Blocks.While(
                     Queue,
                     "Requests left?",
-                    Blocks.Event("Main-ReparoEvent_1", "Open the next request"),
+                    Blocks.Task("Main-ReparoTask_1", "Open the next request"),
                     Blocks.If(AlreadyDone, "Already done?", new[] { Blocks.Continue(Skip) }, Array.Empty<BlockDefinition>()),
-                    Blocks.Event(Approve, "Approve"),
+                    Blocks.Task(Approve, "Approve"),
                     Blocks.If(LastOne, "Last one?", new[] { Blocks.Break(Stop) }, Array.Empty<BlockDefinition>())),
-                Blocks.Event("Main-ReparoEvent_3", "Close the queue"),
-                Blocks.DoWhile(NotSaved, "Not saved yet?", Blocks.Event(Save, "Save")),
+                Blocks.Task("Main-ReparoTask_3", "Close the queue"),
+                Blocks.DoWhile(NotSaved, "Not saved yet?", Blocks.Task(Save, "Save")),
                 Blocks.Switch(
                     QueueState,
                     "Queue state?",
-                    ("Case Open", new[] { Blocks.Event("Main-ReparoEvent_5", "Reopen") }),
-                    ("Default", new[] { Blocks.Event(Archive, "Archive") })))));
+                    ("Case Open", new[] { Blocks.Task("Main-ReparoTask_5", "Reopen") }),
+                    ("Default", new[] { Blocks.Task(Archive, "Archive") })))));
 
     private static readonly Failure ElementMissing = new(FailureKind.UiFailure, new(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException)."));
 
@@ -63,12 +63,12 @@ public class FurtherControlFlowTests
     }
 
     [Theory]
-    [InlineData("Main-ReparoBreak_9", "Reparo Break or Reparo Continue 'Main-ReparoBreak_9' sits outside every Reparo For Each and Reparo While, or inside a Reparo Event.")]
-    [InlineData("Main-ReparoBreak_2", "Reparo Break or Reparo Continue 'Break' sits outside every Reparo For Each and Reparo While, or inside a Reparo Event.")]
+    [InlineData("Main-ReparoBreak_9", "Reparo Break or Reparo Continue 'Main-ReparoBreak_9' sits outside every Reparo For Each and Reparo While, or inside a Reparo Task.")]
+    [InlineData("Main-ReparoBreak_2", "Reparo Break or Reparo Continue 'Break' sits outside every Reparo For Each and Reparo While, or inside a Reparo Task.")]
     public void AJumpWithNoLoopAroundItIsAProcessBug(string jump, string reason)
     {
         var outside = new Run(
-            Blocks.Sequence("Main-ReparoProcess_1", "Work", Blocks.Sequence(Work, "Work", Blocks.Event("Main-ReparoEvent_1", "Open"), Blocks.Break("Main-ReparoBreak_2"))),
+            Blocks.Sequence("Main-ReparoProcess_1", "Work", Blocks.Sequence(Work, "Work", Blocks.Task("Main-ReparoTask_1", "Open"), Blocks.Break("Main-ReparoBreak_2"))),
             "1",
             new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")),
             reparo,
@@ -98,11 +98,11 @@ public class FurtherControlFlowTests
 
     [Theory]
     [MemberData(nameof(WhilePassesInRange))]
-    public async Task AWhilePassGoesUpToOnePastTheHighestTheRunStartedUnderTheSameOuterPasses(string eventId, int[] passes)
+    public async Task AWhilePassGoesUpToOnePastTheHighestTheRunStartedUnderTheSameOuterPasses(string taskId, int[] passes)
     {
-        await FailAfterTwoQueuesAsync(eventId, passes);
+        await FailAfterTwoQueuesAsync(taskId, passes);
 
-        Assert.Contains(logged, line => line.Contains("Reparo recovered the UI: the run goes on at Event", StringComparison.Ordinal));
+        Assert.Contains(logged, line => line.Contains("Reparo recovered the UI: the run goes on at Task", StringComparison.Ordinal));
     }
 
     public static TheoryData<string, int[], string> WhilePassesOutOfRange => new()
@@ -114,11 +114,11 @@ public class FurtherControlFlowTests
 
     [Theory]
     [MemberData(nameof(WhilePassesOutOfRange))]
-    public async Task AnyOtherWhilePassIsRejected(string eventId, int[] passes, string rejection)
+    public async Task AnyOtherWhilePassIsRejected(string taskId, int[] passes, string rejection)
     {
-        await FailAfterTwoQueuesAsync(eventId, passes);
+        await FailAfterTwoQueuesAsync(taskId, passes);
 
-        Assert.Contains($"Warning [Reparo.recovery] Reparo's Continuation can't be followed: {rejection} (case_id=1, activity_id={Work}, event_id={Approve}, loop_iteration=[1,1])", logged);
+        Assert.Contains($"Warning [Reparo.recovery] Reparo's Continuation can't be followed: {rejection} (case_id=1, activity_id={Work}, task_id={Approve}, loop_iteration=[1,1])", logged);
         Assert.Equal(NextStep.RunNextChild, run.StepFor(Approve));
     }
 
@@ -140,7 +140,7 @@ public class FurtherControlFlowTests
     }
 
     // The first queue's loop runs passes 0 to 3, and the second queue's fails in pass 1.
-    private async Task FailAfterTwoQueuesAsync(string eventId, int[] passes)
+    private async Task FailAfterTwoQueuesAsync(string taskId, int[] passes)
     {
         run.EnterPass(Queues, 0);
         foreach (var pass in new[] { 0, 1, 2, 3 })
@@ -152,9 +152,9 @@ public class FurtherControlFlowTests
         run.EnterPass(Queues, 1);
         run.EnterPass(Queue, 0);
         run.EnterPass(Queue, 1);
-        reparo.Answer = new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
+        reparo.Answer = new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>()));
 
-        run.EnterEvent(Approve);
+        run.EnterTask(Approve);
         await run.RecoveryOf(Approve, ElementMissing, application: null)!(default);
     }
 }

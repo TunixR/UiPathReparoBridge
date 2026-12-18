@@ -4,7 +4,7 @@ using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
-public sealed class ReparoEvent : ReparoBlock
+public sealed class ReparoTask : ReparoBlock
 {
     public Activity? Body { get; set; }
 
@@ -12,7 +12,7 @@ public sealed class ReparoEvent : ReparoBlock
 
     public bool Secret { get; set; }
 
-    internal override Shape Shape => Shape.Event;
+    internal override Shape Shape => Shape.Task;
 
     internal override IReadOnlyList<BlockArm> Arms => Array.Empty<BlockArm>();
 
@@ -22,7 +22,7 @@ public sealed class ReparoEvent : ReparoBlock
     {
         var (run, ids, variables) = CurrentRun.Of(context);
         run.SetRecoverable(ids.Of(this), Recoverable.Get(context));
-        context.GetExtension<UiTracker>().Watch(this, run.EnterEvent(ids.Of(this), variables.Read()));
+        context.GetExtension<UiTracker>().Watch(this, run.EnterTask(ids.Of(this), variables.Read()));
         base.Execute(context);
     }
 
@@ -42,7 +42,7 @@ public sealed class ReparoEvent : ReparoBlock
     private protected override void Completing(NativeActivityContext context)
     {
         var (run, ids, _) = CurrentRun.Of(context);
-        run.CloseEvent(ids.Of(this), DateTimeOffset.UtcNow);
+        run.CloseTask(ids.Of(this), DateTimeOffset.UtcNow);
     }
 
     // Workflow's own list of what each UiPath activity may run: a walk over its properties misses the cases of a Switch or

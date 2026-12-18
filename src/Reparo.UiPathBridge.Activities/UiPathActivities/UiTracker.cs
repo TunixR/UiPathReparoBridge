@@ -21,7 +21,7 @@ internal sealed class UiTracker : TrackingParticipant
     private ForegroundApplication application = () => null;
     private ReadElementState readState = _ => null;
     private Action<Exception> miss = _ => { };
-    private (string Id, EventPerformance Performance)? watched;
+    private (string Id, TaskEvent Event)? watched;
 
     public UiTracker()
         : this(DefaultStateReadLimit)
@@ -35,22 +35,22 @@ internal sealed class UiTracker : TrackingParticipant
 
     public string? Application() => application();
 
-    public void Watch(ReparoEvent block, EventPerformance performance)
+    public void Watch(ReparoTask block, TaskEvent? taskEvent)
     {
-        watched = (block.Id, performance);
+        watched = taskEvent is null ? null : (block.Id, taskEvent);
         statesBefore.Clear();
     }
 
     protected override void Track(TrackingRecord record, TimeSpan timeout)
     {
-        if (watched is not var (block, performance))
+        if (watched is not var (block, taskEvent))
         {
             return;
         }
 
         try
         {
-            Tell(block, performance, record);
+            Tell(block, taskEvent, record);
         }
         catch (Exception exception)
         {
@@ -63,11 +63,11 @@ internal sealed class UiTracker : TrackingParticipant
         }
     }
 
-    private void Tell(string block, EventPerformance performance, TrackingRecord record)
+    private void Tell(string block, TaskEvent taskEvent, TrackingRecord record)
     {
         switch (record)
         {
-            // Outside an Event nobody is told, and no UiPath activity waits for its element's state to be read.
+            // Outside a Task nobody is told, and no UiPath activity waits for its element's state to be read.
             case ActivityStateRecord { State: not ActivityStates.Executing } ended when ended.Activity.Id == block:
                 watched = null;
                 break;
@@ -81,30 +81,30 @@ internal sealed class UiTracker : TrackingParticipant
 
                 break;
             case ActivityStateRecord { State: ActivityStates.Executing } started when DepthOf(started.Activity.Id) == DepthOf(block):
-                performance.Started(Live(started.Activity, started.Arguments));
+                taskEvent.Started(Live(started.Activity, started.Arguments));
                 break;
             case ActivityStateRecord { State: ActivityStates.Closed } closed when DepthOf(closed.Activity.Id) == DepthOf(block):
-                Succeeded(performance, closed);
+                Succeeded(taskEvent, closed);
                 break;
             default:
                 break;
         }
     }
 
-    private void Succeeded(EventPerformance performance, ActivityStateRecord closed)
+    private void Succeeded(TaskEvent taskEvent, ActivityStateRecord closed)
     {
         var activity = Live(closed.Activity, closed.Arguments);
         var at = new DateTimeOffset(closed.EventTime);
         switch (UiPathActivities.KindOf(activity))
         {
             case UiPathActivityKind.Action:
-                performance.ActionSucceeded(closed.Activity.Id, activity, statesBefore.GetValueOrDefault(closed.Activity.InstanceId), StateOf(activity), application(), at);
+                taskEvent.ActionSucceeded(closed.Activity.Id, activity, statesBefore.GetValueOrDefault(closed.Activity.InstanceId), StateOf(activity), application(), at);
                 break;
             case UiPathActivityKind.Read:
-                performance.ReadSucceeded(activity, activity.Output(), application(), at);
+                taskEvent.ReadSucceeded(activity, activity.Output(), application(), at);
                 break;
             case UiPathActivityKind.Check:
-                performance.CheckPassed();
+                taskEvent.CheckPassed();
                 break;
             case UiPathActivityKind.NotUi:
             default:
@@ -116,7 +116,7 @@ internal sealed class UiTracker : TrackingParticipant
         new(WorkflowInspectionServices.Resolve(root, tracked.Id), arguments);
 
     // Workflow numbers the UiPath activities an author placed in one sequence, and those a UiPath activity is built from
-    // under that activity's own number, one level deeper. Only the first are the Event's: what a UiPath activity is built
+    // under that activity's own number, one level deeper. Only the first are the Task's: what a UiPath activity is built
     // from isn't the author's, and would count as more UI actions.
     private static int DepthOf(string activityId) => activityId.Count(character => character == '.');
 

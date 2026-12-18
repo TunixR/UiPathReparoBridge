@@ -19,10 +19,10 @@ IDREF = "{http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation}W
 BLOCKS = {
     "Main-ReparoProcess_1": "Approve a spending request",
     "Main-ReparoActivity_1": "Open the request",
-    "Main-ReparoEvent_1": "Open request 104",
+    "Main-ReparoTask_1": "Open request 104",
     "Main-ReparoActivity_2": "Approve the request",
-    "Main-ReparoEvent_2": "Confirm the approval",
-    "Main-ReparoEvent_3": "Read the remaining budget",
+    "Main-ReparoTask_2": "Confirm the approval",
+    "Main-ReparoTask_3": "Read the remaining budget",
 }
 
 
@@ -39,7 +39,7 @@ def approve(publish: Callable[[str], RunProcess], spend_app: Path) -> RunProcess
     return partial(publish("spending_approval"), AppPath=str(spend_app))
 
 
-REPAIR = [*BRINGS_APPROVE_BACK, Continue("Main-ReparoEvent_2", [], {"attempts": 10})]
+REPAIR = [*BRINGS_APPROVE_BACK, Continue("Main-ReparoTask_2", [], {"attempts": 10})]
 
 
 def test_the_robot_approves_the_request(approve: RunProcess) -> None:
@@ -117,7 +117,7 @@ async def test_reparo_gets_the_chosen_model_and_the_ui_log_up_to_the_failure(
         "activity_name": "Open the request",
         "event_id": "1",
         "event_name": "Open request 104",
-        "model_event_id": "Main-ReparoEvent_1",
+        "model_event_id": "Main-ReparoTask_1",
         "action_type": "click",
         "application": WINDOW,
         "input": None,
@@ -148,7 +148,7 @@ def test_the_robot_approves_what_the_budget_allows_and_rejects_the_rest(
 async def test_reparo_continues_the_loop_at_the_next_request(
     approve_each: RunProcess, robot_environment: Callable[..., None]
 ) -> None:
-    approves_it_and_goes_on = [*APPROVES_ITSELF, Continue("Main-ReparoEvent_2", [2])]
+    approves_it_and_goes_on = [*APPROVES_ITSELF, Continue("Main-ReparoTask_2", [2])]
     async with SpendingReparo(approves_it_and_goes_on) as reparo:
         robot_environment(REPARO_BASE_URL=reparo.url, REPARO_ROBOT_KEY=reparo.robot_key)
         run = await asyncio.to_thread(approve_each, AppArguments="--list --changed-ui")

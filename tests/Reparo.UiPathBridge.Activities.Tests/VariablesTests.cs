@@ -16,7 +16,7 @@ public class VariablesTests
     private JsonElement sent;
 
     [Fact]
-    public void TheFailedEventRunsAgainWithTheValueItStartedWith()
+    public void TheFailedTaskRunsAgainWithTheValueItStartedWith()
     {
         ReparoReturns("{}");
 
@@ -27,7 +27,7 @@ public class VariablesTests
     }
 
     [Fact]
-    public void AReadOnlyVariableDoesNotStopTheEventFromRunningAgain()
+    public void AReadOnlyVariableDoesNotStopTheTaskFromRunningAgain()
     {
         ReparoReturns(@"{""budget"":500}");
 
@@ -69,7 +69,7 @@ public class VariablesTests
         {
             sent = JsonDocument.Parse(call.Arg<string>()).RootElement.GetProperty("variables");
             var returned = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(variables)!;
-            return new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, "Main-ReparoEvent_1", Array.Empty<int>(), returned));
+            return new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, "Main-ReparoTask_1", Array.Empty<int>(), returned));
         });
 
     private List<T> ValuesTheFailingEventStartsWith<T>(Variable<T> variable, Func<T, T> onFailure, params Variable[] inside)
@@ -87,12 +87,12 @@ public class VariablesTests
                 throw new NodeNotFoundException();
             }
         });
-        var failing = new ReparoEvent { Body = new Sequence { Activities = { change, click } } };
+        var failing = new ReparoTask { Body = new Sequence { Activities = { change, click } } };
         var card = new Sequence { Activities = { new ReparoActivity { Body = { failing } } } };
         Array.ForEach(inside, card.Variables.Add);
         process.Variables.Add(variable);
         process.Body.Add(card);
-        CompiledWorkflow.Run(process, idRefs: new() { [failing] = "ReparoEvent_1" }, reparo: reparo, logged: logged);
+        CompiledWorkflow.Run(process, idRefs: new() { [failing] = "ReparoTask_1" }, reparo: reparo, logged: logged);
         return seen;
     }
 }

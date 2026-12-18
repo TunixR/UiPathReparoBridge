@@ -19,7 +19,7 @@ internal static class CompactModel
         return block.Shape switch
         {
             Shape.Sequence => Outline(block.Children, depth),
-            Shape.Event => new[] { $"{indent}{block.Id} {Quoted(block.Name)}" },
+            Shape.Task => new[] { $"{indent}{block.Id} {Quoted(block.Name)}" },
             Shape.While => Outline(block.Children, depth + 1).Prepend($"{indent}while {block.Id} {Quoted(block.Name)}"),
             Shape.DoWhile => Outline(block.Children, depth + 1).Prepend($"{indent}do {block.Id} {Quoted(block.Name)}").Append($"{indent}while"),
             Shape.ForEach => Outline(block.Children, depth + 1).Prepend($"{indent}for {block.Id}: {block.ForEach!.Item} in {block.ForEach.Over}"),

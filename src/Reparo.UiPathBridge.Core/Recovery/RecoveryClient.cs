@@ -234,11 +234,11 @@ public sealed class RecoveryClient : IRecoveryClient
             && message.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Object
             && BooleanIn(content, "success") is { } success
             && BooleanIn(content, "process_finished") is { } processFinished
-            && content.TryGetProperty("continue_from_model_event_id", out var eventId) && eventId.ValueKind is JsonValueKind.String or JsonValueKind.Null
+            && content.TryGetProperty("continue_from_model_event_id", out var taskId) && taskId.ValueKind is JsonValueKind.String or JsonValueKind.Null
             && PassesIn(content) is { } passes
             && content.TryGetProperty("variables", out var variables) && variables.ValueKind == JsonValueKind.Object)
         {
-            return new(success ? RecoveryEnding.Recovered : RecoveryEnding.Failed, new Done(recoveryId, processFinished, eventId.GetString(), passes, variables.Deserialize<Dictionary<string, JsonElement>>()!));
+            return new(success ? RecoveryEnding.Recovered : RecoveryEnding.Failed, new Done(recoveryId, processFinished, taskId.GetString(), passes, variables.Deserialize<Dictionary<string, JsonElement>>()!));
         }
 
         log(TraceEventType.Warning, "Reparo sent a done the Bridge can't read");

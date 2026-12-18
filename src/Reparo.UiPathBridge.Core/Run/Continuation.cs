@@ -9,7 +9,7 @@ internal static class Continuation
     /// Event's start values, with what Reparo returned over them and each loop's item bound again from its list. The
     /// target is null when Reparo finished the Process.
     /// </summary>
-    public static (EventPass? Target, IReadOnlyDictionary<string, object?> Variables, string? Rejection) Of(BlockDefinition process, Done done, VariablesSnapshot snapshot)
+    public static (TaskPass? Target, IReadOnlyDictionary<string, object?> Variables, string? Rejection) Of(BlockDefinition process, Done done, VariablesSnapshot snapshot)
     {
         var none = new Dictionary<string, object?>();
         if (done.ProcessFinished)
@@ -17,21 +17,21 @@ internal static class Continuation
             return (null, none, null);
         }
 
-        if (done.EventId is null)
+        if (done.TaskId is null)
         {
-            return (null, none, "it names no Event");
+            return (null, none, "it names no Task");
         }
 
-        var path = process.PathTo(done.EventId);
-        if (path is null || !process.Events.Any(block => block.Id == done.EventId))
+        var path = process.PathTo(done.TaskId);
+        if (path is null || !process.Tasks.Any(block => block.Id == done.TaskId))
         {
-            return (null, none, "it names an Event this Process doesn't have");
+            return (null, none, "it names a Task this Process doesn't have");
         }
 
         var loops = path.Loops().ToList();
         if (done.LoopIteration.Count != loops.Count)
         {
-            return (null, none, $"it gives {done.LoopIteration.Count} loop passes for an Event inside {loops.Count} loops");
+            return (null, none, $"it gives {done.LoopIteration.Count} loop passes for a Task inside {loops.Count} loops");
         }
 
         var (resumed, rejection) = snapshot.ResumeWith(done.Variables);
@@ -55,7 +55,7 @@ internal static class Continuation
             }
         }
 
-        return (new EventPass(done.EventId, done.LoopIteration), variables, null);
+        return (new TaskPass(done.TaskId, done.LoopIteration), variables, null);
     }
 
     // A list that isn't one of the Variables is left to the loop, which fails on it as a Process bug.

@@ -5,7 +5,7 @@ internal static class Blocks
     public static BlockDefinition Sequence(string id, string name, params BlockDefinition[] children) =>
         new(id, name, Shape.Sequence, new[] { new Arm(children) });
 
-    public static BlockDefinition Event(string id, string name, bool secret = false) => new(id, name, Shape.Event, Array.Empty<Arm>()) { Secret = secret };
+    public static BlockDefinition Task(string id, string name, bool secret = false) => new(id, name, Shape.Task, Array.Empty<Arm>()) { Secret = secret };
 
     public static BlockDefinition If(string id, string name, BlockDefinition[] then, BlockDefinition[] otherwise) =>
         new(id, name, Shape.Choice, new[] { new Arm(then, "Then"), new Arm(otherwise, "Else") });

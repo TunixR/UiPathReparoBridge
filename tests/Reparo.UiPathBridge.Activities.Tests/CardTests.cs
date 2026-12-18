@@ -28,11 +28,11 @@ public class CardTests
 
     public CardTests()
     {
-        var open = EventDoing("ReparoEvent_1", context => "open " + request.Get(context));
-        var check = EventDoing("ReparoEvent_2", context => "check " + request.Get(context) + " " + line.Get(context));
-        var approve = EventDoing("ReparoEvent_3", context => "approve " + request.Get(context));
-        var confirm = EventDoing("ReparoEvent_4", context => "confirm " + request.Get(context));
-        var note = EventDoing("ReparoEvent_5", context => "note " + request.Get(context));
+        var open = TaskDoing("ReparoTask_1", context => "open " + request.Get(context));
+        var check = TaskDoing("ReparoTask_2", context => "check " + request.Get(context) + " " + line.Get(context));
+        var approve = TaskDoing("ReparoTask_3", context => "approve " + request.Get(context));
+        var confirm = TaskDoing("ReparoTask_4", context => "confirm " + request.Get(context));
+        var note = TaskDoing("ReparoTask_5", context => "note " + request.Get(context));
         process = new ReparoProcess
         {
             Variables = { requests, request, lines, line },
@@ -50,19 +50,19 @@ public class CardTests
 
     public static TheoryData<string, string, int[], string[]> InsideTheCards => new()
     {
-        { "approve 105", "Main-ReparoEvent_3", new[] { 1 }, new[] { "approve 105", "confirm 105", "close web", "note 105", "close app" } },
-        { "approve 105", "Main-ReparoEvent_4", new[] { 1 }, new[] { "confirm 105", "close web", "note 105", "close app" } },
-        { "approve 105", "Main-ReparoEvent_5", new[] { 1 }, new[] { "close web", "note 105", "close app" } },
-        { "check 105 toner", "Main-ReparoEvent_2", new[] { 1, 0 }, new[] { "check 105 paper", "check 105 toner", "start web", "approve 105", "confirm 105", "close web", "note 105", "close app" } },
-        { "check 105 paper", "Main-ReparoEvent_4", new[] { 1 }, new[] { "start web", "confirm 105", "close web", "note 105", "close app" } },
+        { "approve 105", "Main-ReparoTask_3", new[] { 1 }, new[] { "approve 105", "confirm 105", "close web", "note 105", "close app" } },
+        { "approve 105", "Main-ReparoTask_4", new[] { 1 }, new[] { "confirm 105", "close web", "note 105", "close app" } },
+        { "approve 105", "Main-ReparoTask_5", new[] { 1 }, new[] { "close web", "note 105", "close app" } },
+        { "check 105 toner", "Main-ReparoTask_2", new[] { 1, 0 }, new[] { "check 105 paper", "check 105 toner", "start web", "approve 105", "confirm 105", "close web", "note 105", "close app" } },
+        { "check 105 paper", "Main-ReparoTask_4", new[] { 1 }, new[] { "start web", "confirm 105", "close web", "note 105", "close app" } },
     };
 
     [Theory]
     [MemberData(nameof(InsideTheCards))]
-    public void AJumpThatACardsOwnBlocksCanFollowKeepsItsApplicationOpen(string failing, string eventId, int[] passes, string[] restOfThePass)
+    public void AJumpThatACardsOwnBlocksCanFollowKeepsItsApplicationOpen(string failing, string taskId, int[] passes, string[] restOfThePass)
     {
         failsOnce = failing;
-        ReparoContinuesAt(eventId, passes);
+        ReparoContinuesAt(taskId, passes);
 
         RunProcess();
 
@@ -71,18 +71,18 @@ public class CardTests
 
     public static TheoryData<string, int[], string[]> OutOfTheCards => new()
     {
-        { "Main-ReparoEvent_1", new[] { 1 }, new[] { "open 105", "check 105 paper", "check 105 toner", "start web", "approve 105" } },
-        { "Main-ReparoEvent_2", new[] { 1, 1 }, new[] { "check 105 toner", "start web", "approve 105" } },
-        { "Main-ReparoEvent_5", new[] { 0 }, new[] { "start web", "close web", "note 104", "close app", "start app", "open 105" } },
-        { "Main-ReparoEvent_1", new[] { 2 }, new[] { "open 106", "check 106 paper", "check 106 toner", "start web", "approve 106" } },
+        { "Main-ReparoTask_1", new[] { 1 }, new[] { "open 105", "check 105 paper", "check 105 toner", "start web", "approve 105" } },
+        { "Main-ReparoTask_2", new[] { 1, 1 }, new[] { "check 105 toner", "start web", "approve 105" } },
+        { "Main-ReparoTask_5", new[] { 0 }, new[] { "start web", "close web", "note 104", "close app", "start app", "open 105" } },
+        { "Main-ReparoTask_1", new[] { 2 }, new[] { "open 106", "check 106 paper", "check 106 toner", "start web", "approve 106" } },
     };
 
     [Theory]
     [MemberData(nameof(OutOfTheCards))]
-    public void AJumpBackOrToAnotherPassClosesTheCardsAndStartsThemAgain(string eventId, int[] passes, string[] oncePassStarts)
+    public void AJumpBackOrToAnotherPassClosesTheCardsAndStartsThemAgain(string taskId, int[] passes, string[] oncePassStarts)
     {
         failsOnce = "approve 105";
-        ReparoContinuesAt(eventId, passes);
+        ReparoContinuesAt(taskId, passes);
 
         RunProcess();
 
@@ -104,9 +104,9 @@ public class CardTests
         return new Card(app, performed) { Body = new() { Handler = body } };
     }
 
-    private ReparoEvent EventDoing(string idRef, Expression<Func<ActivityContext, string>> what)
+    private ReparoTask TaskDoing(string idRef, Expression<Func<ActivityContext, string>> what)
     {
-        var block = new ReparoEvent { Body = new Perform(what, Did) };
+        var block = new ReparoTask { Body = new Perform(what, Did) };
         idRefs[block] = idRef;
         return block;
     }
@@ -123,9 +123,9 @@ public class CardTests
 
     private IEnumerable<string> AfterTheFailure(string failing) => performed.SkipWhile(done => done != failing).Skip(1);
 
-    private void ReparoContinuesAt(string eventId, int[] passes) =>
+    private void ReparoContinuesAt(string taskId, int[] passes) =>
         reparo.RecoverAsync(default!, default!, default!, default).ReturnsForAnyArgs(
-            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>())));
+            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>())));
 
     private void RunProcess() => CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo);
 }

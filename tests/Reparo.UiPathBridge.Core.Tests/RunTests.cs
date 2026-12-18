@@ -6,14 +6,14 @@ namespace Reparo.UiPathBridge.Core.Tests;
 
 public class RunTests
 {
-    private const string First = "Main-ReparoEvent_1";
-    private const string Failed = "Main-ReparoEvent_2";
-    private const string Where = "(case_id=1, activity_id=Main-ReparoActivity_1, event_id=Main-ReparoEvent_2, loop_iteration=[])";
+    private const string First = "Main-ReparoTask_1";
+    private const string Failed = "Main-ReparoTask_2";
+    private const string Where = "(case_id=1, activity_id=Main-ReparoActivity_1, task_id=Main-ReparoTask_2, loop_iteration=[])";
 
     private static readonly BlockDefinition Process = Blocks.Sequence(
         "Main-ReparoProcess_1",
         "Approve a spending request",
-        Blocks.Sequence("Main-ReparoActivity_1", "Approve the request", Blocks.Event(First, "Write the reason"), Blocks.Event(Failed, "Confirm the approval")));
+        Blocks.Sequence("Main-ReparoActivity_1", "Approve the request", Blocks.Task(First, "Write the reason"), Blocks.Task(Failed, "Confirm the approval")));
 
     private static readonly ModelExport Model = new(ModelFormat.Bpmn, new WorkflowFile(@"C:\project", "Main.xaml"));
 
@@ -27,7 +27,7 @@ public class RunTests
     private readonly List<string> logged = new();
 
     [Fact]
-    public async Task TheFailedEventRunsAgainWhenReparoNamesIt()
+    public async Task TheFailedTaskRunsAgainWhenReparoNamesIt()
     {
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
@@ -42,7 +42,7 @@ public class RunTests
     {
         NotRecovered,
         Recovered(null),
-        Recovered("Main-ReparoEvent_9"),
+        Recovered("Main-ReparoTask_9"),
         Recovered(Failed, 0),
         new(RecoveryEnding.KeyRejected),
         new(RecoveryEnding.Unavailable),
@@ -74,7 +74,7 @@ public class RunTests
         { Finished, RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_failed after Recovery recovery-1 (case_id=1)", false },
         { NotRecovered, RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_failed after Recovery recovery-1 (case_id=1)", false },
         { NotRecovered, RunEnd.ReachedEnd, "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)", true },
-        { Recovered("Main-ReparoEvent_9"), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", false },
+        { Recovered("Main-ReparoTask_9"), RunEnd.Failure, "Error [Reparo.run] The run ended: continuation_rejected after Recovery recovery-1 (case_id=1)", false },
         { new(RecoveryEnding.KeyRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: local (case_id=1)", null },
         { new(RecoveryEnding.Unavailable), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable (case_id=1)", null },
         { new(RecoveryEnding.PayloadRejected), RunEnd.Failure, "Error [Reparo.run] The run ended: recovery_unavailable/payload_rejected (case_id=1)", null },
@@ -141,9 +141,9 @@ public class RunTests
     }
 
     [Fact]
-    public void AnEventMissingFromTheDefinitionIsNotHandedOver()
+    public void ATaskMissingFromTheDefinitionIsNotHandedOver()
     {
-        Assert.Null(NewRun().RecoveryOf("Main-ReparoEvent_9", ElementMissing, application: null));
+        Assert.Null(NewRun().RecoveryOf("Main-ReparoTask_9", ElementMissing, application: null));
     }
 
     [Fact]
@@ -176,16 +176,16 @@ public class RunTests
     public static TheoryData<bool, bool, string> NotRecoverable => new()
     {
         { false, true, "Activity 'Approve the request' is not recoverable" },
-        { true, false, "the Event is not recoverable" },
+        { true, false, "the Task is not recoverable" },
     };
 
     [Theory]
     [MemberData(nameof(NotRecoverable))]
-    public void AnEventCantOptBackInInsideAnActivityThatOptedOut(bool activity, bool failedEvent, string reason)
+    public void ATaskCantOptBackInInsideAnActivityThatOptedOut(bool activity, bool failedTask, string reason)
     {
         var run = NewRun();
         run.SetRecoverable("Main-ReparoActivity_1", activity);
-        run.SetRecoverable(Failed, failedEvent);
+        run.SetRecoverable(Failed, failedTask);
 
         Assert.Null(run.RecoveryOf(Failed, ElementMissing, application: null));
         Assert.Equal(new[] { $"Information [Reparo.recovery] Not handed to Reparo: {reason} {Where}" }, logged);
@@ -262,9 +262,9 @@ public class RunTests
         Assert.Equal(
             new[]
             {
-                "process-start -> Main-ReparoEvent_1",
-                "Main-ReparoEvent_1 -> Main-ReparoEvent_2",
-                "Main-ReparoEvent_2 -> process-end",
+                "process-start -> Main-ReparoTask_1",
+                "Main-ReparoTask_1 -> Main-ReparoTask_2",
+                "Main-ReparoTask_2 -> process-end",
             },
             XDocument.Parse(payload.GetProperty("model").GetString()!).Descendants()
                 .Where(element => element.Name.LocalName == "sequenceFlow")
@@ -286,7 +286,7 @@ public class RunTests
             {
                 $"Information [Reparo.recovery] UI failure handed to Reparo {Where}",
                 $"Warning [Reparo.recovery] Reparo sent a message the Bridge doesn't know (news); skipped {Where}",
-                $"Information [Reparo.recovery] Reparo recovered the UI: the run goes on at Event 'Confirm the approval' {Where}",
+                $"Information [Reparo.recovery] Reparo recovered the UI: the run goes on at Task 'Confirm the approval' {Where}",
                 "Information [Reparo.run] The run ended: completed after Recovery recovery-1 (case_id=1)",
                 "Information [Reparo.report] report_result sent for Recovery recovery-1: success true (case_id=1)",
             },
@@ -294,15 +294,15 @@ public class RunTests
     }
 
     [Fact]
-    public async Task TheUiLogHoldsOneLoggedEventPerCompletedEventAndTheErroredActivityTakesTheNextNumber()
+    public async Task TheUiLogHoldsOneEventPerCompletedTaskAndTheErroredActivityTakesTheNextNumber()
     {
         var at = new DateTimeOffset(2026, 12, 10, 9, 30, 15, 250, TimeSpan.FromHours(1));
         var typeReason = FakeUiPathActivity.Modern("NTypeInto", "'Reason'", "<wnd aaname='Decision' /><wnd ctrlname='Reason' />") with { Properties = new() { ["Text"] = "Over budget" } };
         var run = NewRun();
 
-        run.EnterEvent(First).ActionSucceeded("1.5", typeReason, stateBefore: "", stateAfter: "Over budget", "Spending requests", at);
-        run.CloseEvent(First, at.AddSeconds(2));
-        run.EnterEvent(Failed).Started(Click);
+        run.EnterTask(First)!.ActionSucceeded("1.5", typeReason, stateBefore: "", stateAfter: "Over budget", "Spending requests", at);
+        run.CloseTask(First, at.AddSeconds(2));
+        run.EnterTask(Failed)!.Started(Click);
         await run.RecoveryOf(Failed, ElementMissing, "Spending requests")!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
@@ -314,7 +314,7 @@ public class RunTests
                 ["activity_name"] = "Approve the request",
                 ["event_id"] = "1",
                 ["event_name"] = "Write the reason",
-                ["model_event_id"] = "Main-ReparoEvent_1",
+                ["model_event_id"] = "Main-ReparoTask_1",
                 ["action_type"] = "type_into",
                 ["application"] = "Spending requests",
                 ["input"] = "Over budget",
@@ -335,10 +335,10 @@ public class RunTests
     [Fact]
     public async Task AnEventThatDidNothingOnTheUiIsLoggedWithNoUiPathActivity()
     {
-        var entry = await TheLoggedEventAsync(performance =>
+        var entry = await TheEventAsync(taskEvent =>
         {
-            performance.Started(FakeUiPathActivity.Modern("NCheckState", "'Reason'", hasOutput: true));
-            performance.CheckPassed();
+            taskEvent.Started(FakeUiPathActivity.Modern("NCheckState", "'Reason'", hasOutput: true));
+            taskEvent.CheckPassed();
         });
 
         Assert.Equal("none", entry["action_type"]);
@@ -351,10 +351,10 @@ public class RunTests
     {
         var getAttribute = FakeUiPathActivity.Modern("NGetAttribute", "'Total'", hasOutput: true) with { Properties = new() { ["Attribute"] = "aaname" } };
 
-        var entry = await TheLoggedEventAsync(performance =>
+        var entry = await TheEventAsync(taskEvent =>
         {
-            performance.ReadSucceeded(FakeUiPathActivity.Modern("NGetText", "'Budget'", hasOutput: true), "12 EUR", "Spending requests", At);
-            performance.ReadSucceeded(getAttribute, "Total", "Spending requests", At);
+            taskEvent.ReadSucceeded(FakeUiPathActivity.Modern("NGetText", "'Budget'", hasOutput: true), "12 EUR", "Spending requests", At);
+            taskEvent.ReadSucceeded(getAttribute, "Total", "Spending requests", At);
         });
 
         Assert.Equal(("get_attribute", "aaname", "'Total'", "Total", "Total"), (entry["action_type"], entry["input"], entry["ui_element_target"], entry["previous_state"], entry["current_state"]));
@@ -363,10 +363,10 @@ public class RunTests
     [Fact]
     public async Task AnEventLogsItsActionWhateverItReads()
     {
-        var entry = await TheLoggedEventAsync(performance =>
+        var entry = await TheEventAsync(taskEvent =>
         {
-            performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
-            performance.ReadSucceeded(FakeUiPathActivity.Modern("NGetText", "'Budget'", hasOutput: true), "12 EUR", "Spending requests", At);
+            taskEvent.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
+            taskEvent.ReadSucceeded(FakeUiPathActivity.Modern("NGetText", "'Budget'", hasOutput: true), "12 EUR", "Spending requests", At);
         });
 
         Assert.Equal(("click", "[Previous state unavailable]", "[Current state unavailable]"), (entry["action_type"], entry["previous_state"], entry["current_state"]));
@@ -375,8 +375,8 @@ public class RunTests
     [Fact]
     public async Task AStateIsCutTo200Characters()
     {
-        var entry = await TheLoggedEventAsync(performance =>
-            performance.ActionSucceeded("1.4", Click, stateBefore: new string('b', 201), stateAfter: new string('a', 201), "Spending requests", At));
+        var entry = await TheEventAsync(taskEvent =>
+            taskEvent.ActionSucceeded("1.4", Click, stateBefore: new string('b', 201), stateAfter: new string('a', 201), "Spending requests", At));
 
         Assert.Equal((new string('b', 200), new string('a', 200)), (entry["previous_state"], entry["current_state"]));
     }
@@ -384,26 +384,26 @@ public class RunTests
     [Fact]
     public async Task AnActionARetryRanAgainIsStillOneActionAndItsLastTimeIsLogged()
     {
-        var entry = await TheLoggedEventAsync(performance =>
+        var entry = await TheEventAsync(taskEvent =>
         {
-            performance.ActionSucceeded("1.4", Click, stateBefore: "Open", stateAfter: "Open", "Spending requests", At);
-            performance.ActionSucceeded("1.4", Click, stateBefore: "Open", stateAfter: "Approved", "Spending requests", At);
+            taskEvent.ActionSucceeded("1.4", Click, stateBefore: "Open", stateAfter: "Open", "Spending requests", At);
+            taskEvent.ActionSucceeded("1.4", Click, stateBefore: "Open", stateAfter: "Approved", "Spending requests", At);
         });
 
         Assert.Equal("Approved", entry["current_state"]);
     }
 
     [Fact]
-    public void TwoUiActionsThatSucceedInOneEventAreAProcessBug()
+    public void TwoUiActionsThatSucceedInOneTaskAreAProcessBug()
     {
         var run = new Run(Process, "1", Model, reparo: null, _ => new Modalities(vision), (_, _) => { });
-        var performance = run.EnterEvent(First);
-        performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
-        performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
+        var taskEvent = run.EnterTask(First)!;
+        taskEvent.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
+        taskEvent.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
 
-        var bug = Assert.Throws<ProcessBugException>(() => run.CloseEvent(First, At));
+        var bug = Assert.Throws<ProcessBugException>(() => run.CloseTask(First, At));
 
-        Assert.Equal("Event 'Write the reason' did two UI actions, 'click' and then 'type_into'. An Event holds one UI action: give each its own Reparo Event.", bug.Reason);
+        Assert.Equal("Task 'Write the reason' did two UI actions, 'click' and then 'type_into'. A Task holds one UI action: give each its own Reparo Task.", bug.Reason);
     }
 
     [Fact]
@@ -411,22 +411,22 @@ public class RunTests
     {
         reparo.Answer = Finished;
         var run = NewRun();
-        var performance = run.EnterEvent(Failed);
-        performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
-        performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
+        var taskEvent = run.EnterTask(Failed)!;
+        taskEvent.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
+        taskEvent.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
-        run.CloseEvent(Failed, At);
+        run.CloseTask(Failed, At);
     }
 
     [Fact]
     public async Task TheErroredActivityIsTheUiPathUiActivityThatStartedAndDidNotSucceed()
     {
         var run = NewRun();
-        var performance = run.EnterEvent(Failed);
-        performance.Started(Click);
-        performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
-        performance.Started(new FakeUiPathActivity("Assign"));
+        var taskEvent = run.EnterTask(Failed)!;
+        taskEvent.Started(Click);
+        taskEvent.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
+        taskEvent.Started(new FakeUiPathActivity("Assign"));
 
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
@@ -437,7 +437,7 @@ public class RunTests
     public async Task AFailedCheckIsTheErroredActivityUnderItsOwnName()
     {
         var run = NewRun();
-        run.EnterEvent(Failed).Started(FakeUiPathActivity.Modern("NCheckState", "'Approved'", hasOutput: true));
+        run.EnterTask(Failed)!.Started(FakeUiPathActivity.Modern("NCheckState", "'Approved'", hasOutput: true));
 
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
@@ -445,40 +445,40 @@ public class RunTests
     }
 
     [Fact]
-    public async Task AnEventThatRunsAgainAfterItsRecoveryStartsItsPerformanceOver()
+    public async Task ATaskThatRunsAgainAfterItsRecoveryStartsItsEventOver()
     {
         reparo.Answer = Recovered(Failed);
         var run = NewRun();
-        var performance = run.EnterEvent(Failed);
-        performance.ActionSucceeded("1.6", FakeUiPathActivity.Modern("NKeyboardShortcuts", "'Approve'"), stateBefore: null, stateAfter: null, "Spending requests", At);
+        var taskEvent = run.EnterTask(Failed)!;
+        taskEvent.ActionSucceeded("1.6", FakeUiPathActivity.Modern("NKeyboardShortcuts", "'Approve'"), stateBefore: null, stateAfter: null, "Spending requests", At);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
         Assert.Equal(NextStep.RunFromStart, run.StepFor(Failed));
-        performance.ActionSucceeded("1.5", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
-        run.CloseEvent(Failed, At);
+        taskEvent.ActionSucceeded("1.5", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
+        run.CloseTask(Failed, At);
     }
 
     [Theory]
     [InlineData("NTypeInto", "Text", "4321", "432", "***")]
     [InlineData("NGetAttribute", "Attribute", "text", "4321", "***")]
     [InlineData("NClick", "ClickType", "Single", null, null)]
-    public async Task ReparoNeverReadsWhatASecretEventTypedOrRead(string type, string property, string value, string? state, string? input)
+    public async Task ReparoNeverReadsWhatASecretTaskTypedOrRead(string type, string property, string value, string? state, string? input)
     {
         var activity = FakeUiPathActivity.Modern(type, "'PIN'", hasOutput: property == "Attribute") with { Properties = new() { [property] = value } };
-        var process = Blocks.Sequence("Main-ReparoProcess_1", "Sign in", Blocks.Sequence("Main-ReparoActivity_1", "Sign in", Blocks.Event(First, "Enter the PIN", secret: true), Blocks.Event(Failed, "Enter it again", secret: true)));
+        var process = Blocks.Sequence("Main-ReparoProcess_1", "Sign in", Blocks.Sequence("Main-ReparoActivity_1", "Sign in", Blocks.Task(First, "Enter the PIN", secret: true), Blocks.Task(Failed, "Enter it again", secret: true)));
         var run = new Run(process, "1", Model, reparo, _ => new Modalities(vision), (_, _) => { });
-        var performance = run.EnterEvent(First);
+        var taskEvent = run.EnterTask(First)!;
         if (activity.HasOutput)
         {
-            performance.ReadSucceeded(activity, state, "Spending requests", At);
+            taskEvent.ReadSucceeded(activity, state, "Spending requests", At);
         }
         else
         {
-            performance.ActionSucceeded("1.4", activity, state, state, "Spending requests", At);
+            taskEvent.ActionSucceeded("1.4", activity, state, state, "Spending requests", At);
         }
 
-        run.CloseEvent(First, At);
-        run.EnterEvent(Failed).Started(activity);
+        run.CloseTask(First, At);
+        run.EnterTask(Failed)!.Started(activity);
         await run.RecoveryOf(Failed, ElementMissing, "Spending requests")!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
@@ -488,23 +488,23 @@ public class RunTests
         Assert.Equal(input, payload.GetProperty("errored_act").GetProperty("input").GetString());
     }
 
-    private async Task<Dictionary<string, string?>> TheLoggedEventAsync(Action<EventPerformance> perform)
+    private async Task<Dictionary<string, string?>> TheEventAsync(Action<TaskEvent> perform)
     {
         var run = NewRun();
-        perform(run.EnterEvent(First));
-        run.CloseEvent(First, At.AddSeconds(2));
-        run.EnterEvent(Failed);
+        perform(run.EnterTask(First)!);
+        run.CloseTask(First, At.AddSeconds(2));
+        run.EnterTask(Failed);
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
         return Assert.Single(payload.GetProperty("ui_log").EnumerateArray()).Deserialize<Dictionary<string, string?>>()!;
     }
 
-    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd NotRecovered => new(RecoveryEnding.Failed, new Done("recovery-1", ProcessFinished: false, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, EventId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd Finished => new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: true, TaskId: null, Array.Empty<int>(), new Dictionary<string, JsonElement>()));
 
-    private static RecoveryEnd Recovered(string? eventId, params int[] passes) =>
-        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
+    private static RecoveryEnd Recovered(string? taskId, params int[] passes) =>
+        new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, new Dictionary<string, JsonElement>()));
 
     private Run NewRun() => new(Process, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
 }

@@ -10,7 +10,7 @@ namespace Reparo.UiPathBridge.Activities.Tests;
 
 public class ProcessDefinitionTests
 {
-    private readonly ReparoEvent failing = new() { DisplayName = "Failing", Body = new Do(() => throw new NodeNotFoundException()) };
+    private readonly ReparoTask failing = new() { DisplayName = "Failing", Body = new Do(() => throw new NodeNotFoundException()) };
 
     [Fact]
     public void ReparoGetsEachBlockUnderItsId()
@@ -20,21 +20,21 @@ public class ProcessDefinitionTests
         var payload = PayloadFrom(new ReparoProcess { Body = { activity } }, @"Framework\Process.xaml", new()
         {
             [activity] = "ReparoActivity_1",
-            [failing] = "ReparoEvent_5",
+            [failing] = "ReparoTask_5",
         });
 
         var failed = payload.GetProperty("errored_act");
         Assert.Equal("Framework_x002F_Process-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
-        Assert.Equal("Framework_x002F_Process-ReparoEvent_5", failed.GetProperty("model_event_id").GetString());
-        Assert.Equal(new[] { "Framework_x002F_Process-ReparoEvent_5" }, EventsIn(payload, "id"));
+        Assert.Equal("Framework_x002F_Process-ReparoTask_5", failed.GetProperty("model_event_id").GetString());
+        Assert.Equal(new[] { "Framework_x002F_Process-ReparoTask_5" }, TasksIn(payload, "id"));
     }
 
     [Fact]
     public void GivesABlockWithoutAnIdRefAnIdOfItsOwn()
     {
-        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoEvent(), failing } } } });
+        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { new ReparoTask(), failing } } } });
 
-        Assert.Equal(2, EventsIn(payload, "id").Distinct().Count());
+        Assert.Equal(2, TasksIn(payload, "id").Distinct().Count());
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class ProcessDefinitionTests
             },
         });
 
-        Assert.Equal(new[] { "In a card", "In a try", "In a catch", "Failing" }, EventsIn(payload, "name"));
+        Assert.Equal(new[] { "In a card", "In a try", "In a catch", "Failing" }, TasksIn(payload, "name"));
     }
 
     [Fact]
@@ -65,17 +65,17 @@ public class ProcessDefinitionTests
         File.WriteAllText(
             Path.Combine(project, @"Framework\Process.xaml"),
             @"<Activity xmlns='http://schemas.microsoft.com/netfx/2009/xaml/activities' xmlns:sap2010='http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation'>
-                <ReparoEvent sap2010:WorkflowViewState.IdRef='ReparoEvent_5' />
+                <ReparoTask sap2010:WorkflowViewState.IdRef='ReparoTask_5' />
               </Activity>");
 
-        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { failing } } } }, @"Framework\Process.xaml", new() { [failing] = "ReparoEvent_5" }, project);
+        var payload = PayloadFrom(new ReparoProcess { Body = { new ReparoActivity { Body = { failing } } } }, @"Framework\Process.xaml", new() { [failing] = "ReparoTask_5" }, project);
 
         var block = Assert.Single(XElement.Parse(payload.GetProperty("model").GetString()!).Elements());
-        Assert.Equal("Framework_x002F_Process-ReparoEvent_5", Assert.Single(block.Attributes()).Value);
+        Assert.Equal("Framework_x002F_Process-ReparoTask_5", Assert.Single(block.Attributes()).Value);
         Directory.Delete(project, recursive: true);
     }
 
-    private static ReparoActivity ActivityWith(string eventName) => new() { Body = { new ReparoEvent { DisplayName = eventName } } };
+    private static ReparoActivity ActivityWith(string taskName) => new() { Body = { new ReparoTask { DisplayName = taskName } } };
 
     private static JsonElement PayloadFrom(ReparoProcess process, string file = "Main.xaml", Dictionary<object, string>? idRefs = null, string project = @"C:\project")
     {
@@ -86,7 +86,7 @@ public class ProcessDefinitionTests
         return JsonDocument.Parse(payload).RootElement;
     }
 
-    private static IEnumerable<string> EventsIn(JsonElement payload, string attribute) =>
+    private static IEnumerable<string> TasksIn(JsonElement payload, string attribute) =>
         XDocument.Parse(payload.GetProperty("model").GetString()!).Descendants()
             .Where(element => element.Name.LocalName == "task")
             .Select(task => task.Attribute(attribute)!.Value);

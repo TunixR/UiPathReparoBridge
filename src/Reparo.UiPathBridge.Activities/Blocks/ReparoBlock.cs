@@ -43,7 +43,7 @@ public abstract class ReparoBlock : NativeActivity
     {
         var ids = CurrentRun.Of(context).Ids;
         arm.Set(context, step.Arm);
-        return Arms[step.Arm].Body.First(child => BlockTree.Holds(child, step.TargetEventId!, ids));
+        return Arms[step.Arm].Body.First(child => BlockTree.Holds(child, step.TargetTaskId!, ids));
     }
 
     private protected virtual void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)

@@ -35,7 +35,7 @@ public class FurtherControlFlowTests
     // also take request 5. The Break sits in a card, which closes as it does without the Bridge.
     public FurtherControlFlowTests()
     {
-        var open = EventDoing("ReparoEvent_1", "Open", new Change<int>(count, value => value + 1), context => "open " + count.Get(context));
+        var open = TaskDoing("ReparoTask_1", "Open", new Change<int>(count, value => value + 1), context => "open " + count.Get(context));
         var alreadyDone = new ReparoIf
         {
             Condition = new InArgument<bool>(new LambdaValue<bool>(context => count.Get(context) == 2)),
@@ -54,7 +54,7 @@ public class FurtherControlFlowTests
             {
                 new Card("the app", performed)
                 {
-                    Body = new() { Handler = new ReparoActivity { Body = { open, alreadyDone, EventDoing("ReparoEvent_2", "Approve", null, context => "approve " + count.Get(context)), lastOne } } },
+                    Body = new() { Handler = new ReparoActivity { Body = { open, alreadyDone, TaskDoing("ReparoTask_2", "Approve", null, context => "approve " + count.Get(context)), lastOne } } },
                 },
             },
         };
@@ -62,7 +62,7 @@ public class FurtherControlFlowTests
         process = new ReparoProcess
         {
             Variables = { count, last },
-            Body = { requestsLeft, new ReparoActivity { Body = { EventDoing("ReparoEvent_3", "Close", null, _ => "close") } } },
+            Body = { requestsLeft, new ReparoActivity { Body = { TaskDoing("ReparoTask_3", "Close", null, _ => "close") } } },
         };
     }
 
@@ -94,7 +94,7 @@ public class FurtherControlFlowTests
     public void TheRunGoesOnInTheWhilePassReparoNamesWithAWarningWhenTheConditionWouldntStartIt(int returnedLast, bool warns)
     {
         failsOnce = "approve 3";
-        ReparoContinuesAt("Main-ReparoEvent_1", new[] { 3 }, ("last", returnedLast));
+        ReparoContinuesAt("Main-ReparoTask_1", new[] { 3 }, ("last", returnedLast));
 
         RunProcess(process);
 
@@ -107,7 +107,7 @@ public class FurtherControlFlowTests
     public void ReparoSeesOnlyTheEventsThatRanAroundAContinue()
     {
         failsOnce = "approve 3";
-        ReparoContinuesAt("Main-ReparoEvent_1", new[] { 3 });
+        ReparoContinuesAt("Main-ReparoTask_1", new[] { 3 });
 
         RunProcess(process);
 
@@ -131,7 +131,7 @@ public class FurtherControlFlowTests
     public void ReparosCaseWinsOverTheExpressionWithAWarning()
     {
         failsOnce = "check";
-        ReparoContinuesAt("Main-ReparoEvent_6", Array.Empty<int>());
+        ReparoContinuesAt("Main-ReparoTask_6", Array.Empty<int>());
 
         RunProcess(Routing("104", withDefault: true));
 
@@ -147,23 +147,23 @@ public class FurtherControlFlowTests
             {
                 Body =
                 {
-                    EventDoing("ReparoEvent_7", "Check", null, _ => "check"),
+                    TaskDoing("ReparoTask_7", "Check", null, _ => "check"),
                     new ReparoSwitch<string>
                     {
                         DisplayName = "Route",
                         Expression = new InArgument<string>(request),
-                        Cases = { ["104"] = EventDoing("ReparoEvent_4", "Approve", null, _ => "approve"), ["106"] = EventDoing("ReparoEvent_5", "Escalate", null, _ => "escalate") },
-                        Default = withDefault ? EventDoing("ReparoEvent_6", "Hold", null, _ => "hold") : null,
+                        Cases = { ["104"] = TaskDoing("ReparoTask_4", "Approve", null, _ => "approve"), ["106"] = TaskDoing("ReparoTask_5", "Escalate", null, _ => "escalate") },
+                        Default = withDefault ? TaskDoing("ReparoTask_6", "Hold", null, _ => "hold") : null,
                     },
                 },
             },
         },
     };
 
-    private ReparoEvent EventDoing(string idRef, string name, Activity? before, Expression<Func<ActivityContext, string>> what)
+    private ReparoTask TaskDoing(string idRef, string name, Activity? before, Expression<Func<ActivityContext, string>> what)
     {
         var perform = new Perform(what, Did);
-        var block = new ReparoEvent { DisplayName = name, Body = before is null ? perform : new Sequence { Activities = { before, perform } } };
+        var block = new ReparoTask { DisplayName = name, Body = before is null ? perform : new Sequence { Activities = { before, perform } } };
         idRefs[block] = idRef;
         return block;
     }
@@ -178,9 +178,9 @@ public class FurtherControlFlowTests
         }
     }
 
-    private void ReparoContinuesAt(string eventId, int[] passes, params (string Name, int Value)[] variables) =>
+    private void ReparoContinuesAt(string taskId, int[] passes, params (string Name, int Value)[] variables) =>
         reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default).ReturnsForAnyArgs(
-            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, variables.ToDictionary(
+            new RecoveryEnd(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, taskId, passes, variables.ToDictionary(
                 variable => variable.Name,
                 variable => JsonDocument.Parse(variable.Value.ToString(CultureInfo.InvariantCulture)).RootElement))));
 

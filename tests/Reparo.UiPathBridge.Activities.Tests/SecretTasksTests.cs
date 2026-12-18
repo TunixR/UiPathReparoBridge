@@ -11,7 +11,7 @@ using UiPath.UIAutomationNext.Exceptions;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
 
-public sealed class SecretEventsTests : IDisposable
+public sealed class SecretTasksTests : IDisposable
 {
     private const string Typed = "hunter2";
     private const string Fetched = "correct-horse";
@@ -24,7 +24,7 @@ public sealed class SecretEventsTests : IDisposable
     private readonly List<string> logged = new();
     private string payload = "";
 
-    public SecretEventsTests() =>
+    public SecretTasksTests() =>
         reparo.RecoverAsync(Arg.Do<string>(sent => payload = sent), default!, default!, default).ReturnsForAnyArgs(new RecoveryEnd(RecoveryEnding.Failed));
 
     public void Dispose() => Directory.Delete(project, recursive: true);
@@ -37,14 +37,14 @@ public sealed class SecretEventsTests : IDisposable
     {
         File.WriteAllText(Path.Combine(project, "Main.xaml"), SecretsInEveryPlace);
         var account = new Variable<string>();
-        var read = new ReparoEvent
+        var read = new ReparoTask
         {
             DisplayName = "Read the account",
             Secret = true,
             Body = new Sequence { Variables = { account }, Activities = { new NGetText { Target = new() { FriendlyName = "'Account'" }, TextString = account, Reads = Read } } },
         };
-        var typePlain = new ReparoEvent { DisplayName = "Answer the question", Secret = true, Body = new NTypeInto { Target = new() { FriendlyName = "'Answer'" }, Text = Typed } };
-        var typeSecure = new ReparoEvent
+        var typePlain = new ReparoTask { DisplayName = "Answer the question", Secret = true, Body = new NTypeInto { Target = new() { FriendlyName = "'Answer'" }, Text = Typed } };
+        var typeSecure = new ReparoTask
         {
             DisplayName = "Enter the password",
             Body = new NTypeInto
@@ -60,7 +60,7 @@ public sealed class SecretEventsTests : IDisposable
         var activity = new ReparoActivity { DisplayName = "Sign in", Body = { read, typePlain, typeSecure } };
         var process = new ReparoProcess { DisplayName = "Sign in", Variables = { new Variable<SecureString>("password", _ => Secure(Kept)), new Variable<int>("attempts", 1) }, Body = { activity } };
 
-        var thrown = Assert.ThrowsAny<Exception>(() => Run(process, format, (read, "ReparoEvent_1"), (typePlain, "ReparoEvent_2"), (typeSecure, "ReparoEvent_3"), (activity, "ReparoActivity_1")));
+        var thrown = Assert.ThrowsAny<Exception>(() => Run(process, format, (read, "ReparoTask_1"), (typePlain, "ReparoTask_2"), (typeSecure, "ReparoTask_3"), (activity, "ReparoActivity_1")));
 
         Assert.Equal("VerifyActivityExecutionException", thrown.GetType().Name);
         var sent = JsonDocument.Parse(payload).RootElement;
@@ -82,11 +82,11 @@ public sealed class SecretEventsTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Bodies))]
-    public void AnEventThatMayTypeSecureTextIsSecretWhicheverBranchRuns(string body, bool secret)
+    public void ATaskThatMayTypeSecureTextIsSecretWhicheverBranchRuns(string body, bool secret)
     {
         var plain = new NTypeInto { Target = new() { FriendlyName = "'Answer'" }, Text = Typed };
         var secure = new NTypeInto { SecureText = new LambdaValue<SecureString>(_ => Secure(Fetched)) };
-        var types = new ReparoEvent
+        var types = new ReparoTask
         {
             Body = body switch
             {
@@ -97,7 +97,7 @@ public sealed class SecretEventsTests : IDisposable
                 _ => plain,
             },
         };
-        var failing = new ReparoEvent { Body = new Do(() => throw new NodeNotFoundException()) };
+        var failing = new ReparoTask { Body = new Do(() => throw new NodeNotFoundException()) };
 
         Assert.Throws<NodeNotFoundException>(() => Run(new ReparoProcess { Body = { new ReparoActivity { Body = { types, failing } } } }, "compact"));
 
@@ -116,15 +116,15 @@ public sealed class SecretEventsTests : IDisposable
       <Variable x:TypeArguments='ss:SecureString' Default='[New System.Net.NetworkCredential(&quot;&quot;, &quot;{Kept}&quot;).SecurePassword]' Name='password' />
     </r:ReparoProcess.Variables>
     <r:ReparoActivity DisplayName='Sign in' sap2010:WorkflowViewState.IdRef='ReparoActivity_1'>
-      <r:ReparoEvent DisplayName='Read the account' Secret='True' sap2010:WorkflowViewState.IdRef='ReparoEvent_1'>
+      <r:ReparoTask DisplayName='Read the account' Secret='True' sap2010:WorkflowViewState.IdRef='ReparoTask_1'>
         <If Condition='[account = &quot;{Read}&quot;]' />
-      </r:ReparoEvent>
-      <r:ReparoEvent DisplayName='Answer the question' Secret='True' sap2010:WorkflowViewState.IdRef='ReparoEvent_2'>
+      </r:ReparoTask>
+      <r:ReparoTask DisplayName='Answer the question' Secret='True' sap2010:WorkflowViewState.IdRef='ReparoTask_2'>
         <uix:NTypeInto Text='{Typed}'><uix:NTypeInto.VerifyOptions><uix:VerifyExecutionTypeIntoOptions ExpectedText='{Typed}' /></uix:NTypeInto.VerifyOptions></uix:NTypeInto>
-      </r:ReparoEvent>
-      <r:ReparoEvent DisplayName='Enter the password' sap2010:WorkflowViewState.IdRef='ReparoEvent_3'>
+      </r:ReparoTask>
+      <r:ReparoTask DisplayName='Enter the password' sap2010:WorkflowViewState.IdRef='ReparoTask_3'>
         <uix:NTypeInto SecureText='[New System.Net.NetworkCredential(&quot;&quot;, &quot;{Fetched}&quot;).SecurePassword]' />
-      </r:ReparoEvent>
+      </r:ReparoTask>
     </r:ReparoActivity>
   </r:ReparoProcess>
 </Activity>";

@@ -1,7 +1,7 @@
 # Applications
 
 Modern UiPath activities work inside a Use Application/Browser card. Reparo's blocks go inside the card, and the
-activities in each Reparo Event take their application from it, as they do without Reparo.
+activities in each Reparo Task take their application from it, as they do without Reparo.
 
 ## Where the card goes
 
@@ -11,28 +11,28 @@ Put the card around Reparo Activities:
 Reparo Process "Approve a spending request"
   Use Application/Browser 'Spending'
     Reparo Activity "Open the request"
-      Reparo Event "Open request 104"
+      Reparo Task "Open request 104"
         Click 'Open request 104'
-      Reparo Event "Read the budget"
+      Reparo Task "Read the budget"
         Get Text 'Remaining budget'
     Reparo Activity "Approve the request"
-      Reparo Event "Confirm the approval"
+      Reparo Task "Confirm the approval"
         Click 'Approve'
 ```
 
 When the click on Approve fails, the card is still running, so Reparo sees and repairs the screen that failed. The
 run then goes on in the same application.
 
-Don't put a card inside a Reparo Event: it would close the application it opened before Reparo sees the failure.
+Don't put a card inside a Reparo Task: it would close the application it opened before Reparo sees the failure.
 
-## Open the application in an earlier Event
+## Open the application in an earlier Task
 
-You can also open the application in an Event of its own, and have each card only attach to it:
+You can also open the application in a Task of its own, and have each card only attach to it:
 
 ```
 Reparo Process "Approve a spending request"
   Reparo Activity "Open the application"
-    Reparo Event "Start the spending application"
+    Reparo Task "Start the spending application"
       Start Process 'Spending'
   Use Application/Browser 'Spending'            Open: Never  Close: If opened by App/Browser
     Reparo Activity "Open the request"
@@ -43,19 +43,19 @@ Reparo Process "Approve a spending request"
   window and leaves the application open when it ends.
 - Nothing closes the application for you any more. Close it yourself, also when the run fails.
 
-Choose this when Reparo may need to go back to an Event in an earlier Activity. The next section says why.
+Choose this when Reparo may need to go back to a Task in an earlier Activity. The next section says why.
 
 ## Where the run goes on
 
-After a repair, Reparo names the Event the run goes on at. What happens to the card depends on where that Event is:
+After a repair, Reparo names the Task the run goes on at. What happens to the card depends on where that Task is:
 
 | The run goes on at | The card |
 | --- | --- |
-| The failed Event, or another Event in the same Reparo Activity | Keeps running |
-| An Event in a later Reparo Activity of the same card | Keeps running |
-| An Event in an earlier Reparo Activity of the same card | Ends and starts again |
-| An Event after the card | Ends, as it normally does |
-| An Event before the card | Ends, and starts again when the run reaches it |
+| The failed Task, or another Task in the same Reparo Activity | Keeps running |
+| A Task in a later Reparo Activity of the same card | Keeps running |
+| A Task in an earlier Reparo Activity of the same card | Ends and starts again |
+| A Task after the card | Ends, as it normally does |
+| A Task before the card | Ends, and starts again when the run reaches it |
 
 **Going back to an earlier Activity of the same card is a known limitation.** If the card opened the application,
 it closes it and opens it again, and what Reparo repaired on the screen is lost. The activity that failed may then
@@ -89,12 +89,12 @@ Use Application/Browser 'Spending'
 ```
 Use Application/Browser 'Spending limits'
   Reparo Activity "Check the limit"
-    Reparo Event "Read the limit"
+    Reparo Task "Read the limit"
   Use Application/Browser 'Spending'
     Reparo Activity "Approve the request"
-      Reparo Event "Confirm the approval"
+      Reparo Task "Confirm the approval"
   Reparo Activity "Check the limit again"
-    Reparo Event "Read the limit left"
+    Reparo Task "Read the limit left"
 ```
 
 Each card follows the table above. When "Confirm the approval" fails in the inner card:
