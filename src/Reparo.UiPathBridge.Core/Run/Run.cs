@@ -17,7 +17,7 @@ public sealed class Run
     private readonly List<TaskEvent> uiLog = new();
     private readonly Dictionary<string, int> runningPasses = new();
     private readonly Dictionary<(string Loop, string OuterPasses), int> highestPasses = new();
-    private TaskEvent? current;
+    private TaskEvent? runningEvent;
     private VariablesSnapshot variablesAtEventStart = new(Array.Empty<VariableState>());
     private bool handedOver;
     private RecoveryEnd? recovery;
@@ -52,12 +52,15 @@ public sealed class Run
         }
     }
 
-    /// <summary>Starts an Event of a Task, to be told what the Task's UiPath UI activities do.</summary>
+    /// <summary>
+    /// Starts an Event of a Task, to be told what the Task's UiPath UI activities do. Returns null for a Task the Process
+    /// definition doesn't list.
+    /// </summary>
     public TaskEvent? EnterTask(string taskId, params VariableState[] variables)
     {
-        current = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task)) : null;
+        runningEvent = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task)) : null;
         variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
-        return current;
+        return runningEvent;
     }
 
     /// <summary>Adds the Event of the Task that ran to its end to the UI log. Throws when more than one of its UI actions succeeded.</summary>
@@ -65,18 +68,20 @@ public sealed class Run
     {
         // The definition doesn't look inside every UiPath activity, such as a Switch. And a Continuation that goes on
         // elsewhere completes the failed Task without running it to its end.
-        if (resumePoint is not null || current is null || current.Task.Id != taskId)
+        if (resumePoint is not null || runningEvent is null || runningEvent.Task.Id != taskId)
         {
             return;
         }
 
-        if (current.TwoActions is { } actions)
+        if (runningEvent.TwoActions is { } actions)
         {
-            throw new ProcessBugException($"Task '{current.Task.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. A Task holds one UI action: give each its own Reparo Task.");
+            throw new ProcessBugException($"Task '{runningEvent.Task.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. A Task holds one UI action: give each its own Reparo Task.");
         }
 
-        current.Close(at);
-        uiLog.Add(current);
+        // The UI log keeps the Event itself, which nothing changes once it closes: the UiTracker lets go of it as its Task
+        // ends, and StartOver reaches only the Event of a Task that hasn't closed.
+        runningEvent.Close(at);
+        uiLog.Add(runningEvent);
     }
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
@@ -85,7 +90,7 @@ public sealed class Run
 
     public Func<CancellationToken, Task>? RecoveryOf(string taskId, Failure failure, string? application)
     {
-        if (reparo is null || !tasks.TryGetValue(taskId, out var failed))
+        if (reparo is null || runningEvent is not { } failed || failed.Task.Id != taskId)
         {
             return null;
         }
@@ -98,7 +103,7 @@ public sealed class Run
         }
 
         // Only a UI failure gets past the refusals, and every UI failure has its error.
-        var errored = new ErroredActivity(activity, recoveryTasks.GetValueOrDefault(activity.Id, activity.Name), failed.Task, InPasses(failed.Task), current?.Attempt, application, failure.Error!);
+        var errored = new ErroredActivity(failed, recoveryTasks.GetValueOrDefault(activity.Id, activity.Name), application, failure.Error!);
         handedOver = true;
         return cancellation => RecoverAsync(reparo, errored, cancellation);
     }
@@ -221,7 +226,7 @@ public sealed class Run
             }
 
             resumePoint = null;
-            current?.StartOver();
+            runningEvent?.StartOver();
             return NextStep.RunFromStart;
         }
 
@@ -300,7 +305,7 @@ public sealed class Run
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
-        var recoveryLog = RecoveryLog(errored.Activity, errored.Task.Id);
+        var recoveryLog = RecoveryLog(errored.Event.Activity, errored.Event.Task.Id);
 
         recoveryLog(TraceEventType.Information, "UI failure handed to Reparo");
         Modalities? modalities = null;
