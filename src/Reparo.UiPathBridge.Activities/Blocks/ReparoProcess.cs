@@ -11,7 +11,7 @@ namespace Reparo.UiPathBridge.Activities;
 public sealed class ReparoProcess : ReparoContainer
 {
     private readonly Variable<Settings?> settings = new();
-    private readonly Variable<IRecoveryClient?> client = new();
+    private readonly Variable<string?> caseId = new();
     private readonly CredentialAsset credentialAsset = new();
     private Activity? root;
 
@@ -24,7 +24,7 @@ public sealed class ReparoProcess : ReparoContainer
         base.CacheMetadata(metadata);
         root = metadata.Environment.Root;
         metadata.AddImplementationVariable(settings);
-        metadata.AddImplementationVariable(client);
+        metadata.AddImplementationVariable(caseId);
         credentialAsset.Declare(metadata);
         metadata.AddDefaultExtensionProvider(() => new UiTracker());
     }
@@ -33,23 +33,14 @@ public sealed class ReparoProcess : ReparoContainer
     {
         var runtime = context.GetExtension<IExecutorRuntime>();
         var readVariable = context.GetExtension<ReadVariable>() ?? ReadVariable;
-        var read = Settings.Read(readVariable.Invoke, ReadTab, Log(runtime));
-        switch (read?.RobotKey)
+        settings.Set(context, Settings.Read(readVariable.Invoke, ReadTab, Log(runtime)));
+        if (CaseId is null)
         {
-            case RobotKeyFromVariable variable:
-                Start(context, read, Connect(context, read, variable.Key));
-                break;
-            case RobotKeyAsset asset when credentialAsset.CanRead:
-                settings.Set(context, read);
-                credentialAsset.Read(context, asset, RobotKeyRead, RobotKeyUnreadable);
-                break;
-            case RobotKeyAsset:
-                Settings.UnreadableAsset(Log(runtime), "the project has no UiPath.System.Activities");
-                Start(context, read, null);
-                break;
-            default:
-                Start(context, read, null);
-                break;
+            ReadRobotKey(context);
+        }
+        else
+        {
+            context.ScheduleActivity(CaseId, CaseIdGiven, CaseIdFaulted);
         }
 
         string? ReadTab(string key) => runtime.Settings.TryGetValue<string>(key, out var value) ? value : null;
@@ -90,9 +81,8 @@ public sealed class ReparoProcess : ReparoContainer
             return;
         }
 
-        var read = settings.Get(context)!;
         var robotKey = getCredential.State == ActivityInstanceState.Closed ? credentialAsset.Password(context) : null;
-        Start(context, read, robotKey is null ? null : Connect(context, read, robotKey));
+        Start(context, robotKey is null ? null : Connect(context, settings.Get(context)!, robotKey));
     }
 
     private void RobotKeyUnreadable(NativeActivityFaultContext context, Exception exception, ActivityInstance _)
@@ -101,36 +91,44 @@ public sealed class ReparoProcess : ReparoContainer
         Settings.UnreadableAsset(Log(context.GetExtension<IExecutorRuntime>()), $"Get Credential failed ({exception.GetType().Name})");
     }
 
-    private void Start(NativeActivityContext context, Settings? read, IRecoveryClient? reparo)
-    {
-        settings.Set(context, read);
-        client.Set(context, reparo);
-        if (CaseId is null)
-        {
-            Begin(context, null);
-        }
-        else
-        {
-            context.ScheduleActivity(CaseId, CaseIdGiven, CaseIdFaulted);
-        }
-    }
-
-    private void CaseIdGiven(NativeActivityContext context, ActivityInstance evaluation, string? caseId)
+    private void CaseIdGiven(NativeActivityContext context, ActivityInstance evaluation, string? given)
     {
         if (context.IsCancellationRequested)
         {
             return;
         }
 
-        Begin(context, caseId);
+        caseId.Set(context, given);
+        ReadRobotKey(context);
     }
 
     private void CaseIdFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance evaluation) =>
         NewRun(context, null).Run.EndAsync(RunEnd.Failure).GetAwaiter().GetResult();
 
-    private void Begin(NativeActivityContext context, string? caseId)
+    private void ReadRobotKey(NativeActivityContext context)
     {
-        var (run, ids) = NewRun(context, caseId);
+        var read = settings.Get(context);
+        switch (read?.RobotKey)
+        {
+            case RobotKeyFromVariable variable:
+                Start(context, Connect(context, read, variable.Key));
+                break;
+            case RobotKeyAsset asset when credentialAsset.CanRead:
+                credentialAsset.Read(context, asset, RobotKeyRead, RobotKeyUnreadable);
+                break;
+            case RobotKeyAsset:
+                Settings.UnreadableAsset(Log(context.GetExtension<IExecutorRuntime>()), "the project has no UiPath.System.Activities");
+                Start(context, null);
+                break;
+            default:
+                Start(context, null);
+                break;
+        }
+    }
+
+    private void Start(NativeActivityContext context, IRecoveryClient? reparo)
+    {
+        var (run, ids) = NewRun(context, reparo);
         var variables = new ProcessVariables(context, Variables);
         run.Start(variables.Read());
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids, variables));
@@ -142,7 +140,7 @@ public sealed class ReparoProcess : ReparoContainer
         base.Execute(context);
     }
 
-    private (Run Run, BlockIds Ids) NewRun(NativeActivityContext context, string? caseId)
+    private (Run Run, BlockIds Ids) NewRun(NativeActivityContext context, IRecoveryClient? reparo)
     {
         var runtime = context.GetExtension<IExecutorRuntime>();
         var read = settings.Get(context);
@@ -152,8 +150,9 @@ public sealed class ReparoProcess : ReparoContainer
         var typeMethod = read?.TypeMethod ?? TypeMethod.Keys;
         var startModalities = context.GetExtension<StartModalities>() ?? (modalityLog => new Modalities(new VisionModality(typeMethod, modalityLog)));
         var modelExport = new ModelExport(read?.ModelFormat ?? ModelFormat.Xaml, file);
-        caseId = string.IsNullOrWhiteSpace(caseId) ? job.JobId.ToString() : caseId;
-        return (new Run(BlockTree.DefinitionOf(this, ids), caseId, modelExport, client.Get(context), startModalities, Log(runtime)), ids);
+        var given = caseId.Get(context);
+        var id = string.IsNullOrWhiteSpace(given) ? job.JobId.ToString() : given;
+        return (new Run(BlockTree.DefinitionOf(this, ids), id, modelExport, reparo, startModalities, Log(runtime)), ids);
     }
 }
 
