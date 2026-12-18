@@ -12,7 +12,7 @@ namespace Reparo.UiPathBridge.Activities.Tests;
 
 public class FurtherControlFlowTests
 {
-    private const string Overruled = "[Reparo.run] Reparo's Continuation takes pass 3 of 'Requests left?', which its condition doesn't pick (case_id=1)";
+    private static readonly string Overruled = $"[Reparo.run] Reparo's Continuation takes pass 3 of 'Requests left?', which its condition doesn't pick (case_id={CompiledWorkflow.JobKey})";
 
     private static readonly string[] EveryPass =
     {
@@ -136,7 +136,7 @@ public class FurtherControlFlowTests
         RunProcess(Routing("104", withDefault: true));
 
         Assert.Equal(new[] { "check", "hold" }, performed);
-        Assert.Contains("[Reparo.run] Reparo's Continuation takes the Default arm of 'Route', which its expression doesn't pick (case_id=1)", logged);
+        Assert.Contains($"[Reparo.run] Reparo's Continuation takes the Default arm of 'Route', which its expression doesn't pick (case_id={CompiledWorkflow.JobKey})", logged);
     }
 
     private ReparoProcess Routing(string request, bool withDefault) => new()

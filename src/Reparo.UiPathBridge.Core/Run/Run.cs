@@ -5,13 +5,14 @@ namespace Reparo.UiPathBridge.Core;
 
 public sealed class Run
 {
-    private const string CaseId = "1";
     private readonly BlockDefinition process;
+    private readonly string caseId;
     private readonly ModelExport modelExport;
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
     private readonly Action<TraceEventType, string> log;
     private readonly HashSet<string> notRecoverable = new();
+    private readonly Dictionary<string, string> recoveryTasks = new();
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Event)> events;
     private readonly List<LoggedEvent> uiLog = new();
     private readonly Dictionary<string, int> runningPasses = new();
@@ -23,9 +24,10 @@ public sealed class Run
     private ResumePoint? resumePoint;
     private bool continued;
 
-    public Run(BlockDefinition process, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
+    public Run(BlockDefinition process, string caseId, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log)
     {
         this.process = process;
+        this.caseId = caseId;
         this.modelExport = modelExport;
         this.reparo = reparo;
         this.startModalities = startModalities;
@@ -46,7 +48,7 @@ public sealed class Run
         var keptLive = new VariablesSnapshot(variables).KeptLive.Select(variable => $"{variable.Name} ({variable.Type})").ToList();
         if (keptLive.Count > 0)
         {
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo can't see or change these Variables: {string.Join(", ", keptLive)} (case_id={CaseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo can't see or change these Variables: {string.Join(", ", keptLive)} (case_id={caseId})");
         }
     }
 
@@ -78,7 +80,7 @@ public sealed class Run
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
     public void MissedUiPathActivity(Exception exception) =>
-        log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={CaseId})");
+        log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={caseId})");
 
     public Func<CancellationToken, Task>? RecoveryOf(string eventId, Failure failure, string? application)
     {
@@ -95,7 +97,7 @@ public sealed class Run
         }
 
         // Only a UI failure gets past the refusals, and every UI failure has its error.
-        var errored = new ErroredActivity(activity, failed.Event, InPasses(failed.Event), performance.Attempt, application, failure.Error!);
+        var errored = new ErroredActivity(activity, recoveryTasks.GetValueOrDefault(activity.Id, activity.Name), failed.Event, InPasses(failed.Event), performance.Attempt, application, failure.Error!);
         handedOver = true;
         return cancellation => RecoverAsync(reparo, errored, cancellation);
     }
@@ -113,6 +115,18 @@ public sealed class Run
         }
     }
 
+    public void SetRecoveryTask(string activityId, string? task)
+    {
+        if (string.IsNullOrWhiteSpace(task))
+        {
+            recoveryTasks.Remove(activityId);
+        }
+        else
+        {
+            recoveryTasks[activityId] = task;
+        }
+    }
+
     /// <summary>
     /// Starts pass <paramref name="pass"/> of a loop. A Continuation may take a While's pass that its condition, checked
     /// again on the way, doesn't pick: <paramref name="conditionPicksIt"/> is then false, and the log has a Warning.
@@ -122,7 +136,7 @@ public sealed class Run
         if (!conditionPicksIt)
         {
             var loop = process.Blocks.Single(block => block.Id == loopId);
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes pass {pass} of '{loop.Name}', which its condition doesn't pick (case_id={CaseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes pass {pass} of '{loop.Name}', which its condition doesn't pick (case_id={caseId})");
         }
 
         runningPasses[loopId] = pass;
@@ -166,7 +180,7 @@ public sealed class Run
         var outcome = OutcomeOf(end);
         var recoveryId = recovery?.Done?.RecoveryId;
         var after = recoveryId is null ? "" : $" after Recovery {recoveryId}";
-        log(outcome == Outcome.Completed ? TraceEventType.Information : TraceEventType.Error, $"[Reparo.run] The run ended: {TextOf(outcome)}{after} (case_id={CaseId})");
+        log(outcome == Outcome.Completed ? TraceEventType.Information : TraceEventType.Error, $"[Reparo.run] The run ended: {TextOf(outcome)}{after} (case_id={caseId})");
         if (reparo is null || recoveryId is null)
         {
             return;
@@ -176,11 +190,11 @@ public sealed class Run
         try
         {
             await reparo.ReportAsync(recoveryId, success).ConfigureAwait(false);
-            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={CaseId})");
+            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={caseId})");
         }
         catch (Exception exception)
         {
-            log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={CaseId})");
+            log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={caseId})");
         }
     }
 
@@ -220,7 +234,7 @@ public sealed class Run
         if (block.Shape.IsChoice() && armPicked is { } picked && picked != arm)
         {
             var picker = block.Shape == Shape.Switch ? "expression" : "condition";
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its {picker} doesn't pick (case_id={CaseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its {picker} doesn't pick (case_id={caseId})");
         }
 
         var pass = block.Shape.IsLoop() ? passes[path.Take(at).Loops().Count()] : 0;
@@ -280,7 +294,7 @@ public sealed class Run
     private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string eventId)
     {
         var passes = string.Join(',', RunningPassesAround(eventId).Select(pass => pass.ToString(CultureInfo.InvariantCulture)));
-        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={CaseId}, activity_id={activity.Id}, event_id={eventId}, loop_iteration=[{passes}])");
+        return (level, message) => log(level, $"[Reparo.recovery] {message} (case_id={caseId}, activity_id={activity.Id}, event_id={eventId}, loop_iteration=[{passes}])");
     }
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
@@ -294,7 +308,7 @@ public sealed class Run
         {
             modalities = startModalities(recoveryLog);
             var variables = variablesAtEventStart.Sent;
-            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
+            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, caseId, modalities.Names);
             recovery = await client.RecoverAsync(payload, modalities, recoveryLog, cancellation).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

@@ -50,7 +50,7 @@ public class FurtherControlFlowTests
     private readonly Run run;
 
     public FurtherControlFlowTests() =>
-        run = new(Definition, new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")), reparo, _ => new Modalities(), (level, message) => logged.Add($"{level} {message}"));
+        run = new(Definition, "1", new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")), reparo, _ => new Modalities(), (level, message) => logged.Add($"{level} {message}"));
 
     [Fact]
     public void BreakCompletesTheBlocksUpToItsLoopAndTheLoopItself()
@@ -69,6 +69,7 @@ public class FurtherControlFlowTests
     {
         var outside = new Run(
             Blocks.Sequence("Main-ReparoProcess_1", "Work", Blocks.Sequence(Work, "Work", Blocks.Event("Main-ReparoEvent_1", "Open"), Blocks.Break("Main-ReparoBreak_2"))),
+            "1",
             new(ModelFormat.Compact, new WorkflowFile(@"C:\project", "Main.xaml")),
             reparo,
             _ => new Modalities(),

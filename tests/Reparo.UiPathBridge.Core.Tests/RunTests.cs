@@ -130,7 +130,7 @@ public class RunTests
     [Fact]
     public async Task ModalitiesThatCannotStartLeaveReparoUnavailable()
     {
-        var run = new Run(Process, Model, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
+        var run = new Run(Process, "1", Model, reparo, _ => throw new InvalidOperationException(), (level, message) => logged.Add($"{level} {message}"));
 
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
         await run.EndAsync(RunEnd.Failure);
@@ -396,7 +396,7 @@ public class RunTests
     [Fact]
     public void TwoUiActionsThatSucceedInOneEventAreAProcessBug()
     {
-        var run = new Run(Process, Model, reparo: null, _ => new Modalities(vision), (_, _) => { });
+        var run = new Run(Process, "1", Model, reparo: null, _ => new Modalities(vision), (_, _) => { });
         var performance = run.EnterEvent(First);
         performance.ActionSucceeded("1.4", Click, stateBefore: null, stateAfter: null, "Spending requests", At);
         performance.ActionSucceeded("1.5", FakeUiPathActivity.Modern("NTypeInto", "'Reason'"), stateBefore: null, stateAfter: null, "Spending requests", At);
@@ -466,7 +466,7 @@ public class RunTests
     {
         var activity = FakeUiPathActivity.Modern(type, "'PIN'", hasOutput: property == "Attribute") with { Properties = new() { [property] = value } };
         var process = Blocks.Sequence("Main-ReparoProcess_1", "Sign in", Blocks.Sequence("Main-ReparoActivity_1", "Sign in", Blocks.Event(First, "Enter the PIN", secret: true), Blocks.Event(Failed, "Enter it again", secret: true)));
-        var run = new Run(process, Model, reparo, _ => new Modalities(vision), (_, _) => { });
+        var run = new Run(process, "1", Model, reparo, _ => new Modalities(vision), (_, _) => { });
         var performance = run.EnterEvent(First);
         if (activity.HasOutput)
         {
@@ -506,5 +506,5 @@ public class RunTests
     private static RecoveryEnd Recovered(string? eventId, params int[] passes) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", ProcessFinished: false, eventId, passes, new Dictionary<string, JsonElement>()));
 
-    private Run NewRun() => new(Process, Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
+    private Run NewRun() => new(Process, "1", Model, reparo, _ => new Modalities(vision), (level, message) => logged.Add($"{level} {message}"));
 }

@@ -49,7 +49,7 @@ public class VariablesTests
         Assert.All(seen, value => Assert.Same(signature, value));
         Assert.Equal(2, seen.Count);
         Assert.Equal("{}", sent.GetRawText());
-        Assert.Contains("[Reparo.run] Reparo can't see or change these Variables: signature (System.Drawing.Image) (case_id=1)", logged);
+        Assert.Contains($"[Reparo.run] Reparo can't see or change these Variables: signature (System.Drawing.Image) (case_id={CompiledWorkflow.JobKey})", logged);
     }
 
     [Fact]

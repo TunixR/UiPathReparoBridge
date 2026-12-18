@@ -224,7 +224,7 @@ public class VariablesTests
     [Fact]
     public void ARunWithoutReparoWarnsOfNoVariables()
     {
-        new Run(Process, Model, reparo: null, _ => new Modalities(new FakeModality()), (_, message) => logged.Add(message)).Start(new VariableState("password", typeof(SecureString), null));
+        new Run(Process, "1", Model, reparo: null, _ => new Modalities(new FakeModality()), (_, message) => logged.Add(message)).Start(new VariableState("password", typeof(SecureString), null));
 
         Assert.Empty(logged);
     }
@@ -272,7 +272,7 @@ public class VariablesTests
     private static RecoveryEnd Recovered(string variables, bool processFinished = false) =>
         new(RecoveryEnding.Recovered, new Done("recovery-1", processFinished, Failed, Array.Empty<int>(), JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(variables)!));
 
-    private Run NewRun() => new(Process, Model, reparo, _ => new Modalities(new FakeModality()), (level, message) => logged.Add($"{level} {message}"));
+    private Run NewRun() => new(Process, "1", Model, reparo, _ => new Modalities(new FakeModality()), (level, message) => logged.Add($"{level} {message}"));
 
     private static DataTable Requests()
     {

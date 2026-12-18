@@ -322,7 +322,7 @@ public class UiLogTests
 
         Assert.Equal("none", logged["action_type"]);
         Assert.Equal(
-            "[Reparo.run] The UI log misses a UiPath activity that couldn't be read: TargetInvocationException (case_id=1)",
+            $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: TargetInvocationException (case_id={CompiledWorkflow.JobKey})",
             Assert.Single(log, line => line.Contains("UI log", StringComparison.Ordinal)));
     }
 

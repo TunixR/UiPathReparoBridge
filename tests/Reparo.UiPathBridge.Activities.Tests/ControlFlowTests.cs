@@ -114,7 +114,7 @@ public class ControlFlowTests
         RunProcess();
 
         Assert.Equal(new[] { "escalate 105", "open 106" }, performed.Skip(UpToTheFailure.Length).Take(2));
-        Assert.Contains("[Reparo.run] Reparo's Continuation takes the Then arm of 'Over budget?', which its condition doesn't pick (case_id=1)", logged);
+        Assert.Contains($"[Reparo.run] Reparo's Continuation takes the Then arm of 'Over budget?', which its condition doesn't pick (case_id={CompiledWorkflow.JobKey})", logged);
     }
 
     [Fact]
