@@ -287,6 +287,16 @@ public class UiLogTests
     }
 
     [Fact]
+    public void AStateIsReadOnNoThreadOfThePoolBecauseAReadThatNeverAnswersWouldKeepIt()
+    {
+        states = _ => $"from the pool: {Thread.CurrentThread.IsThreadPoolThread}";
+
+        var logged = TheEvent(new NClick { Target = new() { FriendlyName = "'Approve'" } });
+
+        Assert.Equal(("from the pool: False", "from the pool: False"), (logged["previous_state"], logged["current_state"]));
+    }
+
+    [Fact]
     public void TwoUiActionsThatSucceedInOneTaskAreAProcessBugThatReparoNeverGets()
     {
         first.Body = new Sequence

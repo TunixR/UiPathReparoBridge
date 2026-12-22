@@ -122,7 +122,8 @@ internal sealed class UiTracker : TrackingParticipant
 
     private string? StateOf(LiveUiPathActivity activity)
     {
-        var reading = Task.Run(() => readState(activity));
+        // A read that never answers keeps its thread, and the run needs those of the pool.
+        var reading = Task.Factory.StartNew(() => readState(activity), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         try
         {
             return reading.Wait(stateReadLimit) ? reading.Result : null;
