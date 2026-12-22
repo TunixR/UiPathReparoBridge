@@ -1,28 +1,36 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
 namespace Reparo.UiPathBridge.Activities;
 
-internal static class BlockIcon
+/// <summary>A drawing on a 16 by 16 grid, in the path syntax of WPF and SVG.</summary>
+internal sealed class BlockIcon
 {
-    public static readonly Color ControlFlow = Color.FromRgb(0x5A, 0x5A, 0x5A);
+    public static readonly Color ControlFlow = Color.FromRgb(0x5E, 0x79, 0x91);
 
-    private const double Side = 16;
+    // A brush stretches what is drawn, so without this an icon narrower than the grid would be distorted.
+    private readonly DrawingGroup drawing = new() { Children = { new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 16, 16))) } };
 
-    public static DrawingBrush Of(string letters, Color color)
+    public BlockIcon(Color color) => Color = color;
+
+    public Color Color { get; }
+
+    public BlockIcon Fill(string path, Color? color = null)
     {
-        var text = new FormattedText(
-            letters, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI Bold"), letters.Length > 1 ? 8 : 11, Brushes.White, pixelsPerDip: 1);
-        var icon = new DrawingGroup
-        {
-            Children =
-            {
-                new GeometryDrawing(new SolidColorBrush(color), null, new RectangleGeometry(new Rect(0, 0, Side, Side), 3, 3)),
-                new GeometryDrawing(Brushes.White, null, text.BuildGeometry(new Point((Side - text.Width) / 2, (Side - text.Height) / 2))),
-            },
-        };
-        icon.Freeze();
-        return new DrawingBrush(icon);
+        drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(color ?? Color), null, Geometry.Parse(path)));
+        return this;
+    }
+
+    public BlockIcon Line(string path, Color? color = null)
+    {
+        drawing.Children.Add(new GeometryDrawing(null, new Pen(new SolidColorBrush(color ?? Color), 2), Geometry.Parse(path)));
+        return this;
+    }
+
+    public DrawingBrush ToBrush()
+    {
+        var brush = new DrawingBrush(drawing);
+        brush.Freeze();
+        return brush;
     }
 }

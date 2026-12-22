@@ -7,13 +7,11 @@ namespace Reparo.UiPathBridge.Activities;
 internal sealed class Badge : Border
 {
     public static readonly Color Attention = Colors.DarkOrange;
-    private const byte Tint = 0x22;
 
     public Badge(string text, Color color)
     {
         Text = text;
         ToolTip = text;
-        Background = new SolidColorBrush(Color.FromArgb(Tint, color.R, color.G, color.B));
         BorderBrush = new SolidColorBrush(color);
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(3);

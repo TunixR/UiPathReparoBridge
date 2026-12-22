@@ -16,7 +16,10 @@ internal sealed class ReparoSwitchDesigner : BlockDesigner
     private IReadOnlyList<ModelItem>? shown;
 
     public ReparoSwitchDesigner()
-        : base("Sw", BlockIcon.ControlFlow)
+        : base(new BlockIcon(BlockIcon.ControlFlow)
+            .Fill("M4,4 L8,8 L4,12 L0,8 Z")
+            .Line("M7,8 H13 M13,2 H11 A2,2 0 0 0 9,4 V12 A2,2 0 0 0 11,14 H13")
+            .Fill("M12.5,0 H14.5 A0.5,0.5 0 0 1 15,0.5 V3.5 A0.5,0.5 0 0 1 14.5,4 H12.5 A0.5,0.5 0 0 1 12,3.5 V0.5 A0.5,0.5 0 0 1 12.5,0 Z M12.5,6 H14.5 A0.5,0.5 0 0 1 15,6.5 V9.5 A0.5,0.5 0 0 1 14.5,10 H12.5 A0.5,0.5 0 0 1 12,9.5 V6.5 A0.5,0.5 0 0 1 12.5,6 Z M12.5,12 H14.5 A0.5,0.5 0 0 1 15,12.5 V15.5 A0.5,0.5 0 0 1 14.5,16 H12.5 A0.5,0.5 0 0 1 12,15.5 V12.5 A0.5,0.5 0 0 1 12.5,12 Z"))
     {
     }
 

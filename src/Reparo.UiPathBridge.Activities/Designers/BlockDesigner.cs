@@ -16,10 +16,10 @@ internal abstract class BlockDesigner : ActivityDesigner
     private readonly List<(TextBlock Hint, ModelItemCollection Blocks)> hints = new();
     private readonly Color color;
 
-    private protected BlockDesigner(string letters, Color color)
+    private protected BlockDesigner(BlockIcon icon)
     {
-        this.color = color;
-        Icon = BlockIcon.Of(letters, color);
+        color = icon.Color;
+        Icon = icon.ToBrush();
         Loaded += (_, _) =>
         {
             Model.ModelChanged -= ModelChanged;

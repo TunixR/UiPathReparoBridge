@@ -7,8 +7,8 @@ internal abstract class ReparoJumpDesigner : BlockDesigner
 {
     private readonly string effect;
 
-    private protected ReparoJumpDesigner(string letters, string effect)
-        : base(letters, BlockIcon.ControlFlow) => this.effect = effect;
+    private protected ReparoJumpDesigner(BlockIcon icon, string effect)
+        : base(icon) => this.effect = effect;
 
     private protected override IEnumerable<Badge> Badges() =>
         Around(ModelItem).Select(item => item.GetCurrentValue()).OfType<ReparoBlock>().Where(block => block.Shape.IsLoop()).Take(1)

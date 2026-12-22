@@ -8,12 +8,15 @@ namespace Reparo.UiPathBridge.Activities;
 internal class ReparoTaskDesigner : BlockDesigner
 {
     public ReparoTaskDesigner()
-        : this("T", Color.FromRgb(0x2E, 0x8B, 0x3E), "Drop one action here. A Sequence holds the checks around it too")
+        : this(new BlockIcon(Color.FromRgb(0x2B, 0x86, 0x47))
+            .Fill("M4,1 H12 A3,3 0 0 1 15,4 V12 A3,3 0 0 1 12,15 H4 A3,3 0 0 1 1,12 V4 A3,3 0 0 1 4,1 Z")
+            .Line("M4.25,8.25 L7,11 L11.75,5.25", Colors.White),
+            "Drop one action here. A Sequence holds the checks around it too")
     {
     }
 
-    private protected ReparoTaskDesigner(string letters, Color color, string hint)
-        : base(letters, color) => BodyHint = hint;
+    private protected ReparoTaskDesigner(BlockIcon icon, string hint)
+        : base(icon) => BodyHint = hint;
 
     private string BodyHint { get; }
 
