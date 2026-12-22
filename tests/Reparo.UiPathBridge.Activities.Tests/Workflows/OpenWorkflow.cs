@@ -18,8 +18,6 @@ namespace Reparo.UiPathBridge.Activities.Tests;
 /// <summary>A workflow file open in the designer engine Studio uses, in a window nobody sees.</summary>
 internal sealed class OpenWorkflow
 {
-    private static readonly object OneAtATime = new();
-
     // The engine makes one WPF application for the whole process, and only the thread that made it can use it.
     private static readonly Lazy<Dispatcher> Studio = new(() =>
     {
@@ -63,21 +61,18 @@ internal sealed class OpenWorkflow
 
     public static void Open(Activity root, Action<OpenWorkflow> use, IWorkflowDesignApi? api = null)
     {
-        lock (OneAtATime)
+        Studio.Value.Invoke(() =>
         {
-            Studio.Value.Invoke(() =>
+            var opened = new OpenWorkflow(root, api);
+            try
             {
-                var opened = new OpenWorkflow(root, api);
-                try
-                {
-                    use(opened);
-                }
-                finally
-                {
-                    opened.window.Close();
-                }
-            });
-        }
+                use(opened);
+            }
+            finally
+            {
+                opened.window.Close();
+            }
+        });
     }
 
     public ModelItem Item(Activity activity) =>

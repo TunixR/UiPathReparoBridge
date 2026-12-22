@@ -7,6 +7,7 @@ using UiPath.Studio.Activities.Api;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
 
+[Collection(InStudio.Name)]
 public sealed class InstrumentedTests : IDisposable
 {
     private const string WithAProcess = @"Shared\SignIn.xaml";

@@ -15,6 +15,7 @@ using UiPath.UIAutomationNext.Activities;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
 
+[Collection(InStudio.Name)]
 public class DesignerTests
 {
     public static IEnumerable<object[]> ZonesOfEachBlock => new[]
