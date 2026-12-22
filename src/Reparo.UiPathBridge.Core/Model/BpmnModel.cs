@@ -60,7 +60,8 @@ internal static class BpmnModel
                     Shape.ForEach => ForEach(block, exits),
                     Shape.While => While(block, exits),
                     Shape.DoWhile => DoWhile(block, exits),
-                    Shape.Task => Task(block, exits),
+                    Shape.Task when block.Invocation is { WrittenStem: var stem } => Task(block, exits, "callActivity", stem is null ? null : new XAttribute("calledElement", stem)),
+                    Shape.Task => Task(block, exits, "task"),
                     Shape.Break => Break(exits),
                     Shape.Continue => Continue(exits),
                 };
@@ -88,9 +89,9 @@ internal static class BpmnModel
             return node;
         }
 
-        private List<Exit> Task(BlockDefinition block, List<Exit> exits)
+        private List<Exit> Task(BlockDefinition block, List<Exit> exits, string element, XAttribute? called = null)
         {
-            Nodes.Add(new XElement(Bpmn + "task", new XAttribute("id", block.Id), new XAttribute("name", block.Name)));
+            Nodes.Add(new XElement(Bpmn + element, new XAttribute("id", block.Id), new XAttribute("name", block.Name), called));
             Connect(exits, block.Id);
             return new() { new(block.Id) };
         }

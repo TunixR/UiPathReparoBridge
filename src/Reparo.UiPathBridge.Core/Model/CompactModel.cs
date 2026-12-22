@@ -19,6 +19,7 @@ internal static class CompactModel
         return block.Shape switch
         {
             Shape.Sequence => Outline(block.Children, depth),
+            Shape.Task when block.Invocation is { WrittenStem: var stem } => new[] { $"{indent}call {block.Id} {Quoted(block.Name)}{(stem is null ? "" : $": {stem}")}" },
             Shape.Task => new[] { $"{indent}{block.Id} {Quoted(block.Name)}" },
             Shape.While => Outline(block.Children, depth + 1).Prepend($"{indent}while {block.Id} {Quoted(block.Name)}"),
             Shape.DoWhile => Outline(block.Children, depth + 1).Prepend($"{indent}do {block.Id} {Quoted(block.Name)}").Append($"{indent}while"),

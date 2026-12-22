@@ -1,0 +1,31 @@
+{
+  "name": "Subprocesses",
+  "projectId": "124b63e2-5b7d-45c1-b826-59cd107535f1",
+  "description": "Processes that invoke other workflow files",
+  "main": "Main.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "ba7c755d-08bd-4f88-a975-118e0e5bae86",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

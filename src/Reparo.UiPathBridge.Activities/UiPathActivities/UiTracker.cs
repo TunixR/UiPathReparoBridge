@@ -74,7 +74,7 @@ internal sealed class UiTracker : TrackingParticipant
             // The only record Workflow gives before a UiPath activity runs. Its arguments have no values yet.
             case ActivityScheduledRecord { Child: { } child } when DepthOf(child.Id) == DepthOf(block):
                 var scheduled = Live(child, ImmutableDictionary<string, object>.Empty);
-                if (UiPathActivities.KindOf(scheduled) == UiPathActivityKind.Action)
+                if (taskEvent.KindOf(scheduled) == UiPathActivityKind.Action)
                 {
                     statesBefore[child.InstanceId] = StateOf(scheduled);
                 }
@@ -95,7 +95,7 @@ internal sealed class UiTracker : TrackingParticipant
     {
         var activity = Live(closed.Activity, closed.Arguments);
         var at = new DateTimeOffset(closed.EventTime);
-        switch (UiPathActivities.KindOf(activity))
+        switch (taskEvent.KindOf(activity))
         {
             case UiPathActivityKind.Action:
                 taskEvent.ActionSucceeded(closed.Activity.Id, activity, statesBefore.GetValueOrDefault(closed.Activity.InstanceId), StateOf(activity), application(), at);

@@ -15,6 +15,7 @@ internal static class BlockTree
             block.Arms.Select(arm => new Arm(arm.Body.SelectMany(BlocksIn).Select(child => DefinitionOf(child, ids)).ToList(), arm.Label)).ToList())
         {
             ForEach = block.ForEach,
+            Invocation = block.InvocationFrom(ids),
             Secret = block.HoldsSecret,
         };
 

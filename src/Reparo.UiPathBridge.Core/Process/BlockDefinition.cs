@@ -4,6 +4,8 @@ public sealed record BlockDefinition(string Id, string Name, Shape Shape, IReadO
 {
     public ForEachVariables? ForEach { get; init; }
 
+    public Invocation? Invocation { get; init; }
+
     public bool Secret { get; init; }
 
     public IEnumerable<BlockDefinition> Children => Arms.SelectMany(arm => arm.Blocks);
@@ -39,6 +41,8 @@ public sealed record Arm(IReadOnlyList<BlockDefinition> Blocks, string Label = "
 public sealed record Enclosing(BlockDefinition Block, int Arm);
 
 public sealed record ForEachVariables(string Over, string Item);
+
+public sealed record Invocation(string? WrittenStem, bool Instrumented);
 
 internal static class EnclosingPath
 {

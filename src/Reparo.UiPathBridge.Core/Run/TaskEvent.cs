@@ -22,15 +22,25 @@ public sealed class TaskEvent
 
     internal Attempt? Attempt { get; private set; }
 
+    internal string? InvokedFile { get; private set; }
+
     internal LoggedUiPathActivity? Logged => action ?? lastRead;
 
     internal (string First, string Second)? TwoActions { get; private set; }
 
-    public void Started(IUiPathActivity activity) => Attempt = UiPathActivities.KindOf(activity) switch
+    // The invoke is what a Subprocess does. Any other Task may invoke a file next to its one UI action.
+    public UiPathActivityKind KindOf(IUiPathActivity activity) =>
+        Task.Invocation is not null && activity.TypeName == UiPathActivities.InvokeWorkflowFile ? UiPathActivityKind.Action : UiPathActivities.KindOf(activity);
+
+    public void Started(IUiPathActivity activity)
     {
-        UiPathActivityKind.NotUi => Attempt,
-        UiPathActivityKind.Check or UiPathActivityKind.Read or UiPathActivityKind.Action => new(UiPathActivities.ActionTypeOf(activity), InputOf(activity)),
-    };
+        InvokedFile = activity.TypeName == UiPathActivities.InvokeWorkflowFile ? activity.TextOf(UiPathActivities.WorkflowFileName) : InvokedFile;
+        Attempt = KindOf(activity) switch
+        {
+            UiPathActivityKind.NotUi => Attempt,
+            UiPathActivityKind.Check or UiPathActivityKind.Read or UiPathActivityKind.Action => new(UiPathActivities.ActionTypeOf(activity), InputOf(activity)),
+        };
+    }
 
     public void CheckPassed() => Attempt = null;
 

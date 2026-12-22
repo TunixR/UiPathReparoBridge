@@ -56,7 +56,7 @@ internal static class XamlModel
 
         // A Task the definition misses, such as one in a UiPath Switch, may be secret without anyone knowing.
         bool IsSecret(XElement element) =>
-            tasks.TryGetValue(IdRefOf(element) ?? "", out var known) ? known.Secret : element.Name.LocalName == "ReparoTask";
+            tasks.TryGetValue(IdRefOf(element) ?? "", out var known) ? known.Secret : element.Name.LocalName is "ReparoTask" or "ReparoSubprocess";
     }
 
     private static string? IdRefOf(XElement element) =>

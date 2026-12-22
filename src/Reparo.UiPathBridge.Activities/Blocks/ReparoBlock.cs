@@ -18,6 +18,8 @@ public abstract class ReparoBlock : NativeActivity
 
     internal virtual bool HoldsSecret => false;
 
+    internal virtual Invocation? InvocationFrom(BlockIds ids) => null;
+
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);

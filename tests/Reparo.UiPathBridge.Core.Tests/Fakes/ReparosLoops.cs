@@ -32,7 +32,7 @@ internal static class ReparosLoops
             }
         }
 
-        return process.Elements(Bpmn + "task").Select(task => (string)task.Attribute("id")!)
+        return process.Elements().Where(node => node.Name == Bpmn + "task" || node.Name == Bpmn + "callActivity").Select(task => (string)task.Attribute("id")!)
             .ToDictionary(task => task, task => bodies.Values.Count(body => body.Contains(task)));
     }
 
