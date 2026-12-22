@@ -34,6 +34,31 @@ Activities run in order, and so do the Tasks inside each one. To branch or loop,
 [Branches and loops](#branches-and-loops). Each time a Task runs is one Event of it, so a Task inside a loop has
 one Event per pass.
 
+## In Studio
+
+The blocks are in the Activities panel, under **Reparo**. Drag them onto the canvas, or into a block's drop zone. In the
+gap above or below a block, the one you drop goes there. A Reparo Process comes with a Reparo Activity and a Reparo Task
+inside:
+
+![The Reparo blocks in the Activities panel, and a Reparo Process just dropped on the canvas](images/reparo-process-dropped.png)
+
+Badges under a block's name show its key settings, so you can read a Process without opening Properties:
+
+![Two Reparo Activities, the second in a Reparo For Each, with their badges](images/process-with-badges.png)
+
+| Block | Badge | Meaning |
+| --- | --- | --- |
+| Reparo Process | Case id: from the run | CaseId is blank. Otherwise the badge has its expression. See [Case id](#case-id) |
+| | 5 Variables | How many Variables it declares |
+| | 1 kept live | How many of them stay in the run. See [Variables](#variables) |
+| Reparo Activity | Recovery task: ... | Its RecoveryTask. See [Recovery task](#recovery-task) |
+| Reparo Activity, Reparo Task, Reparo Subprocess | Not recoverable, or Recoverable when ... | Recoverable is off, or an expression decides. On, the default, has no badge |
+| Reparo Task, Reparo Subprocess | Secret | Secret is on. See [Secrets](secrets.md#secret-tasks) |
+| | Secret: types secure text | Secret is off, but the Task is Secret all the same |
+| Reparo Subprocess | Instrumented: its own run, or Uninstrumented: this Task's failure | See [Other workflow files](#other-workflow-files) |
+| Reparo While | Checks before each pass, or Checks after each pass | CheckFirst is on, or off |
+| Reparo Break, Reparo Continue | Leaves ..., or Next pass of ... | The loop it acts on |
+
 ## Nesting
 
 - A Reparo Task goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No Reparo Process goes
@@ -90,7 +115,8 @@ empty.
   pass for each loop around it, outermost first: "Check the line #1#0" is the first line of the second request.
 
 **Reparo Switch** runs the case whose value equals its Expression, and its Default when no case does. Like UiPath's
-Switch, it has a type for its values, such as String or Int32. Any case, and the Default, may be empty.
+Switch, it has a type for its values, such as String or Int32: Studio asks for it when you drop the block. **Add case**
+adds an arm for a value. Any case, and the Default, may be empty.
 
 **Reparo While** runs its Body again while its Condition is True:
 
@@ -188,7 +214,9 @@ Reparo Process "File the expenses"
       Click 'Send'
 ```
 
-Set **Instrumented** to say whether the file has a Reparo Process of its own.
+**Instrumented** says whether the file has a Reparo Process of its own. When you choose the file by its path, Studio
+sets it from that file, and one Undo takes both back. Set it yourself when the path is an expression, and check it
+when the file gains or loses its Reparo Process later.
 
 **Instrumented on: the file has its own Reparo Process.** The file runs as its own run. It has its own Variables, UI log
 and Recovery, and it reports its own result to Reparo. It takes the case id of the run that invokes it, unless its own
@@ -270,9 +298,11 @@ name. It is experimental: Reparo doesn't use it yet, and it may change.
 
 Declare a Variable on Reparo Process when Reparo may need it to repair the screen. In Studio, open Data Manager >
 Variables and set its scope to the Reparo Process. Studio shows that scope under the workflow file's name, such as
-Main, when Reparo Process is the outermost activity. Reparo gets the Variables declared there with a failure, by name
-and in plain text. It never gets the values that arguments, or UiPath variables declared anywhere else, have in the
-run.
+Main, when Reparo Process is the outermost block. When it is inside a UiPath activity and the list doesn't offer it,
+turn off the button beside **Scope**, which limits the list to what you selected on the canvas.
+
+Reparo gets the Variables declared there with a failure, by name and in plain text. It never gets the values that
+arguments, or UiPath variables declared anywhere else, have in the run.
 
 When Reparo has repaired the screen, the run goes on with the Variables **as they were when the failed Task
 started**, and not with what that Task had changed. **The Variables Reparo returns replace those start values.** If

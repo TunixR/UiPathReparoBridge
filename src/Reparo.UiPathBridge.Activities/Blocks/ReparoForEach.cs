@@ -2,18 +2,29 @@ using System.Activities;
 using System.Activities.Expressions;
 using System.Collections;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Markup;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
+[Designer(typeof(ReparoForEachDesigner))]
+[DisplayName("Reparo For Each")]
+[Description("Runs the blocks inside once for each item of a list.")]
+[ContentProperty(nameof(Body))]
 public sealed class ReparoForEach : ReparoBlock
 {
     private readonly Variable<int> pass = new();
 
+    [Category("Reparo")]
+    [Description("The name of the Variable that holds the list.")]
     public InArgument<IList> Over { get; set; } = new();
 
+    [Category("Reparo")]
+    [Description("The name of the Variable that gets each item.")]
     public InArgument<object> Item { get; set; } = new();
 
+    [Browsable(false)]
     public Collection<Activity> Body { get; } = new();
 
     internal override Shape Shape => Shape.ForEach;

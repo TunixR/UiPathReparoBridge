@@ -1,14 +1,19 @@
 using System.Activities;
+using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.ExceptionServices;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
+[Category("Reparo")]
 public abstract class ReparoBlock : NativeActivity
 {
     private readonly ActivityAction<Func<CancellationToken, Task>> awaitCall = AwaitCall.Handler();
     private readonly Variable<ExceptionDispatchInfo?> failure = new();
     private readonly Variable<int> arm = new();
+
+    protected ReparoBlock() => DisplayName = TypeDescriptor.GetAttributes(this).OfType<DisplayNameAttribute>().Single().DisplayName;
 
     internal abstract Shape Shape { get; }
 
@@ -140,4 +145,7 @@ public abstract class ReparoBlock : NativeActivity
     }
 }
 
-internal sealed record BlockArm(IList<Activity> Body, string Label = "");
+internal sealed record BlockArm(IList<Activity> Body, string Label = "")
+{
+    public static string LabelOfCase(object? value) => $"Case {Convert.ToString(value, CultureInfo.InvariantCulture)}";
+}

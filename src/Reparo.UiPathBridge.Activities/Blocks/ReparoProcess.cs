@@ -1,5 +1,6 @@
 using System.Activities;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Security;
 using Reparo.UiPathBridge.Core;
 using Reparo.UiPathBridge.Core.Vision;
@@ -8,6 +9,10 @@ using TraceEventType = System.Diagnostics.TraceEventType;
 
 namespace Reparo.UiPathBridge.Activities;
 
+[Designer(typeof(ReparoProcessDesigner))]
+[DisplayName("Reparo Process")]
+// The panel lists ReparoProcessFactory in its place.
+[Browsable(false)]
 public sealed class ReparoProcess : ReparoContainer
 {
     private readonly Variable<Settings?> settings = new();
@@ -15,8 +20,11 @@ public sealed class ReparoProcess : ReparoContainer
     private readonly CredentialAsset credentialAsset = new();
     private Activity? root;
 
+    [Browsable(false)]
     public Collection<Variable> Variables { get; } = new();
 
+    [Category("Reparo")]
+    [Description("What tells one run's failures from another's, such as an invoice number. Blank: the case id of the run that invokes this file, or the job's Key.")]
     public Activity<string>? CaseId { get; set; }
 
     protected override void CacheMetadata(NativeActivityMetadata metadata)

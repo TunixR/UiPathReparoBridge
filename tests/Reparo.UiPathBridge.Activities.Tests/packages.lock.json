@@ -27,6 +27,17 @@
           "Castle.Core": "5.1.1"
         }
       },
+      "System.Activities.Core.Presentation": {
+        "type": "Direct",
+        "requested": "[6.0.0-20231204.1, )",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "t/kYO9DQ1iwlE2baGvh7l+eCkvbY43XId+BwAyS+1vp284ysmF5GCkfQilOV4VahW5kcWH4fL9kD+skWVL4T4w==",
+        "dependencies": {
+          "System.Activities.Metadata": "6.0.0-20231204.1",
+          "System.ComponentModel.Composition": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "UiPath.Activities.Api": {
         "type": "Direct",
         "requested": "[24.10.1, )",
@@ -166,10 +177,24 @@
         "resolved": "4.1.0",
         "contentHash": "5gsbb2VLQVS//2DjyOWztkd1JaT5B4M3qFXs1n40I8E7SEVSP19CEGLT8Gf++d2YB4UkZf4gE+FZ8QWBbG3Dng=="
       },
+      "System.Activities.Metadata": {
+        "type": "Transitive",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "a3S1te7Xj6v1GIZpuJVby7YC4dbUXyNqmi9+JJGQBeSrb12ki9/upbyeofOYghnHbWby+TBFrC8Wn6BcTshlIA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
         "contentHash": "CPc6tWO1LAer3IzfZufDBRL+UZQcj5uS207NHALQzP84Vp/z6wF0Aa0YZImOQY8iStY0A2zI/e3ihKNPfUm8XA=="
+      },
+      "System.ComponentModel.Composition": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "TKOHGbuqp7++lEna7+p19kTR8rKeAeoo2Faab2n2q7spV2CWPevmUkghMG6POKfSdeQhtAJoNZ33FT+01CNe3g=="
       },
       "System.Diagnostics.EventLog": {
         "type": "Transitive",
@@ -269,6 +294,17 @@
           "Castle.Core": "5.1.1"
         }
       },
+      "System.Activities.Core.Presentation": {
+        "type": "Direct",
+        "requested": "[6.0.0-20231204.1, )",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "t/kYO9DQ1iwlE2baGvh7l+eCkvbY43XId+BwAyS+1vp284ysmF5GCkfQilOV4VahW5kcWH4fL9kD+skWVL4T4w==",
+        "dependencies": {
+          "System.Activities.Metadata": "6.0.0-20231204.1",
+          "System.ComponentModel.Composition": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "UiPath.Activities.Api": {
         "type": "Direct",
         "requested": "[24.10.1, )",
@@ -408,10 +444,24 @@
         "resolved": "4.1.0",
         "contentHash": "5gsbb2VLQVS//2DjyOWztkd1JaT5B4M3qFXs1n40I8E7SEVSP19CEGLT8Gf++d2YB4UkZf4gE+FZ8QWBbG3Dng=="
       },
+      "System.Activities.Metadata": {
+        "type": "Transitive",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "a3S1te7Xj6v1GIZpuJVby7YC4dbUXyNqmi9+JJGQBeSrb12ki9/upbyeofOYghnHbWby+TBFrC8Wn6BcTshlIA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
         "contentHash": "CPc6tWO1LAer3IzfZufDBRL+UZQcj5uS207NHALQzP84Vp/z6wF0Aa0YZImOQY8iStY0A2zI/e3ihKNPfUm8XA=="
+      },
+      "System.ComponentModel.Composition": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "TKOHGbuqp7++lEna7+p19kTR8rKeAeoo2Faab2n2q7spV2CWPevmUkghMG6POKfSdeQhtAJoNZ33FT+01CNe3g=="
       },
       "System.Diagnostics.EventLog": {
         "type": "Transitive",
@@ -511,6 +561,17 @@
           "Castle.Core": "5.1.1"
         }
       },
+      "System.Activities.Core.Presentation": {
+        "type": "Direct",
+        "requested": "[6.0.0-20231204.1, )",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "t/kYO9DQ1iwlE2baGvh7l+eCkvbY43XId+BwAyS+1vp284ysmF5GCkfQilOV4VahW5kcWH4fL9kD+skWVL4T4w==",
+        "dependencies": {
+          "System.Activities.Metadata": "6.0.0-20231204.1",
+          "System.ComponentModel.Composition": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "UiPath.Activities.Api": {
         "type": "Direct",
         "requested": "[24.10.1, )",
@@ -650,10 +711,24 @@
         "resolved": "4.1.0",
         "contentHash": "5gsbb2VLQVS//2DjyOWztkd1JaT5B4M3qFXs1n40I8E7SEVSP19CEGLT8Gf++d2YB4UkZf4gE+FZ8QWBbG3Dng=="
       },
+      "System.Activities.Metadata": {
+        "type": "Transitive",
+        "resolved": "6.0.0-20231204.1",
+        "contentHash": "a3S1te7Xj6v1GIZpuJVby7YC4dbUXyNqmi9+JJGQBeSrb12ki9/upbyeofOYghnHbWby+TBFrC8Wn6BcTshlIA==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "4.7.0",
+          "UiPath.Workflow": "6.0.0-20230616-03"
+        }
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
         "contentHash": "CPc6tWO1LAer3IzfZufDBRL+UZQcj5uS207NHALQzP84Vp/z6wF0Aa0YZImOQY8iStY0A2zI/e3ihKNPfUm8XA=="
+      },
+      "System.ComponentModel.Composition": {
+        "type": "Transitive",
+        "resolved": "4.7.0",
+        "contentHash": "TKOHGbuqp7++lEna7+p19kTR8rKeAeoo2Faab2n2q7spV2CWPevmUkghMG6POKfSdeQhtAJoNZ33FT+01CNe3g=="
       },
       "System.Diagnostics.EventLog": {
         "type": "Transitive",

@@ -70,6 +70,13 @@ internal sealed class LiveUiPathActivity : IUiPathActivity
         activity.GetType().GetProperty(ElementOutput)?.PropertyType.GetGenericArguments().SingleOrDefault()
         ?? activity.GetType().GetProperty(nameof(Target))?.PropertyType.Assembly.GetType(UiElementType);
 
+    public static string? WrittenIn(Activity? expression) => expression switch
+    {
+        ITextExpression text => text.ExpressionText,
+        { } literal when IsLiteral(literal) => AsText(literal.GetType().GetProperty(nameof(Literal<object>.Value))!.GetValue(literal)),
+        _ => null,
+    };
+
     public string? Output() => Outputs.Select(output => Tracked(output.Name)).FirstOrDefault(text => text is not null);
 
     private (object Target, bool Modern)? UiPathTarget
@@ -90,9 +97,7 @@ internal sealed class LiveUiPathActivity : IUiPathActivity
 
     private static string? WrittenIn(object owner, string name) => owner.GetType().GetProperty(name)?.GetValue(owner) switch
     {
-        Argument { Expression: ITextExpression expression } => expression.ExpressionText,
-        Argument { Expression: { } expression } when IsLiteral(expression) => AsText(expression.GetType().GetProperty(nameof(Literal<object>.Value))!.GetValue(expression)),
-        Argument => null,
+        Argument argument => WrittenIn(argument.Expression),
         var value => AsText(value),
     };
 
