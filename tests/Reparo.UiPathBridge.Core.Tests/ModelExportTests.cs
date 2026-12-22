@@ -138,14 +138,16 @@ public sealed class ModelExportTests : IDisposable
             model);
     }
 
-    [Fact]
-    public void TheXamlModelMasksATaskTheDefinitionMisses()
+    [Theory]
+    [InlineData("ReparoTask")]
+    [InlineData("ReparoSubprocess")]
+    public void TheXamlModelMasksATaskTheDefinitionMisses(string block)
     {
         Save($@"<Activity {Namespaces}>
   <r:ReparoProcess sap2010:WorkflowViewState.IdRef='ReparoProcess_1'>
     <r:ReparoTask DisplayName='Open the sign-in page' sap2010:WorkflowViewState.IdRef='ReparoTask_1' />
     <Switch x:TypeArguments='x:String'>
-      <r:ReparoTask x:Key='pin' DisplayName='Enter the shared PIN' sap2010:WorkflowViewState.IdRef='ReparoTask_9'><!-- 4321 --><uix:NTypeInto Text='4321' /></r:ReparoTask>
+      <r:{block} x:Key='pin' DisplayName='Enter the shared PIN' sap2010:WorkflowViewState.IdRef='{block}_9'><!-- 4321 --><uix:NTypeInto Text='4321' /></r:{block}>
     </Switch>
     <r:ReparoTask DisplayName='Enter the PIN' sap2010:WorkflowViewState.IdRef='ReparoTask_2' />
   </r:ReparoProcess>
@@ -245,6 +247,28 @@ public sealed class ModelExportTests : IDisposable
             + "  while\n"
             + "  Main-ReparoTask_4 \"Close the queue\"",
             ModelIn(ModelFormat.Compact, Jumps));
+    }
+
+    [Fact]
+    public void TheCompactModelNamesTheFileASubprocessInvokes()
+    {
+        Assert.Equal(
+            "process File the expenses\n"
+            + "  call Main-ReparoSubprocess_1 \"Sign in\": Shared_x002F_SignIn\n"
+            + "  call Main-ReparoSubprocess_2 \"File the report\"",
+            ModelIn(ModelFormat.Compact, Expenses));
+    }
+
+    [Fact]
+    public void ASubprocessIsACallActivityInTheBpmnModel()
+    {
+        var model = ModelIn(ModelFormat.Bpmn, Expenses);
+
+        Assert.Equal(
+            new[] { ("Main-ReparoSubprocess_1", "Sign in", "Shared_x002F_SignIn"), ("Main-ReparoSubprocess_2", "File the report", null) },
+            XElement.Parse(model).Descendants().Where(element => element.Name.LocalName == "callActivity")
+                .Select(call => ((string)call.Attribute("id")!, (string)call.Attribute("name")!, (string?)call.Attribute("calledElement"))));
+        Assert.Equal(new Dictionary<string, int> { ["Main-ReparoSubprocess_1"] = 0, ["Main-ReparoSubprocess_2"] = 0 }, ReparosLoops.AroundEachTask(model));
     }
 
     [Fact]
@@ -397,7 +421,7 @@ public sealed class ModelExportTests : IDisposable
             flows.OrderBy(flow => flow, StringComparer.Ordinal));
     }
 
-    public static TheoryData<string> Definitions => new() { "sequence", "branches and loops", "whiles", "switches, breaks and continues", "empty arms and loops", "no Tasks" };
+    public static TheoryData<string> Definitions => new() { "sequence", "branches and loops", "whiles", "switches, breaks and continues", "empty arms and loops", "Subprocesses", "no Tasks" };
 
     [Theory]
     [MemberData(nameof(Definitions))]
@@ -419,6 +443,7 @@ public sealed class ModelExportTests : IDisposable
                     Blocks.ForEach("Main-ReparoForEach_1", "Each request", "requests", "request"),
                     Blocks.While("Main-ReparoWhile_1", "Requests left?"),
                     Blocks.DoWhile("Main-ReparoWhile_2", "Not saved yet?"))),
+            "Subprocesses" => Expenses,
             _ => Blocks.Sequence("Main-ReparoProcess_1", "Approve"),
         });
 
@@ -484,6 +509,12 @@ public sealed class ModelExportTests : IDisposable
         "Sign in",
         Blocks.Task("Main-ReparoTask_1", "Open the sign-in page"),
         Blocks.Task("Main-ReparoTask_2", "Enter the PIN", secret: true));
+
+    private static readonly BlockDefinition Expenses = Blocks.Sequence(
+        "Main-ReparoProcess_1",
+        "File the expenses",
+        Blocks.Subprocess("Main-ReparoSubprocess_1", "Sign in", "Shared_x002F_SignIn"),
+        Blocks.Subprocess("Main-ReparoSubprocess_2", "File the report", file: null));
 
     private static readonly BlockDefinition Queue = Blocks.Sequence(
         "Main-ReparoProcess_1",

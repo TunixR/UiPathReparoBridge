@@ -76,7 +76,8 @@ The outcome line gives one of these outcomes:
 ## The case id
 
 Each line holds the run's case id. By default it's the job's Key, the id Orchestrator shows for the job, so a job's
-logs and Reparo's records of it share an id. To use your own, such as an invoice number, see
+logs and Reparo's records of it share an id. A file with its own Reparo Process takes the case id of the run
+that invokes it. To use your own, such as an invoice number, see
 [Case id](building-a-process.md#case-id).
 
 ## Levels in production

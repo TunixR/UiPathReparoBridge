@@ -1,0 +1,85 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="Invoice" Type="InArgument(x:String)" />
+    <x:Property Name="Invoke" Type="InArgument(x:String)" />
+    <x:Property Name="File" Type="InArgument(x:String)" />
+    <x:Property Name="Steps" Type="InArgument(x:String)" />
+    <x:Property Name="Failures" Type="InArgument(x:Int32)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="File the expenses" sap2010:WorkflowViewState.IdRef="ReparoProcess_1" CaseId="[Invoice]">
+    <r:ReparoProcess.Body>
+      <r:ReparoActivity DisplayName="File the expenses" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+        <r:ReparoActivity.Body>
+          <Sequence DisplayName="Tasks" sap2010:WorkflowViewState.IdRef="Sequence_1">
+            <r:ReparoSwitch x:TypeArguments="x:String" DisplayName="How is the file invoked?" sap2010:WorkflowViewState.IdRef="ReparoSwitch_1" Expression="[Invoke]">
+              <r:ReparoSwitch.Cases>
+                <r:ReparoSubprocess x:Key="written" DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoSubprocess_1" Instrumented="False">
+                  <r:ReparoSubprocess.Body>
+                    <ui:InvokeWorkflowFile DisplayName="Invoke Workflow File" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1" UnSafe="False" WorkflowFileName="WithoutProcess.xaml">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="Steps">[Steps]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="Failures">[Failures]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                  </r:ReparoSubprocess.Body>
+                </r:ReparoSubprocess>
+                <r:ReparoSubprocess x:Key="computed" DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoSubprocess_2" Instrumented="False">
+                  <r:ReparoSubprocess.Body>
+                    <ui:InvokeWorkflowFile DisplayName="Invoke Workflow File" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_2" UnSafe="False" WorkflowFileName="[File]">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="Steps">[Steps]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="Failures">[Failures]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                  </r:ReparoSubprocess.Body>
+                </r:ReparoSubprocess>
+                <r:ReparoSubprocess x:Key="computed isolated" DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoSubprocess_3" Instrumented="False">
+                  <r:ReparoSubprocess.Body>
+                    <ui:InvokeWorkflowFile DisplayName="Invoke Workflow File" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_3" UnSafe="True" WorkflowFileName="[File]">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="Steps">[Steps]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="Failures">[Failures]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                  </r:ReparoSubprocess.Body>
+                </r:ReparoSubprocess>
+                <r:ReparoSubprocess x:Key="instrumented" DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoSubprocess_4" Instrumented="True">
+                  <r:ReparoSubprocess.Body>
+                    <ui:InvokeWorkflowFile DisplayName="Invoke Workflow File" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_4" UnSafe="False" WorkflowFileName="Shared\OwnProcess.xaml">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="Steps">[Steps]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="Failures">[Failures]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                  </r:ReparoSubprocess.Body>
+                </r:ReparoSubprocess>
+                <r:ReparoSubprocess x:Key="instrumented isolated" DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoSubprocess_5" Instrumented="True">
+                  <r:ReparoSubprocess.Body>
+                    <ui:InvokeWorkflowFile DisplayName="Invoke Workflow File" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_5" UnSafe="True" WorkflowFileName="Shared\OwnProcess.xaml">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="Steps">[Steps]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="Failures">[Failures]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                  </r:ReparoSubprocess.Body>
+                </r:ReparoSubprocess>
+              </r:ReparoSwitch.Cases>
+            </r:ReparoSwitch>
+            <r:ReparoTask DisplayName="Go on" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+              <r:ReparoTask.Body>
+                <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="went on" />
+              </r:ReparoTask.Body>
+            </r:ReparoTask>
+          </Sequence>
+        </r:ReparoActivity.Body>
+      </r:ReparoActivity>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

@@ -4,7 +4,7 @@ using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
-public sealed class ReparoTask : ReparoBlock
+public class ReparoTask : ReparoBlock
 {
     public Activity? Body { get; set; }
 

@@ -1,0 +1,38 @@
+<Activity x:Class="ClassicOwnProcess" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="Steps" Type="InArgument(x:String)" />
+    <x:Property Name="Failures" Type="InArgument(x:Int32)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Body>
+      <r:ReparoActivity DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+        <r:ReparoActivity.Body>
+          <r:ReparoTask DisplayName="Note the step" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+            <r:ReparoTask.Body>
+              <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="signed in" />
+            </r:ReparoTask.Body>
+          </r:ReparoTask>
+          <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+            <r:ReparoTask.Body>
+              <If DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="If_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
+                <If.Then>
+                  <ui:Click DisplayName="Click a button that isn't there (Classic)" sap2010:WorkflowViewState.IdRef="Click_1" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+                    <ui:Click.Target>
+                      <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Not open' /&gt;" TimeoutMS="1000" WaitForReady="NONE" />
+                    </ui:Click.Target>
+                  </ui:Click>
+                </If.Then>
+              </If>
+            </r:ReparoTask.Body>
+          </r:ReparoTask>
+        </r:ReparoActivity.Body>
+      </r:ReparoActivity>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

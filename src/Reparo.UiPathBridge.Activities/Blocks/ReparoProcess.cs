@@ -54,6 +54,8 @@ public sealed class ReparoProcess : ReparoContainer
 
     private protected override void ChildFaulted(NativeActivityFaultContext context, Exception exception, ActivityInstance child)
     {
+        FailureTypes.MarkEscaped(exception, context.GetExtension<IExecutorRuntime>().RunningJobInformation.WorkflowFilePath);
+
         // Catching the exception to wait without blocking would replace the failed activity in the UiPath Robot's error
         // trace with this one.
         var end = FailureTypes.Of(exception) is null ? RunEnd.BusinessException : RunEnd.Failure;
@@ -136,6 +138,7 @@ public sealed class ReparoProcess : ReparoContainer
     private void Start(NativeActivityContext context, IRecoveryClient? reparo)
     {
         var (run, ids) = NewRun(context, reparo);
+        OuterCaseId.Share(context, run.CaseId);
         var variables = new ProcessVariables(context, Variables);
         run.Start(variables.Read());
         context.Properties.Add(nameof(CurrentRun), new CurrentRun(run, ids, variables));
@@ -158,7 +161,7 @@ public sealed class ReparoProcess : ReparoContainer
         var startModalities = context.GetExtension<StartModalities>() ?? (modalityLog => new Modalities(new VisionModality(typeMethod, modalityLog)));
         var modelExport = new ModelExport(read?.ModelFormat ?? ModelFormat.Xaml, file);
         var given = caseId.Get(context);
-        var id = string.IsNullOrWhiteSpace(given) ? job.JobId.ToString() : given;
+        var id = string.IsNullOrWhiteSpace(given) ? OuterCaseId.Of(context) ?? job.JobId.ToString() : given;
         return (new Run(BlockTree.DefinitionOf(this, ids), id, modelExport, reparo, startModalities, Log(runtime), ShouldStop.Of(context)), ids);
     }
 }

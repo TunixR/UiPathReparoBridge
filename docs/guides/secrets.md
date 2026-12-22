@@ -41,6 +41,9 @@ Turn on **Secret** on a Reparo Task yourself when it types or reads anything els
 account number. It is a plain True or False, not an expression. A password typed through a Type Into's plain `Text`
 needs it too.
 
+Secret on a Reparo Subprocess doesn't reach into a file with its own Reparo Process: turn it on in that file, on each
+Task that needs it.
+
 | Of a Secret Task, Reparo gets | Reparo doesn't get |
 | --- | --- |
 | Its name, its action and when it ran | What it typed, or which attribute it read: `***` |
@@ -110,7 +113,7 @@ Nothing goes to Reparo until a failure does. Then the Bridge connects to the Bas
 | After a repair, whether the run succeeded | None |
 
 With the [Process model format](building-a-process.md#what-reparo-reads-of-your-workflow-file) `bpmn` or `compact`,
-Reparo gets the names, and the values of a Reparo Switch's cases, instead of the workflow file. No annotation,
-selector, expression or default leaves the machine in it.
+Reparo gets the names, the files your Reparo Subprocesses invoke, and the values of a Reparo Switch's cases, instead of
+the workflow file. No annotation, selector, expression or default leaves the machine in it.
 
 Use an `https://` Base URL, so that nobody on the network can read any of this.

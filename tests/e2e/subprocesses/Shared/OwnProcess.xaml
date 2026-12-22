@@ -1,0 +1,47 @@
+<Activity x:Class="OwnProcess" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:r="clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="Steps" Type="InArgument(x:String)" />
+    <x:Property Name="Failures" Type="InArgument(x:Int32)" />
+  </x:Members>
+  <r:ReparoProcess DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
+    <r:ReparoProcess.Body>
+      <r:ReparoActivity DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+        <r:ReparoActivity.Body>
+          <r:ReparoTask DisplayName="Note the step" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+            <r:ReparoTask.Body>
+              <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="signed in" />
+            </r:ReparoTask.Body>
+          </r:ReparoTask>
+          <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+            <r:ReparoTask.Body>
+              <If DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="If_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
+                <If.Then>
+                  <uix:NApplicationCard DisplayName="Use a window that isn't there" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" OpenMode="Never" ScopeGuid="5b0d4b0e-6f0a-4f53-9d0b-2f3f7a1c9e01" Timeout="1" Version="V2">
+                    <uix:NApplicationCard.TargetApp>
+                      <uix:TargetApp Selector="&lt;wnd app='spendapp.exe' title='Not open' /&gt;" Version="V3" />
+                    </uix:NApplicationCard.TargetApp>
+                    <uix:NApplicationCard.Body>
+                      <ActivityAction x:TypeArguments="x:Object">
+                        <ActivityAction.Argument>
+                          <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+                        </ActivityAction.Argument>
+                        <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_2" />
+                      </ActivityAction>
+                    </uix:NApplicationCard.Body>
+                  </uix:NApplicationCard>
+                </If.Then>
+              </If>
+            </r:ReparoTask.Body>
+          </r:ReparoTask>
+        </r:ReparoActivity.Body>
+      </r:ReparoActivity>
+    </r:ReparoProcess.Body>
+  </r:ReparoProcess>
+</Activity>

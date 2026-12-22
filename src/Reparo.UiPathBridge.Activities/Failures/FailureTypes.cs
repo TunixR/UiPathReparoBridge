@@ -5,6 +5,10 @@ namespace Reparo.UiPathBridge.Activities;
 internal static class FailureTypes
 {
     private const string Modern = "UiPath.UIAutomationNext.Exceptions.";
+    private const string EscapedFrom = "Reparo.EscapedFrom";
+
+    // It ships with the Executor, not in UiPath.Activities.Api.
+    private const string ChildWorkflowException = "UiPath.Activities.Contracts.ChildWorkflowException";
     private const string BusinessRule = "UiPath.Core.BusinessRuleException";
 
     private static readonly Row ProcessBug = new(FailureKind.ProcessBug);
@@ -42,6 +46,8 @@ internal static class FailureTypes
         { Modern + "HttpServiceException", Infrastructure },
         { "UiPath.Semantic.Activities.Exceptions.HttpRequestTimeoutException", Infrastructure },
         { "UiPath.Core.FindElementException", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found") },
+        // A FindElementException, but an Isolated invoke may keep only the name of its type.
+        { "UiPath.Core.SelectorNotFoundException", Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found") },
         { "UiPath.Core.InvalidWindowException", Ui(ErrorCode.UiElementTimeout, "The window this Event acts on was not found or is no longer open") },
         { "UiPath.Core.InvalidSelectorException", ProcessBug },
         { "UiPath.Core.InvalidFilterSelectorException", ProcessBug },
@@ -66,13 +72,27 @@ internal static class FailureTypes
     public static Failure? Of(Exception exception)
     {
         var chain = Unwrapped(exception).ToList();
-        return chain.SelectMany(TypesOf).Any(type => type.FullName == BusinessRule) ? null : FirstRow(chain, Rows) ?? FirstRow(chain, CatchAlls) ?? ProcessBug.For(exception);
+        if (chain.SelectMany(TypeNamesOf).Contains(BusinessRule))
+        {
+            return null;
+        }
+
+        return (FirstRow(chain, Rows) ?? FirstRow(chain, CatchAlls) ?? ProcessBug.For(exception.GetType().Name)) with
+        {
+            EscapedFrom = chain.Select(thrown => thrown.Data[EscapedFrom] as string).FirstOrDefault(file => file is not null),
+            CrossedIsolated = chain.Any(thrown => TypeInItsProcess(thrown) is not null),
+        };
     }
+
+    /// <summary>Tells a run that invoked <paramref name="file"/> that the file's own run had the failure.</summary>
+    public static void MarkEscaped(Exception exception, string file) => exception.Data[EscapedFrom] = file;
 
     private static Failure? FirstRow(IEnumerable<Exception> chain, Dictionary<string, Row> rows) =>
         chain
-            .SelectMany(thrown => TypesOf(thrown).Select(type => rows.GetValueOrDefault(type.FullName!)?.For(thrown)))
+            .SelectMany(thrown => TypeNamesOf(thrown).Select(type => rows.GetValueOrDefault(type)?.For(ShortName(TypeNamesOf(thrown).First()))))
             .FirstOrDefault(failure => failure is not null);
+
+    private static string ShortName(string type) => type[(type.LastIndexOf('.') + 1)..];
 
     private static Row Ui(ErrorCode code, string sentence) => new(FailureKind.UiFailure, code, sentence);
 
@@ -96,18 +116,26 @@ internal static class FailureTypes
         }
     }
 
-    private static IEnumerable<Type> TypesOf(Exception exception)
+    private static IEnumerable<string> TypeNamesOf(Exception exception)
     {
+        if (TypeInItsProcess(exception) is { } original)
+        {
+            yield return original;
+        }
+
         for (var type = exception.GetType(); type is not null; type = type.BaseType)
         {
-            yield return type;
+            yield return type.FullName!;
         }
     }
+
+    private static string? TypeInItsProcess(Exception exception) =>
+        exception.GetType() is { FullName: ChildWorkflowException } type ? type.GetProperty("Type")?.GetValue(exception) as string : null;
 
     // A UI failure's sentence says what failed, and the type's name says how UiPath saw it: neither holds what the
     // Event typed or read.
     private sealed record Row(FailureKind Kind, ErrorCode? Code = null, string? Sentence = null)
     {
-        public Failure For(Exception thrown) => Code is { } code ? new(Kind, new UiError(code, $"{Sentence} ({thrown.GetType().Name}).")) : new(Kind);
+        public Failure For(string type) => Code is { } code ? new(Kind, new UiError(code, $"{Sentence} ({type}).")) : new(Kind);
     }
 }

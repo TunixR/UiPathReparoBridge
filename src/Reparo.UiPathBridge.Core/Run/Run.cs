@@ -9,7 +9,6 @@ public sealed class Run
     private static readonly TimeSpan KillReportLimit = TimeSpan.FromSeconds(2);
 
     private readonly BlockDefinition process;
-    private readonly string caseId;
     private readonly ModelExport modelExport;
     private readonly IRecoveryClient? reparo;
     private readonly StartModalities startModalities;
@@ -31,7 +30,7 @@ public sealed class Run
     public Run(BlockDefinition process, string caseId, ModelExport modelExport, IRecoveryClient? reparo, StartModalities startModalities, Action<TraceEventType, string> log, JobStopping? jobStopping = null)
     {
         this.process = process;
-        this.caseId = caseId;
+        CaseId = caseId;
         this.modelExport = modelExport;
         this.reparo = reparo;
         this.startModalities = startModalities;
@@ -39,6 +38,8 @@ public sealed class Run
         this.jobStopping = jobStopping ?? (() => false);
         tasks = process.Tasks.ToDictionary(block => block.Id, block => (ActivityOf(block), block));
     }
+
+    public string CaseId { get; }
 
     public IReadOnlyDictionary<string, object?> ResumeVariables { get; private set; } = new Dictionary<string, object?>();
 
@@ -53,7 +54,7 @@ public sealed class Run
         var keptLive = new VariablesSnapshot(variables).KeptLive.Select(variable => $"{variable.Name} ({variable.Type})").ToList();
         if (keptLive.Count > 0)
         {
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo can't see or change these Variables: {string.Join(", ", keptLive)} (case_id={caseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo can't see or change these Variables: {string.Join(", ", keptLive)} (case_id={CaseId})");
         }
     }
 
@@ -62,7 +63,7 @@ public sealed class Run
     {
         if (process.Blocks.FirstOrDefault(block => block.Id == activityId) is { } activity)
         {
-            log(TraceEventType.Information, $"[Reparo.run] Activity '{activity.Name}' entered (case_id={caseId}, activity_id={activityId}, loop_iteration=[{PassesField(activityId)}])");
+            log(TraceEventType.Information, $"[Reparo.run] Activity '{activity.Name}' entered (case_id={CaseId}, activity_id={activityId}, loop_iteration=[{PassesField(activityId)}])");
         }
     }
 
@@ -106,7 +107,7 @@ public sealed class Run
 
     /// <summary>Says in the log that the UI log misses a UiPath activity, which broke as it was read.</summary>
     public void MissedUiPathActivity(Exception exception) =>
-        log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={caseId})");
+        log(TraceEventType.Warning, $"[Reparo.run] The UI log misses a UiPath activity that couldn't be read: {exception.GetType().Name} (case_id={CaseId})");
 
     public Func<CancellationToken, Task>? RecoveryOf(string taskId, Failure failure, string? application)
     {
@@ -116,7 +117,12 @@ public sealed class Run
         }
 
         var activity = failed.Activity;
-        if (RefusalOf(failure, activity, taskId) is { } refusal)
+        if (ContradictionOf(failed, failure) is { } contradiction)
+        {
+            RecoveryLog(activity, taskId)(TraceEventType.Warning, $"The file Subprocess '{failed.Task.Name}' invokes {contradiction}");
+        }
+
+        if (RefusalOf(failure, failed) is { } refusal)
         {
             RecoveryLog(activity, taskId)(TraceEventType.Information, $"Not handed to Reparo: {refusal}");
             return null;
@@ -162,7 +168,7 @@ public sealed class Run
         if (!conditionPicksIt)
         {
             var loop = process.Blocks.Single(block => block.Id == loopId);
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes pass {pass} of '{loop.Name}', which its condition doesn't pick (case_id={caseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes pass {pass} of '{loop.Name}', which its condition doesn't pick (case_id={CaseId})");
         }
 
         runningPasses[loopId] = pass;
@@ -206,7 +212,7 @@ public sealed class Run
         var outcome = OutcomeOf(end);
         var recoveryId = recovery?.Done?.RecoveryId;
         var after = recoveryId is null ? "" : $" after Recovery {recoveryId}";
-        log(outcome == Outcome.Completed ? TraceEventType.Information : TraceEventType.Error, $"[Reparo.run] The run ended: {TextOf(outcome)}{after} (case_id={caseId})");
+        log(outcome == Outcome.Completed ? TraceEventType.Information : TraceEventType.Error, $"[Reparo.run] The run ended: {TextOf(outcome)}{after} (case_id={CaseId})");
         if (reparo is null || recoveryId is null)
         {
             return;
@@ -218,11 +224,11 @@ public sealed class Run
         try
         {
             await reparo.ReportAsync(recoveryId, success, killWindow.Token).ConfigureAwait(false);
-            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={caseId})");
+            log(TraceEventType.Information, $"[Reparo.report] report_result sent for Recovery {recoveryId}: success {(success ? "true" : "false")} (case_id={CaseId})");
         }
         catch (Exception exception)
         {
-            log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={caseId})");
+            log(TraceEventType.Warning, $"[Reparo.report] report_result for Recovery {recoveryId} failed: {exception.GetType().Name} (case_id={CaseId})");
         }
     }
 
@@ -262,7 +268,7 @@ public sealed class Run
         if (block.Shape.IsChoice() && armPicked is { } picked && picked != arm)
         {
             var picker = block.Shape == Shape.Switch ? "expression" : "condition";
-            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its {picker} doesn't pick (case_id={caseId})");
+            log(TraceEventType.Warning, $"[Reparo.run] Reparo's Continuation takes the {block.Arms[arm].Label} arm of '{block.Name}', which its {picker} doesn't pick (case_id={CaseId})");
         }
 
         var pass = block.Shape.IsLoop() ? passes[path.Take(at).Loops().Count()] : 0;
@@ -314,16 +320,39 @@ public sealed class Run
         RecoveryEnding.Killed => Outcome.Killed,
     };
 
-    private string? RefusalOf(Failure failure, BlockDefinition activity, string taskId) => failure.Kind switch
+    private string? RefusalOf(Failure failure, TaskEvent failed) => failure.Kind switch
     {
         FailureKind.ProcessBug => "it is a Process bug",
         FailureKind.InfrastructureFailure => "it is an Infrastructure failure",
-        FailureKind.UiFailure when notRecoverable.Contains(activity.Id) => $"Activity '{activity.Name}' is not recoverable",
-        FailureKind.UiFailure when notRecoverable.Contains(taskId) => "the Task is not recoverable",
+        FailureKind.UiFailure when failure.EscapedFrom is not null => "the run of a file it invoked already had it",
+        FailureKind.UiFailure when failed.Task.Invocation is { Instrumented: true } => "the file it invokes recovers its own failures",
+        FailureKind.UiFailure when failure.CrossedIsolated => "an Isolated invoke hides whether the run of a file it invoked already had it",
+        FailureKind.UiFailure when notRecoverable.Contains(failed.Activity.Id) => $"Activity '{failed.Activity.Name}' is not recoverable",
+        FailureKind.UiFailure when notRecoverable.Contains(failed.Task.Id) => "the Task is not recoverable",
         FailureKind.UiFailure when handedOver => "the run already had its one Recovery",
         FailureKind.UiFailure when jobStopping() => "the job is stopping",
         FailureKind.UiFailure => null,
     };
+
+    private static string? ContradictionOf(TaskEvent failed, Failure failure)
+    {
+        if (failed.Task.Invocation is not { } invocation)
+        {
+            return null;
+        }
+
+        if (failure.EscapedFrom is { } escaped && failed.InvokedFile is { } invoked && WithoutExtension(escaped) == WithoutExtension(invoked))
+        {
+            return invocation.Instrumented ? null : "has a Reparo Process, but the Subprocess isn't Instrumented";
+        }
+
+        // Any other kind of failure may be the invoke's own, such as a file that isn't there.
+        var escapedNoRunOfTheFile = failure.Kind == FailureKind.UiFailure && (failure.EscapedFrom is not null || !failure.CrossedIsolated);
+        return invocation.Instrumented && escapedNoRunOfTheFile ? "has no Reparo Process around what failed, but the Subprocess is Instrumented" : null;
+    }
+
+    // UiPath gives a run its file as the invoke wrote it, and the invoke takes one with or without its extension.
+    private static string WithoutExtension(string file) => Path.ChangeExtension(file.Trim(), null).ToUpperInvariant();
 
     private Action<TraceEventType, string> RecoveryLog(BlockDefinition activity, string taskId) => TaskLog("recovery", activity, taskId);
 
@@ -332,17 +361,19 @@ public sealed class Run
     private Action<TraceEventType, string> TaskLog(string tag, BlockDefinition activity, string taskId)
     {
         var passes = PassesField(taskId);
-        return (level, message) => log(level, $"[Reparo.{tag}] {message} (case_id={caseId}, activity_id={activity.Id}, task_id={taskId}, loop_iteration=[{passes}])");
+        return (level, message) => log(level, $"[Reparo.{tag}] {message} (case_id={CaseId}, activity_id={activity.Id}, task_id={taskId}, loop_iteration=[{passes}])");
     }
 
     // What an Event typed is never logged, only how long it is.
     private static string ActionText(LoggedUiPathActivity? logged) => logged switch
     {
         null => "no UI action",
-        { Input: null } => $"{logged.ActionType} on {logged.Target}",
-        { Input.Text: UiPathActivities.Masked } => $"{logged.ActionType} on {logged.Target}, input masked",
-        _ => $"{logged.ActionType} on {logged.Target}, input of {logged.Input.Text.Length} characters",
+        { Input: null } => ActionOnTarget(logged),
+        { Input.Text: UiPathActivities.Masked } => $"{ActionOnTarget(logged)}, input masked",
+        _ => $"{ActionOnTarget(logged)}, input of {logged.Input.Text.Length} characters",
     };
+
+    private static string ActionOnTarget(LoggedUiPathActivity logged) => logged.Target is null ? logged.ActionType : $"{logged.ActionType} on {logged.Target}";
 
     private async Task RecoverAsync(IRecoveryClient client, ErroredActivity errored, CancellationToken cancellation)
     {
@@ -354,7 +385,7 @@ public sealed class Run
         {
             modalities = startModalities(recoveryLog);
             var variables = variablesAtEventStart.Sent;
-            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, caseId, modalities.Names);
+            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
             using var stopped = new CancellationTokenSource();
             using var recovering = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             var watching = WatchForStopAsync(stopped, recovering.Token);

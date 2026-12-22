@@ -20,4 +20,6 @@ internal sealed class BlockIds
 
     // A file written by hand or by an agent may leave an IdRef out, and Studio still runs it.
     public string Of(ReparoBlock block) => file.IdOf(idRefs.GetValueOrDefault(block, block.Id));
+
+    public string StemOf(string invokedFile) => file.StemOf(invokedFile);
 }

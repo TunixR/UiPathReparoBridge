@@ -1,4 +1,5 @@
 using Reparo.UiPathBridge.Core;
+using UiPath.Activities.Contracts;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
 
@@ -123,6 +124,34 @@ public class FailureTypesTests
     public void TheOutermostTypeWithARowWinsAndACatchAllOnlyWhenNoneHasOne(Exception exception, Failure failure)
     {
         Assert.Equal(failure, FailureTypes.Of(exception));
+    }
+
+    public static TheoryData<Exception, Failure?> Isolated => new()
+    {
+        { StandIn.Of(NodeNotFound), Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException).") },
+        { StandIn.Of("System.InvalidCastException", StandIn.Of(NodeNotFound)), Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (NodeNotFoundException).") },
+        { StandIn.Of("UiPath.Core.SelectorNotFoundException"), Ui(ErrorCode.UiElementTimeout, "The UI element this Event acts on was not found (SelectorNotFoundException).") },
+        { StandIn.Of("System.IO.IOException"), Infrastructure },
+        { StandIn.Of("System.InvalidCastException"), ProcessBug },
+        { StandIn.Of("UiPath.Core.BusinessRuleException"), null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Isolated))]
+    public void AFailureAnIsolatedInvokeRebuiltHasTheKindCodeAndDescriptionOfItsTypeInTheFilesProcess(Exception original, Failure? failure)
+    {
+        Assert.Equal(failure is null ? null : failure with { CrossedIsolated = true }, FailureTypes.Of(new ChildWorkflowException(original)));
+    }
+
+    [Fact]
+    public void AFailureNamesTheFileWhoseRunItEscapedLastHoweverItWasWrapped()
+    {
+        var thrown = StandIn.Of(NodeNotFound);
+        FailureTypes.MarkEscaped(thrown, "EnterPin.xaml");
+        FailureTypes.MarkEscaped(thrown, "SignIn.xaml");
+
+        Assert.Equal("SignIn.xaml", FailureTypes.Of(new AggregateException(new InvalidCastException("", thrown)))!.EscapedFrom);
+        Assert.Null(FailureTypes.Of(StandIn.Of(NodeNotFound))!.EscapedFrom);
     }
 
     private static Failure Ui(ErrorCode code, string description) => new(FailureKind.UiFailure, new(code, description));

@@ -7,6 +7,7 @@ You mark up a workflow file with Reparo's blocks. The UiPath activities inside t
 | Reparo Process | The whole process |
 | Reparo Activity | The Tasks that together reach one part of the goal |
 | Reparo Task | One action on an application, with the checks around it |
+| Reparo Subprocess | One Invoke Workflow File, which runs another workflow file |
 | Reparo If | Two arms, Then and Else; the run takes one of them |
 | Reparo Switch | One arm per case, and a Default; the run takes one of them |
 | Reparo For Each | Blocks that run once for each item of a list |
@@ -37,6 +38,7 @@ one Event per pass.
 
 - A Reparo Task goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No Reparo Process goes
   inside another, and no Reparo Activity either.
+- A Reparo Subprocess goes wherever a Reparo Task does. See [Other workflow files](#other-workflow-files).
 - Reparo If, Reparo Switch, Reparo For Each, Reparo While, Reparo Break and Reparo Continue go between Activities,
   or between Tasks inside an Activity. They may hold each other, at any depth, but never go inside a Reparo Task.
 - A UiPath scope, such as a Use Application/Browser card, goes around Reparo Activities. Don't put one inside
@@ -164,6 +166,75 @@ Reparo Task "Confirm the approval"
 A UiPath activity counts as an action, a read or a check when it has a target on the screen. One that a UiPath
 package builds from other UiPath activities counts once.
 
+## Other workflow files
+
+Put each Invoke Workflow File in a Reparo Subprocess of its own, with nothing else in it. A Reparo Subprocess is a
+Reparo Task whose one action is the invoke. In the UI log, Reparo sees the action `invoke_workflow_file` with the file's
+path as its input. It never gets the values the arguments have in the run, but the `xaml` Process model holds what you
+wrote in them, as it does for a Task.
+
+**Recoverable** and **Secret** work as a Reparo Task's do, on this run only. They don't reach into a file with its own
+Reparo Process: its run still hands over its own failures and sends its own UI log in clear. Set both on the blocks in
+that file.
+
+```
+Reparo Process "File the expenses"
+  Reparo Activity "File the report"
+    Reparo Subprocess "Sign in"                 Instrumented: True
+      Invoke Workflow File 'Shared\SignIn.xaml'
+    Reparo Subprocess "Attach the receipts"
+      Invoke Workflow File 'AttachReceipts.xaml'
+    Reparo Task "Send the report"
+      Click 'Send'
+```
+
+Set **Instrumented** to say whether the file has a Reparo Process of its own.
+
+**Instrumented on: the file has its own Reparo Process.** The file runs as its own run. It has its own Variables, UI log
+and Recovery, and it reports its own result to Reparo. It takes the case id of the run that invokes it, unless its own
+CaseId gives another. A failure that leaves the file never goes to Reparo a second time, however many files it passes
+through: it goes on to your own handlers.
+
+**Instrumented off (the default): the file has no Reparo Process.** A UI failure anywhere in the file is the Reparo
+Subprocess's failure. Reparo sees that the invoke failed, not which UiPath activity in the file did. When Reparo names
+the Reparo Subprocess, **the whole file runs again from its start**, so everything the file does must be safe to repeat.
+If that is too much to repeat, give the file its own Reparo Process.
+
+- **One Recovery per run.** Each run of an instrumented file may have one, also when a loop runs the file in each pass.
+  All the files without a Reparo Process share the one Recovery of the run that invokes them.
+- **Arguments aren't Variables.** Reparo doesn't get their values and can't change them. When the run goes on at a
+  Reparo Subprocess, the invoke reads its In arguments again. A Variable you pass to one has the value it had when the
+  Reparo Subprocess started, or the one Reparo returned.
+- **A change inside an object stays.** If the file adds a row to a DataTable it got as an argument and then fails, and
+  the DataTable isn't a Variable of the Reparo Process, the row is still there when the file runs again.
+
+If Instrumented doesn't match the file, a Warning in the log says so once a failure leaves the file:
+
+```
+[Reparo.recovery] The file Subprocess 'Sign in' invokes has a Reparo Process, but the Subprocess isn't Instrumented (case_id=..., ...)
+[Reparo.recovery] The file Subprocess 'Sign in' invokes has no Reparo Process around what failed, but the Subprocess is Instrumented (case_id=..., ...)
+```
+
+A wrong setting never sends a failure to Reparo twice. With Instrumented on and no Reparo Process in the file, no UI
+failure in the file goes to Reparo at all.
+
+### Isolated
+
+An invoke with **Isolated** on runs the file in a Windows process of its own. An instrumented file works the same way
+there: it has its own run and Recovery, and takes the case id.
+
+**Leave Isolated off for a file without a Reparo Process.** UiPath rebuilds most exceptions as they leave an Isolated
+invoke, and that loses the Bridge's mark that says whether a run in the file already gave the failure to Reparo. The
+Bridge then never hands the failure over:
+
+```
+[Reparo.recovery] Not handed to Reparo: an Isolated invoke hides whether the run of a file it invoked already had it (case_id=..., ...)
+```
+
+On a test machine (Robot 26.10), Modern and Classic UI failures lost the mark this way. UiPath sometimes keeps a
+Classic one whole, mark included. The Bridge then knows which runs had it, and hands it over if none did. If the file
+must be Isolated, give it its own Reparo Process.
+
 ## Names
 
 A block's name is its display name. Say what the block achieves, not how it does it. The name then stays true
@@ -174,6 +245,7 @@ when the screen changes.
 | Reparo Process | Approve a spending request | Main |
 | Reparo Activity | Open the request | Sequence 2 |
 | Reparo Task | Confirm the approval | Click the green button |
+| Reparo Subprocess | Sign in | Invoke SignIn.xaml |
 
 ## Case id
 
@@ -181,9 +253,12 @@ Reparo tells one run's failures from another's by the run's case id. By default 
 shows for the job. Every run has one, a run from Studio too.
 
 To use your own, such as an invoice number, set Reparo Process's **CaseId** to a String expression, such as
-`in_InvoiceId`. The Bridge evaluates it once, when the run starts. A blank result, or `Nothing`, gives the job's Key.
+`in_InvoiceId`. The Bridge evaluates it once, when the run starts. A blank result, or `Nothing`, gives the default.
 If the expression throws, the run stops there: no block runs, and the exception leaves Reparo Process for your own
 handlers.
+
+When a run invokes a file that has its own Reparo Process, that file's run takes the invoking run's case id as its
+default, at any depth and in an Isolated invoke too. Reparo then knows that both runs belong to the same case.
 
 ## Recovery task
 
@@ -243,7 +318,7 @@ instead (see [Settings](install-and-settings.md)):
 | Value | What Reparo gets |
 | --- | --- |
 | `xaml` (default) | The workflow file |
-| `bpmn` | Only the Tasks, with their names, and the branches and loops between them, in BPMN |
+| `bpmn` | Only the Tasks, with their names, and the branches and loops between them, in BPMN. A Reparo Subprocess names the file it invokes, when its path is plain text and not an expression |
 | `compact` | The same as `bpmn`, as a short outline |
 
 Neither `bpmn` nor `compact` holds a condition's or a list's expression: Reparo sees a Reparo If's, Reparo Switch's

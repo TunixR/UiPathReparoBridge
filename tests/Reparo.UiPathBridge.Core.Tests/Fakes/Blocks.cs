@@ -7,6 +7,9 @@ internal static class Blocks
 
     public static BlockDefinition Task(string id, string name, bool secret = false) => new(id, name, Shape.Task, Array.Empty<Arm>()) { Secret = secret };
 
+    public static BlockDefinition Subprocess(string id, string name, string? file, bool instrumented = false) =>
+        new(id, name, Shape.Task, Array.Empty<Arm>()) { Invocation = new(file, instrumented) };
+
     public static BlockDefinition If(string id, string name, BlockDefinition[] then, BlockDefinition[] otherwise) =>
         new(id, name, Shape.Choice, new[] { new Arm(then, "Then"), new Arm(otherwise, "Else") });
 

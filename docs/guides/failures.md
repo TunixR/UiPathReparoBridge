@@ -17,7 +17,8 @@ If Reparo can't help, the Reparo Task rethrows the original exception, the same 
 gets it as it would without the Bridge.
 
 Reparo gets at most one failure per run. A UI failure after Reparo's Continuation goes straight to your handlers.
-A retried Transaction is a new run.
+A retried Transaction is a new run. So is a file with its own Reparo Process, each time a Reparo Subprocess
+invokes it: see [Other workflow files](building-a-process.md#other-workflow-files).
 
 ## Which failures are UI failures
 
@@ -52,6 +53,11 @@ The **Seen** column marks the types a Robot threw on a test machine (Robot 26.10
 | A value of the wrong type | `InvalidCastException`, wrapping a `FormatException` | Process bug | | Yes |
 | Throw of a business exception | `UiPath.Core.BusinessRuleException` | Business exception | | Yes |
 
+An Isolated Invoke Workflow File throws a `ChildWorkflowException` in place of some of its file's exceptions, such as
+the Modern ones and most Classic ones. The Bridge reads the original type's name from it and looks that name up in the
+table, without the types it derives from. A UI failure that arrives this way
+[never goes to Reparo](building-a-process.md#isolated).
+
 A Modern Click whose target matches several elements doesn't fail: it clicks the first one.
 
 `error_description` says what failed, in a sentence for the type UiPath threw, and ends with that type's name.
@@ -75,9 +81,9 @@ A failure outside every Reparo Task, such as in a condition or a loop's list, ne
 
 ## Keeping a failure from Reparo: Recoverable
 
-Reparo Activity and Reparo Task have a **Recoverable** property, a Boolean expression that is True by default. Set it
-to False, or to an expression, to send that block's UI failures straight to your handlers. The expression is read
-each time the block starts.
+Reparo Activity, Reparo Task and Reparo Subprocess have a **Recoverable** property, a Boolean expression that is True
+by default. Set it to False, or to an expression, to send that block's UI failures straight to your handlers. The
+expression is read each time the block starts. It doesn't reach into a file with its own Reparo Process.
 
 A Task can't opt back in: if its Activity is not recoverable, neither are its Tasks.
 

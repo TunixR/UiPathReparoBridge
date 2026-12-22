@@ -6,6 +6,8 @@ namespace Reparo.UiPathBridge.Core;
 public static class UiPathActivities
 {
     public const string Masked = "***";
+    public const string InvokeWorkflowFile = "InvokeWorkflowFile";
+    public const string WorkflowFileName = "WorkflowFileName";
     private const int FieldLimit = 200;
 
     // A check missing from here is logged as a read or an action, so Reparo sees it rather than loses it.
@@ -22,6 +24,7 @@ public static class UiPathActivities
         activity => activity.TextOf("Item"),
         activity => activity.TextOf("Items"),
         activity => activity.TextOf("MultipleItems"),
+        activity => activity.TextOf(WorkflowFileName),
         activity => activity.TextOf("Url"),
         activity => activity.TextOf("SingleFilePath"),
         activity => activity.TextOf("MultiFilePaths"),
