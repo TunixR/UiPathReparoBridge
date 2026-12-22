@@ -1,22 +1,28 @@
 using System.Activities;
-using System.Globalization;
+using System.ComponentModel;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
+[Designer(typeof(ReparoSwitchDesigner))]
+[DisplayName("Reparo Switch")]
+[Description("Runs the case whose value equals the expression, or the Default.")]
 public sealed class ReparoSwitch<T> : ReparoBlock
     where T : notnull
 {
+    [Category("Reparo")]
     public InArgument<T> Expression { get; set; } = new();
 
+    [Browsable(false)]
     public IDictionary<T, Activity> Cases { get; } = new Dictionary<T, Activity>();
 
+    [Browsable(false)]
     public Activity? Default { get; set; }
 
     internal override Shape Shape => Shape.Switch;
 
     internal override IReadOnlyList<BlockArm> Arms =>
-        Cases.Select(@case => new BlockArm(Holding(@case.Value), $"Case {Convert.ToString(@case.Key, CultureInfo.InvariantCulture)}"))
+        Cases.Select(@case => new BlockArm(Holding(@case.Value), BlockArm.LabelOfCase(@case.Key)))
             .Append(new BlockArm(Holding(Default), "Default"))
             .ToList();
 

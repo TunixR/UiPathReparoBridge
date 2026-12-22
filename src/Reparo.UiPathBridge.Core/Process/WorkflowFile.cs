@@ -1,4 +1,5 @@
 using System.Xml;
+using System.Xml.Linq;
 
 namespace Reparo.UiPathBridge.Core;
 
@@ -22,4 +23,17 @@ public sealed class WorkflowFile
 
     /// <summary>What the block ids of a file that this one invokes start with.</summary>
     public string StemOf(string invoked) => new WorkflowFile(projectDirectory, invoked.Trim()).stem;
+
+    /// <summary>Whether the file has a Reparo Process, or null when it can't be read.</summary>
+    public bool? HoldsReparoProcess()
+    {
+        try
+        {
+            return XElement.Load(FullPath).DescendantsAndSelf().Any(element => element.Name.LocalName == "ReparoProcess");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return null;
+        }
+    }
 }

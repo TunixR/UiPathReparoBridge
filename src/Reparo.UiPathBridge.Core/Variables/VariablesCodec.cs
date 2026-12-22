@@ -11,13 +11,16 @@ using JsonSerializer = Newtonsoft.Json.JsonSerializer;
 
 namespace Reparo.UiPathBridge.Core;
 
-internal static class VariablesCodec
+public static class VariablesCodec
 {
     // Made without JsonConvert.DefaultSettings, which the author's own code may have changed.
     private static readonly JsonSerializer Json = new();
 
+    public static bool CanCarry(Type type) =>
+        typeof(DataTable).IsAssignableFrom(type) || (type != typeof(object) && CanHold(type, new()));
+
     /// <summary>The Variable with its value as JSON, or null when the JSON doesn't give the same value back.</summary>
-    public static CarriedVariable? Carry(VariableState variable)
+    internal static CarriedVariable? Carry(VariableState variable)
     {
         try
         {
@@ -41,7 +44,7 @@ internal static class VariablesCodec
     }
 
     /// <summary>The Variable's value in what Reparo returned. Throws when that doesn't convert to the Variable's type.</summary>
-    public static object? Read(CarriedVariable variable, JsonElement returned)
+    internal static object? Read(CarriedVariable variable, JsonElement returned)
     {
         // Reparo reads a Decimal as a double, so a value it didn't change may come back with fewer digits.
         var unchanged = JToken.DeepEquals(JToken.ReadFrom(ReaderOf(returned)), JToken.ReadFrom(ReaderOf(variable.Json)));
@@ -70,9 +73,6 @@ internal static class VariablesCodec
 
     // Newtonsoft would otherwise turn text that looks like a date into one, and write it back in another format.
     private static JsonTextReader ReaderOf(JsonElement json) => new(new StringReader(json.GetRawText())) { DateParseHandling = DateParseHandling.None };
-
-    private static bool CanCarry(Type type) =>
-        typeof(DataTable).IsAssignableFrom(type) || (type != typeof(object) && CanHold(type, new()));
 
     // Asked of the type and not only of the value: a SecureString that is still Nothing survives as JSON, and reading the
     // properties of a live handle may do something.

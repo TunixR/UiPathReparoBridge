@@ -1,19 +1,29 @@
 using System.Activities;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Markup;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Activities;
 
+[Designer(typeof(ReparoWhileDesigner))]
+[DisplayName("Reparo While")]
+[Description("Runs the blocks inside again while a condition is True.")]
+[ContentProperty(nameof(Body))]
 public sealed class ReparoWhile : ReparoBlock
 {
     private readonly Variable<int> pass = new();
     private readonly Variable<bool> conditionHolds = new();
     private readonly Variable<bool> checkingEntry = new();
 
+    [Category("Reparo")]
     public Activity<bool>? Condition { get; set; }
 
+    [Category("Reparo")]
+    [Description("Whether the condition is checked before each pass, or after it. After it, the loop runs at least once.")]
     public bool CheckFirst { get; set; } = true;
 
+    [Browsable(false)]
     public Collection<Activity> Body { get; } = new();
 
     internal override Shape Shape => CheckFirst ? Shape.While : Shape.DoWhile;
