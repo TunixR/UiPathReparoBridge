@@ -117,7 +117,11 @@ Warnings too, such as for an invoked file whose path is an expression.
 
 **Around one UiPath UI activity**, it goes inside the Reparo Task. It acts first, and Reparo gets only what it doesn't resolve.
 
-**Around several**, one in the Catch included, no Reparo Task can hold it, so it stays around Reparo Activities. **Recoverable** is off in them, so
+**With a fallback in the Catch**, it goes inside the Reparo Task too, when the Try ends with its only UiPath UI activity
+and no Catch has more than one: [only one of the two succeeds](building-a-process.md#one-action-per-task). Reparo gets
+the failure when the fallback fails too.
+
+**Around several that may all succeed**, no Reparo Task can hold it, so it stays around Reparo Activities. **Recoverable** is off in them, so
 your Catch or your retry gets each failure as it did before, and Reparo gets none. The report warns about each. To have
 Reparo try first, turn Recoverable on in them: your Catch or retry then acts only when Reparo gives up.
 

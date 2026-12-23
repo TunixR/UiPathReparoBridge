@@ -99,6 +99,22 @@ public class RetrofitTests
             "Process 'Main' [Activity 'Main: steps (retrofit)' [Task 'Approve' [NClick], Subprocess 'SignOut.xaml' Instrumented=False [InvokeWorkflowFile], Subprocess 'Sign.xaml' Instrumented=True [InvokeWorkflowFile], Subprocess '[path]' Instrumented=False [InvokeWorkflowFile]]]"
         },
         {
+            Sequence(Try(Sequence(Log("Start"), Click("Approve")), Click("Menu"), Click("Shortcut"))),
+            "Process 'Main' [Activity 'Main: steps (retrofit)' [Task 'Approve' [TryCatch [Sequence [LogMessage, NClick], NClick, NClick]]]]"
+        },
+        {
+            Sequence(Try(Sequence(Click("Approve"), Log("Approved")), Click("Menu"))),
+            "Process 'Main' [TryCatch [Sequence [Activity 'Try Catch: steps (retrofit)' Recoverable=False [Task 'Approve' [NClick], Task 'Approved' [LogMessage]]], NClick]]"
+        },
+        {
+            Sequence(Try(Click("Approve"), Sequence(Click("Menu"), Click("Confirm")))),
+            "Process 'Main' [TryCatch [Sequence [Activity 'Try Catch: steps (retrofit)' Recoverable=False [Task 'Approve' [NClick]]], Sequence [NClick, NClick]]]"
+        },
+        {
+            Sequence(Try(Retry(Click("Approve")), Click("Menu"))),
+            "Process 'Main' [TryCatch [Sequence [Activity 'Try Catch: steps (retrofit)' Recoverable=False [Task 'Approve' [RetryScope [NClick]]]], NClick]]"
+        },
+        {
             Sequence(Try(Sequence(Click("Open"), Click("Approve")), Click("Close"))),
             "Process 'Main' [TryCatch [Sequence [Activity 'Try Catch: steps (retrofit)' Recoverable=False [Task 'Open' [NClick], Task 'Approve' [NClick]]], NClick]]"
         },
@@ -431,8 +447,11 @@ public class RetrofitTests
     private static string Card(params string[] steps) =>
         $"<uix:NApplicationCard DisplayName='Use Spending' {Id("NApplicationCard")}><uix:NApplicationCard.Body><ActivityAction x:TypeArguments='x:Object'><ActivityAction.Argument><DelegateInArgument x:TypeArguments='x:Object' Name='WSSessionData' /></ActivityAction.Argument>{Named("Do", steps)}</ActivityAction></uix:NApplicationCard.Body></uix:NApplicationCard>";
 
-    private static string Try(string tried, string caught) =>
-        $"<TryCatch DisplayName='Try Catch' {Id("TryCatch")}><TryCatch.Try>{tried}</TryCatch.Try><TryCatch.Catches><Catch x:TypeArguments='s:Exception' {Id("Catch")}><ActivityAction x:TypeArguments='s:Exception'><ActivityAction.Argument><DelegateInArgument x:TypeArguments='s:Exception' Name='exception' /></ActivityAction.Argument>{caught}</ActivityAction></Catch></TryCatch.Catches></TryCatch>";
+    private static string Try(string tried, params string[] caught) =>
+        $"<TryCatch DisplayName='Try Catch' {Id("TryCatch")}><TryCatch.Try>{tried}</TryCatch.Try><TryCatch.Catches>{string.Concat(caught.Select(Catch))}</TryCatch.Catches></TryCatch>";
+
+    private static string Catch(string handler) =>
+        $"<Catch x:TypeArguments='s:Exception' {Id("Catch")}><ActivityAction x:TypeArguments='s:Exception'><ActivityAction.Argument><DelegateInArgument x:TypeArguments='s:Exception' Name='exception' /></ActivityAction.Argument>{handler}</ActivityAction></Catch>";
 
     private static string Retry(string body) =>
         $"<ui:RetryScope DisplayName='Retry' {Id("RetryScope")}><ui:RetryScope.ActivityBody><ActivityAction>{body}</ActivityAction></ui:RetryScope.ActivityBody><ui:RetryScope.Condition><ActivityFunc x:TypeArguments='x:Boolean'>{Click("Saved")}</ActivityFunc></ui:RetryScope.Condition></ui:RetryScope>";

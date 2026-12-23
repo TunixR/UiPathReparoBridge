@@ -76,11 +76,34 @@ internal static class WrittenXaml
         activity.IsSequence() ? StepsIn(activity).Any(DoesSomething) : activity.Role() != UiPathActivityRole.Comment;
 
     /// <summary>How many Reparo Tasks its UiPath UI activities need. An activity whose parts are activities, such as an Anchor Base, needs one.</summary>
-    public static int UiActivities(this XElement activity)
+    public static int UiActivities(this XElement activity) => InOneRun(activity).UiActivities;
+
+    /// <summary>
+    /// How many of its UiPath UI activities may all succeed in one run, and whether something may still fail once one of them has.
+    /// Those in a Catch don't add to the Try's when the Try ends with its only one: the Catch then runs only if that one failed.
+    /// </summary>
+    private static (int UiActivities, bool MayFailAfterOne) InOneRun(XElement activity)
     {
-        var inside = activity.Steps().Sum(UiActivities) + (activity.IsUi() ? 1 : 0);
-        return activity.Role() == UiPathActivityRole.Wrapper && !activity.IsSequence() && !activity.IsGuard() ? Math.Min(inside, 1) : inside;
+        if (activity.TypeName() == "TryCatch")
+        {
+            var tried = InOrder(activity.StepsForBlocks());
+            var caught = activity.Property("Catches")?.Elements().Select(handler => InOrder(StepsIn(handler))).MaxBy(handler => handler.UiActivities) ?? default;
+            var guarded = tried is { UiActivities: 1, MayFailAfterOne: false } && caught.UiActivities <= 1 ? tried : Then(tried, caught);
+            return activity.Property("Finally") is { } last ? Then(guarded, InOrder(StepsIn(last))) : guarded;
+        }
+
+        var inside = InOrder(activity.Steps());
+        var all = activity.IsUi() ? Then(inside, (1, false)) : inside;
+        return activity.Role() == UiPathActivityRole.Wrapper && !activity.IsSequence() && !activity.IsGuard() ? (Math.Min(all.UiActivities, 1), false)
+            : activity.Property("Condition") is { } condition && condition.Descendants().Any(IsActivity) ? Then(all, default)
+            : all;
     }
+
+    private static (int UiActivities, bool MayFailAfterOne) InOrder(IEnumerable<XElement> steps) =>
+        steps.Where(DoesSomething).Select(InOneRun).Aggregate((0, false), Then);
+
+    private static (int UiActivities, bool MayFailAfterOne) Then((int UiActivities, bool MayFailAfterOne) first, (int UiActivities, bool MayFailAfterOne) next) =>
+        (first.UiActivities + next.UiActivities, next.MayFailAfterOne || first.UiActivities > 0);
 
     public static RetrofitShape Shape(this XElement activity) => !activity.DoesSomething() ? RetrofitShape.Nothing : activity.Role() switch
     {
