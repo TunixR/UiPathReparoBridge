@@ -1,0 +1,133 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+    <x:Property Name="AppArguments" Type="InArgument(x:String)" />
+    <x:Property Name="RemainingBudget" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <Sequence DisplayName="Approve the spending requests" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="pending" />
+      <Variable x:TypeArguments="x:Int32" Name="amount" />
+      <Variable x:TypeArguments="x:Int32" Name="budget" />
+    </Sequence.Variables>
+    <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" Version="V2">
+      <uix:NApplicationCard.TargetApp>
+        <uix:TargetApp Arguments="[AppArguments]" FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+      </uix:NApplicationCard.TargetApp>
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_2">
+            <Sequence DisplayName="Open the requests" sap2010:WorkflowViewState.IdRef="Sequence_3">
+              <uix:NGetText DisplayName="Get Text 'Pending'" sap2010:WorkflowViewState.IdRef="NGetText_1" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" TextString="[pending]" Timeout="5" Version="V5">
+                <uix:NGetText.Target>
+                  <uix:TargetAnchorable ElementType="Text" FullSelectorArgument="&lt;wnd ctrlname='Pending' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a11" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                </uix:NGetText.Target>
+              </uix:NGetText>
+            </Sequence>
+            <ui:ForEach x:TypeArguments="x:String" DisplayName="Each request" sap2010:WorkflowViewState.IdRef="ForEach`1_1" Values="[pending.Split(&quot; &quot;c)]">
+              <ui:ForEach.Body>
+                <ActivityAction x:TypeArguments="x:String">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="x:String" Name="request" />
+                  </ActivityAction.Argument>
+                  <Sequence DisplayName="Body" sap2010:WorkflowViewState.IdRef="Sequence_4">
+                    <Sequence DisplayName="Review the request" sap2010:WorkflowViewState.IdRef="Sequence_5">
+                      <uix:NClick DisplayName="Click 'Open request'" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" Timeout="5" Version="V5">
+                        <uix:NClick.Target>
+                          <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="[&quot;&lt;wnd ctrlname='Openrequest&quot; + request + &quot;' /&gt;&quot;]" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a12" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                        </uix:NClick.Target>
+                      </uix:NClick>
+                      <Sequence DisplayName="Read the amount" sap2010:WorkflowViewState.IdRef="Sequence_6">
+                        <Sequence.Variables>
+                          <Variable x:TypeArguments="x:String" Name="text" />
+                        </Sequence.Variables>
+                        <uix:NGetText DisplayName="Get Text 'Amount'" sap2010:WorkflowViewState.IdRef="NGetText_2" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" TextString="[text]" Timeout="5" Version="V5">
+                          <uix:NGetText.Target>
+                            <uix:TargetAnchorable ElementType="Text" FullSelectorArgument="&lt;wnd ctrlname='Amount' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a13" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NGetText.Target>
+                        </uix:NGetText>
+                        <Assign DisplayName="Keep it" sap2010:WorkflowViewState.IdRef="Assign_1">
+                          <Assign.To>
+                            <OutArgument x:TypeArguments="x:Int32">[amount]</OutArgument>
+                          </Assign.To>
+                          <Assign.Value>
+                            <InArgument x:TypeArguments="x:Int32">[CInt(text)]</InArgument>
+                          </Assign.Value>
+                        </Assign>
+                      </Sequence>
+                      <Sequence DisplayName="Read the remaining budget" sap2010:WorkflowViewState.IdRef="Sequence_7">
+                        <Sequence.Variables>
+                          <Variable x:TypeArguments="x:String" Name="text" />
+                        </Sequence.Variables>
+                        <uix:NGetText DisplayName="Get Text 'Remaining budget'" sap2010:WorkflowViewState.IdRef="NGetText_3" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" TextString="[text]" Timeout="5" Version="V5">
+                          <uix:NGetText.Target>
+                            <uix:TargetAnchorable ElementType="Text" FullSelectorArgument="&lt;wnd ctrlname='RemainingBudget' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a14" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                          </uix:NGetText.Target>
+                        </uix:NGetText>
+                        <Assign DisplayName="Keep it" sap2010:WorkflowViewState.IdRef="Assign_2">
+                          <Assign.To>
+                            <OutArgument x:TypeArguments="x:Int32">[budget]</OutArgument>
+                          </Assign.To>
+                          <Assign.Value>
+                            <InArgument x:TypeArguments="x:Int32">[CInt(text)]</InArgument>
+                          </Assign.Value>
+                        </Assign>
+                      </Sequence>
+                    </Sequence>
+                    <If DisplayName="Within budget?" Condition="[amount &lt;= budget]" sap2010:WorkflowViewState.IdRef="If_1">
+                      <If.Then>
+                        <Sequence DisplayName="Approve the request" sap2010:WorkflowViewState.IdRef="Sequence_8">
+                          <ui:Click DisplayName="Click 'Approve'" sap2010:WorkflowViewState.IdRef="Click_1" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+                            <ui:Click.Target>
+                              <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;&lt;wnd ctrlname='Approve' /&gt;" TimeoutMS="5000" WaitForReady="INTERACTIVE" />
+                            </ui:Click.Target>
+                          </ui:Click>
+                        </Sequence>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Reject the request" sap2010:WorkflowViewState.IdRef="Sequence_9">
+                          <ui:Click DisplayName="Click 'Reject'" sap2010:WorkflowViewState.IdRef="Click_2" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+                            <ui:Click.Target>
+                              <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;&lt;wnd ctrlname='Reject' /&gt;" TimeoutMS="5000" WaitForReady="INTERACTIVE" />
+                            </ui:Click.Target>
+                          </ui:Click>
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </ActivityAction>
+              </ui:ForEach.Body>
+            </ui:ForEach>
+            <Sequence DisplayName="Report the budget" sap2010:WorkflowViewState.IdRef="Sequence_10">
+              <Sequence.Variables>
+                <Variable x:TypeArguments="x:String" Name="text" />
+              </Sequence.Variables>
+              <uix:NGetText DisplayName="Get Text 'Remaining budget'" sap2010:WorkflowViewState.IdRef="NGetText_4" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a01" TextString="[text]" Timeout="5" Version="V5">
+                <uix:NGetText.Target>
+                  <uix:TargetAnchorable ElementType="Text" FullSelectorArgument="&lt;wnd ctrlname='RemainingBudget' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a15" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+                </uix:NGetText.Target>
+              </uix:NGetText>
+              <Assign DisplayName="Keep it" sap2010:WorkflowViewState.IdRef="Assign_3">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:Int32">[RemainingBudget]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:Int32">[CInt(text)]</InArgument>
+                </Assign.Value>
+              </Assign>
+            </Sequence>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

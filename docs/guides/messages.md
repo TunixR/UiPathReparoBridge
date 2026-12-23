@@ -1,7 +1,7 @@
 # Messages
 
 What the Bridge's messages mean and what to do about each: the codes Studio shows on a block, why Reparo may never have
-seen a failure, and the warnings and errors in a job's logs.
+seen a failure, the warnings and errors in a job's logs, and the codes in a retrofit's report.
 
 ## In Studio
 
@@ -292,3 +292,174 @@ other lines.
 | Level | Text | What it means, and what to do |
 | --- | --- | --- |
 | Warning | `report_result for Recovery ... failed: ...` | Reparo doesn't know how the run ended. The run itself isn't affected |
+
+## In a retrofit report
+
+`reparo-retrofit` starts each line of its report with a code and what it asks of you. See
+[Retrofitting an existing workflow](retrofitting.md).
+
+### RP-RET-001
+
+**The file can't be read as a workflow file.** The message says why, with the line when its XML is wrong. There is no copy.
+
+Check the path. If Studio can't open the file either, repair it first.
+
+### RP-RET-002
+
+**The file is outside the project's folder.** There is no copy.
+
+Run `reparo-retrofit` on the project the file belongs to.
+
+### RP-RET-003
+
+**A copy is there already,** and it is never overwritten.
+
+Move it away, or name another folder with `--out`.
+
+### RP-RET-004
+
+**The file already has Reparo blocks.** There is no copy.
+
+Add what is missing [by hand](building-a-process.md).
+
+### RP-RET-005
+
+**The file starts with a Flowchart or a State Machine.** No block can replace one, so there is no copy.
+
+Rebuild it with Sequences, Ifs and loops, and run `reparo-retrofit` again.
+
+### RP-RET-006
+
+**The file has no UiPath UI activity.** Reparo repairs only UI failures, so there is no copy.
+
+Do nothing. A Reparo Subprocess can invoke the file as it is.
+
+### RP-RET-007
+
+**No Reparo block can do what a UiPath activity does,** such as a Parallel, a Pick, an Else If, a Check App State with
+something in its arms, or a loop with MaxIterations. It stays as it was, and Studio marks it
+([RP-VAL-002](#rp-val-002)).
+
+[Rebuild it](retrofitting.md#rebuild-by-hand).
+
+### RP-RET-008
+
+**A card or another scope has nothing to put in blocks.** It stays as it was, and Studio marks it
+([RP-VAL-001](#rp-val-001)).
+
+Remove it, or put a Reparo Activity in it.
+
+### RP-RET-009
+
+**A Break or Continue is in something that stays as it was:** a branch in a Catch or Finally, or an activity with no Reparo
+block. The loop it leaves is a Reparo loop now, and a UiPath Break can't leave it. Studio marks it
+([RP-VAL-013](#rp-val-013)).
+
+In a Catch, set a Variable, and test it in a Reparo If with a Reparo Break after the Try Catch. Elsewhere, rebuild what
+holds it.
+
+### RP-RET-010
+
+**A Try Catch or Retry Scope is around more than one Reparo Task can hold.** It stays around Reparo Activities, with
+Recoverable off in them, so Reparo gets none of their failures.
+
+Turn Recoverable on if Reparo should try first. See
+[Try Catch and Retry Scope](retrofitting.md#try-catch-and-retry-scope).
+
+### RP-RET-011
+
+**A Variable has a new name,** because another one on Reparo Process has its name. The expressions that use it have the new
+name too.
+
+Give it a better name in Studio.
+
+### RP-RET-012
+
+**A UiPath activity had a setting that its Reparo block doesn't have,** such as the ColumnNames of a For Each Row.
+
+If the process needs what it did, do it with an activity of its own.
+
+### RP-RET-013
+
+**The path of an invoked file is an expression,** so the retrofit can't tell whether the file has a Reparo Process.
+Instrumented is off.
+
+Turn it on if the file has one. See [Other workflow files](building-a-process.md#other-workflow-files).
+
+### RP-RET-014
+
+**A SecureString Variable is on Reparo Process.** A repair may continue the run past the Task that filled it, and it is
+then empty.
+
+Get the secret again in each Reparo Task the message names. See
+[SecureString Variables](retrofitting.md#securestring-variables).
+
+### RP-RET-015
+
+**A UiPath UI activity has ContinueOnError on,** so Reparo may never see it fail. The setting stays as it was.
+
+Turn it off where a failure matters.
+
+### RP-RET-016
+
+**The blocks need names.** The message counts the made-up ones, which end in `(retrofit)`.
+
+Name each Reparo Activity and Reparo Task for what it does.
+
+### RP-RET-017
+
+**Recoverable is on wherever no other line says it is off.**
+
+Turn it off where Reparo must not act. See [Recoverable](failures.md#keeping-a-failure-from-reparo-recoverable).
+
+### RP-RET-018
+
+**Secret is yours to set.** The message names the Reparo Tasks with a name that looks like a secret. One that types secure
+text is secret already.
+
+Turn it on for each Task that types or reads what Reparo mustn't have. See [Secret Tasks](secrets.md#secret-tasks).
+
+### RP-RET-019
+
+**The file has arguments, and Reparo never gets one.**
+
+If Reparo should see a value, give Reparo Process a Variable that starts with it.
+
+### RP-RET-020
+
+**How many blocks the copy has.** There is nothing to do.
+
+### RP-RET-021
+
+**A named Sequence is gone,** because it held a card or another scope, which goes around Reparo Activities and not in one.
+What it held is where it was.
+
+There is nothing to do, but its name is lost: give the Reparo Activities that were in it names that say as much.
+
+### RP-RET-022
+
+**A Variable moved onto Reparo Process, and an Assign gives it its first value** each time its old scope starts, as UiPath
+did.
+
+There is nothing to do.
+
+### RP-RET-023
+
+**Two Variables with the same name and type are one now.** Their scopes never ran at the same time, so neither sees the
+other's value.
+
+There is nothing to do.
+
+### RP-RET-024
+
+**A Reparo For Each goes over a new Variable,** which an Assign fills just before the loop. Yours went over an expression
+or a table's rows, and Reparo needs a Variable.
+
+There is nothing to do.
+
+### RP-RET-025
+
+**Assigns count the passes of a For Each,** because yours had a CurrentIndex and a Reparo For Each has none. One before the
+loop sets the Variable to -1, and one at the start of each pass adds 1.
+
+There is nothing to do. When the list is empty, the Variable is -1 after the loop.

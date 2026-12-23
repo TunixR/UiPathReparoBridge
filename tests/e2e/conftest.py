@@ -12,6 +12,7 @@ import pytest
 E2E = Path(__file__).parent
 PROJECTS = (E2E, E2E.parents[1] / "examples")
 BRIDGE = E2E.parents[1] / "src/Reparo.UiPathBridge.Activities"
+RETROFIT = E2E.parents[1] / "src/Reparo.UiPathBridge.Retrofit"
 FEED = E2E.parents[1] / "artifacts/e2e"
 USER_FEEDS = os.path.expandvars(r"%APPDATA%\NuGet\NuGet.Config")
 
@@ -112,14 +113,28 @@ def run_in_studio(
 
 
 @pytest.fixture(scope="session")
+def add_blocks(tmp_path_factory: pytest.TempPathFactory) -> Callable[[Path], None]:
+    """Move the blocks reparo-retrofit adds into the project, as its author would."""
+
+    def add_blocks(project: Path) -> None:
+        copies = tmp_path_factory.mktemp("retrofit") / "copies"
+        run_checked("dotnet", "run", "--project", RETROFIT, "--", project, "--out", copies)
+        shutil.copytree(copies, project, dirs_exist_ok=True)
+
+    return add_blocks
+
+
+@pytest.fixture(scope="session")
 def publish(
     target_framework: str,
     uipath: dict[str, Path],
     project_file: Callable[[str], Path],
     tmp_path_factory: pytest.TempPathFactory,
-) -> Callable[[str], RunProcess]:
-    def publish(name: str) -> RunProcess:
+) -> Callable[..., RunProcess]:
+    def publish(name: str, change: Callable[[Path], None] | None = None) -> RunProcess:
         source = project_file(name)
+        if change:
+            change(source.parent)
         packages = tmp_path_factory.mktemp("packages")
         version = f"{VERSION}.{target_framework}"
         options = ("-g", "Custom", "-f", packages, "-v", version, "-t", "300")
