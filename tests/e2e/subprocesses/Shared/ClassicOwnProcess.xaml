@@ -18,19 +18,19 @@
               <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="signed in" />
             </r:ReparoTask.Body>
           </r:ReparoTask>
-          <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
-            <r:ReparoTask.Body>
-              <If DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="If_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
-                <If.Then>
+          <r:ReparoIf DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="ReparoIf_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
+            <r:ReparoIf.Then>
+              <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+                <r:ReparoTask.Body>
                   <ui:Click DisplayName="Click a button that isn't there (Classic)" sap2010:WorkflowViewState.IdRef="Click_1" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
                     <ui:Click.Target>
                       <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Not open' /&gt;" TimeoutMS="1000" WaitForReady="NONE" />
                     </ui:Click.Target>
                   </ui:Click>
-                </If.Then>
-              </If>
-            </r:ReparoTask.Body>
-          </r:ReparoTask>
+                </r:ReparoTask.Body>
+              </r:ReparoTask>
+            </r:ReparoIf.Then>
+          </r:ReparoIf>
         </r:ReparoActivity.Body>
       </r:ReparoActivity>
     </r:ReparoProcess.Body>

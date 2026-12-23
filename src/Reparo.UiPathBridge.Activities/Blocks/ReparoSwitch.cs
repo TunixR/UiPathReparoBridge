@@ -26,6 +26,8 @@ public sealed class ReparoSwitch<T> : ReparoBlock
             .Append(new BlockArm(Holding(Default), "Default"))
             .ToList();
 
+    internal override (string Property, Activity? Expression)? DecidedBy => (nameof(Expression), Expression?.Expression);
+
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);

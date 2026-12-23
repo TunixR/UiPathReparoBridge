@@ -23,5 +23,7 @@ public sealed class ReparoIf : ReparoBlock
 
     internal override IReadOnlyList<BlockArm> Arms => new BlockArm[] { new(Then, "Then"), new(Else, "Else") };
 
+    internal override (string Property, Activity? Expression)? DecidedBy => (nameof(Condition), Condition?.Expression);
+
     private protected override int? ConditionArm(NativeActivityContext context) => Condition.Get(context) ? 0 : 1;
 }

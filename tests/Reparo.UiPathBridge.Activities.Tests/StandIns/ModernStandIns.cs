@@ -108,5 +108,9 @@ namespace UiPath.UIAutomationNext.Activities
     internal sealed class NCheckState : TargetBase
     {
         public OutArgument<bool>? Result { get; set; }
+
+        public Activity? IfExists { get; set; }
+
+        public Activity? IfNotExists { get; set; }
     }
 }

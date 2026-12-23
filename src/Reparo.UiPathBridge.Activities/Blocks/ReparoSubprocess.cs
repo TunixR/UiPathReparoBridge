@@ -18,5 +18,9 @@ public sealed class ReparoSubprocess : ReparoTask
     internal string? WrittenPath =>
         Body?.GetType().GetProperty(UiPathActivities.WorkflowFileName)?.GetValue(Body) is Argument { Expression: Literal<string> { Value: { } path } } ? path : null;
 
+    /// <summary>Whether the file it invokes has a Reparo Process, or null when its path is an expression or it can't be read.</summary>
+    internal bool? FileHoldsReparoProcess(string projectDirectory) =>
+        WrittenPath is { } path ? new WorkflowFile(projectDirectory, path.Trim()).HoldsReparoProcess() : null;
+
     internal override Invocation InvocationFrom(BlockIds ids) => new(WrittenPath is { } path ? ids.StemOf(path) : null, Instrumented);
 }

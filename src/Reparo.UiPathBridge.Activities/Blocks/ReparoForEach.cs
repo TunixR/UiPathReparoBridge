@@ -60,14 +60,9 @@ public sealed class ReparoForEach : ReparoBlock
     {
         var (run, ids, variables) = CurrentRun.Of(context);
         var (over, item) = ForEach;
-        if (!variables.Holds(over) || !variables.Holds(item))
-        {
-            throw new ProcessBugException($"Reparo For Each '{DisplayName}' needs one of the Variables in Over and in Item, and has '{over}' and '{item}'.");
-        }
-
         if (variables.Read(over) is not IList items)
         {
-            throw new ProcessBugException($"Reparo For Each '{DisplayName}' goes over '{over}', which is not a list.");
+            throw new ProcessBugException($"Reparo For Each '{DisplayName}' goes over '{over}', which holds no list.");
         }
 
         if (next >= items.Count)

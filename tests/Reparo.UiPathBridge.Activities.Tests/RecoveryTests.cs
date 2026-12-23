@@ -71,9 +71,9 @@ public class RecoveryTests
     {
         ReparoAnswers(Finished);
         var closing = new IOException();
-        var card = new Sequence { Activities = { new ReparoActivity { Body = { approve } }, new Do(() => throw closing) } };
+        var guarded = new TryCatch { Try = new ReparoActivity { Body = { approve } }, Finally = new Do(() => throw closing) };
         process.Body.Clear();
-        process.Body.Add(card);
+        process.Body.Add(guarded);
 
         Assert.Same(closing, Assert.Throws<IOException>(RunProcess));
         reparo.Received(1).ReportAsync("recovery-1", false, Arg.Any<CancellationToken>());

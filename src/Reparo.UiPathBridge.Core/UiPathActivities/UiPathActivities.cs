@@ -16,6 +16,20 @@ public static class UiPathActivities
         "UiElementExists", "NCheckElement", "NCheckState", "WaitUiElementAppear", "WaitUiElementVanish", "TextExists",
     };
 
+    // A scope missing from here counts as a step with a body: a Process may put it around Activities, and no Task may hold it.
+    private static readonly Dictionary<string, UiPathActivityRole> Roles = new[]
+    {
+        (UiPathActivityRole.Comment, "Comment CommentOut"),
+        (UiPathActivityRole.Jump, "Break Continue"),
+        (UiPathActivityRole.Invoke, InvokeWorkflowFile),
+        (UiPathActivityRole.Card, "NApplicationCard NElementScope NSAPLogon OpenApplication OpenBrowser BrowserScope WindowScope ElementScope GetActiveWindow UseForegroundScope CVScope"),
+        (UiPathActivityRole.ControlFlow, "If IfElseIf IfElseIfV2 Switch Parallel Pick Flowchart StateMachine TriggerScope MonitorEvents OnUiElementAppear OnUiElementVanish OnImageAppear OnImageVanish"),
+        (UiPathActivityRole.Loop, "While DoWhile InterruptibleWhile InterruptibleDoWhile RepeatNumberOfTimesX"),
+        (UiPathActivityRole.Wrapper, "Sequence SequenceX TryCatch RetryScope"),
+        // UiPath keeps the parts of these in activities of their own.
+        (UiPathActivityRole.Wrapper, "MultipleAssign AnchorBase AnchorContextAware VerifyControlAttribute AddTestDataQueueItem ModifyDate ModifyText SortX ExecuteMacroX InvokeVBAX UpdateChartX CreatePivotTableX CreatePivotTableXv2 FormatSlideContent RunMacro"),
+    }.SelectMany(row => row.Item2.Split(' ').Select(type => (Type: type, Role: row.Item1))).ToDictionary(row => row.Type, row => row.Role);
+
     private static readonly Func<IUiPathActivity, string?>[] Inputs =
     {
         activity => activity.TextOf("Text"),
@@ -47,9 +61,18 @@ public static class UiPathActivities
         _ => UiPathActivityKind.Action,
     };
 
+    public static UiPathActivityRole RoleOf(IUiPathActivity activity) =>
+        Roles.TryGetValue(activity.TypeName, out var role) ? role
+        : activity.TypeName.Contains("ForEach", StringComparison.Ordinal) ? UiPathActivityRole.Loop
+        : UiPathActivityRole.Step;
+
     // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded. Only one that found
     // its element surely didn't fail.
     public static bool MayHaveFailed(IUiPathActivity activity) => activity.TextOf("ContinueOnError") == bool.TrueString && activity.FoundItsElement != true;
+
+    // Unlike a Modern UiPath activity, a Classic one never says whether it found its element.
+    public static bool NeverTellsItsFailure(IUiPathActivity activity) =>
+        activity.Target is ClassicTarget && KindOf(activity) != UiPathActivityKind.Check && MayHaveFailed(activity);
 
     public static string ActionTypeOf(IUiPathActivity activity)
     {

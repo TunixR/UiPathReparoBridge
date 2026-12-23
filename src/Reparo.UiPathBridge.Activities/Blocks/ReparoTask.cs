@@ -1,5 +1,4 @@
 using System.Activities;
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Windows.Markup;
 using Reparo.UiPathBridge.Core;
@@ -56,11 +55,10 @@ public class ReparoTask : ReparoBlock
         run.CloseTask(ids.Of(this), DateTimeOffset.UtcNow);
     }
 
-    internal static bool ItselfTypesSecureText(Activity activity) =>
-        UiPathActivities.TypesSecureText(new LiveUiPathActivity(activity, ImmutableDictionary<string, object>.Empty));
+    internal static bool ItselfTypesSecureText(Activity activity) => UiPathActivities.TypesSecureText(LiveUiPathActivity.AsWritten(activity));
 
-    // Workflow's own list of what each UiPath activity may run: a walk over its properties misses the cases of a Switch or
-    // the nodes of a Flowchart, and Reparo would get what is typed there.
+    // Workflow's own list of what each UiPath activity may run: an activity from a library shows none of what it runs in its
+    // properties, and Reparo would get what is typed there.
     private static bool TypesSecureText(Activity activity) =>
         ItselfTypesSecureText(activity) || WorkflowInspectionServices.GetActivities(activity).Any(TypesSecureText);
 }

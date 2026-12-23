@@ -124,9 +124,13 @@ For example, the same thrown failure calls the handler at these levels:
 - **Turn on Healing Agent.** It repairs a target before the failure reaches Reparo.
 - **ContinueOnError hides failures.** An activity with ContinueOnError True never fails, so Reparo never sees it,
   and the Task goes on as if it had succeeded. The UI log Reparo gets shows a Modern activity only when it found
-  its element, and never shows a Classic one, as the Bridge can't tell whether it failed.
+  its element, and never shows a Classic one, as the Bridge can't tell whether it failed. Studio warns about a Classic
+  one ([RP-VAL-020](messages.md#rp-val-020)).
 - **Keep a Try Catch inside the Task, around one action.** A Try Catch around several Activities gets a UI failure
   only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
   inside it.
 - **A Finally inside a Task runs while Reparo looks at the screen,** so it must not change what the screen
-  shows.
+  shows. Studio warns when it holds an activity that uses the screen ([RP-VAL-021](messages.md#rp-val-021)).
+
+If Reparo never got a failure you expected it to get, see
+[Reparo never saw my failure](messages.md#reparo-never-saw-my-failure).

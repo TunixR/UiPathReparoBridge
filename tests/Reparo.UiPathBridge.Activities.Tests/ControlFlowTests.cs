@@ -120,13 +120,13 @@ public class ControlFlowTests
     [Fact]
     public void AUiPathScopeBeforeTheTargetDoesntRunAgain()
     {
-        process.Body[0] = new Sequence { Activities = { new Do(() => performed.Add("open the app")), opening } };
+        process.Body[0] = new TryCatch { Try = opening, Finally = new Do(() => performed.Add("close the app")) };
         failsOnce = FailingCheck;
         ReparoContinuesAt("Main-ReparoTask_2", 2);
 
         RunProcess();
 
-        Assert.Single(performed, "open the app");
+        Assert.Single(performed, "close the app");
         Assert.Equal("open 106", performed.SkipWhile(done => done != FailingCheck).ElementAt(1));
     }
 
@@ -153,17 +153,14 @@ public class ControlFlowTests
         Assert.Equal(new[] { "list" }, performed);
     }
 
-    [Theory]
-    [InlineData("requestList", "Reparo For Each 'Each request' needs one of the Variables in Over and in Item, and has 'requestList' and 'request'.")]
-    [InlineData("request", "Reparo For Each 'Each request' goes over 'request', which is not a list.")]
-    public void AForEachOverAnythingButAListVariableIsAProcessBug(string over, string reason)
+    [Fact]
+    public void AForEachWhoseVariableHoldsNoListIsAProcessBug()
     {
-        var loop = (ReparoForEach)process.Body[1];
-        loop.Over = new InArgument<IList>(new Written<IList>(over));
+        requests.Default = null;
 
         var bug = Assert.Throws<ProcessBugException>(RunProcess);
 
-        Assert.Equal(reason, bug.Reason);
+        Assert.Equal("Reparo For Each 'Each request' goes over 'requests', which holds no list.", bug.Reason);
     }
 
     private ReparoTask TaskDoing(string idRef, Expression<Func<ActivityContext, string>> what)

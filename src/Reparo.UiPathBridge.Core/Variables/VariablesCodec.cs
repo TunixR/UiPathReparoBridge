@@ -2,6 +2,7 @@ using System.Collections;
 using System.Data;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Security;
 using System.Text.Json;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -18,6 +19,12 @@ public static class VariablesCodec
 
     public static bool CanCarry(Type type) =>
         typeof(DataTable).IsAssignableFrom(type) || (type != typeof(object) && CanHold(type, new()));
+
+    public static bool HoldsSecureString(Type type) =>
+        type == typeof(SecureString)
+        || (type.GetElementType() is { } item && HoldsSecureString(item))
+        || type.GetGenericArguments().Any(HoldsSecureString)
+        || type.GetProperties().Any(property => property.PropertyType == typeof(SecureString));
 
     /// <summary>The Variable with its value as JSON, or null when the JSON doesn't give the same value back.</summary>
     internal static CarriedVariable? Carry(VariableState variable)
