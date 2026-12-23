@@ -40,7 +40,7 @@ internal static class ValidationRules
                 ? $"{Name(body)} is inside this Reparo Subprocess. Put only one Invoke Workflow File in it, with nothing around it."
                 : "This Reparo Subprocess is empty. Put one Invoke Workflow File in it.")),
         Error<ReparoBlock>("RP-VAL-013", (_, placed) => placed.UiPathJumps.Select(jump =>
-            new Problem($"{Name(jump)} acts only on UiPath's loops. Use Reparo Break or Reparo Continue."))),
+            new Problem($"{Name(jump)} is outside any UiPath loop. Use Reparo Break or Reparo Continue."))),
         Error<ReparoJump>("RP-VAL-014", (_, placed) => When(
             !placed.Parents.OfType<ReparoBlock>().Any(parent => parent.Shape.IsLoop()),
             "This block is outside a Reparo loop. Put it in a Reparo For Each or a Reparo While.")),

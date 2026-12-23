@@ -29,9 +29,10 @@ public class UiPathActivitiesTests
     [InlineData("Continue", UiPathActivityRole.Jump)]
     [InlineData("InvokeWorkflowFile", UiPathActivityRole.Invoke)]
     [InlineData("OpenBrowser", UiPathActivityRole.Card)]
-    [InlineData("InterruptibleWhile", UiPathActivityRole.ControlFlow)]
-    [InlineData("ForEachRow", UiPathActivityRole.ControlFlow)]
-    [InlineData("NForEachUiElement", UiPathActivityRole.ControlFlow)]
+    [InlineData("Pick", UiPathActivityRole.ControlFlow)]
+    [InlineData("InterruptibleWhile", UiPathActivityRole.Loop)]
+    [InlineData("ForEachRow", UiPathActivityRole.Loop)]
+    [InlineData("NForEachUiElement", UiPathActivityRole.Loop)]
     [InlineData("RetryScope", UiPathActivityRole.Wrapper)]
     [InlineData("NClick", UiPathActivityRole.Step)]
     public void AUiPathActivityHasTheRoleOfItsType(string type, UiPathActivityRole role) =>

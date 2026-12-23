@@ -28,7 +28,7 @@ internal sealed record TaskBody(IReadOnlyList<TaskPart> Parts)
         {
             UiPathActivityRole.Comment or UiPathActivityRole.Jump => Array.Empty<TaskPart>(),
             UiPathActivityRole.Wrapper => activity.Steps().SelectMany(step => PartsIn(step, inFinally || (activity as TryCatch)?.Finally == step)),
-            UiPathActivityRole.ControlFlow => Only(BodyPart.OwnBody),
+            UiPathActivityRole.ControlFlow or UiPathActivityRole.Loop => Only(BodyPart.OwnBody),
             UiPathActivityRole.Card => Only(BodyPart.Card),
             UiPathActivityRole.Invoke => Only(BodyPart.Invoke),
             UiPathActivityRole.Step => Only(activity.Steps().Any() ? BodyPart.OwnBody : BodyPart.Step),

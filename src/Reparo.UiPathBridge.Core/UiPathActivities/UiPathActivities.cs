@@ -23,7 +23,8 @@ public static class UiPathActivities
         (UiPathActivityRole.Jump, "Break Continue"),
         (UiPathActivityRole.Invoke, InvokeWorkflowFile),
         (UiPathActivityRole.Card, "NApplicationCard NElementScope NSAPLogon OpenApplication OpenBrowser BrowserScope WindowScope ElementScope GetActiveWindow UseForegroundScope CVScope"),
-        (UiPathActivityRole.ControlFlow, "If IfElseIf IfElseIfV2 Switch While DoWhile InterruptibleWhile InterruptibleDoWhile RepeatNumberOfTimesX Parallel Pick Flowchart StateMachine TriggerScope MonitorEvents OnUiElementAppear OnUiElementVanish OnImageAppear OnImageVanish"),
+        (UiPathActivityRole.ControlFlow, "If IfElseIf IfElseIfV2 Switch Parallel Pick Flowchart StateMachine TriggerScope MonitorEvents OnUiElementAppear OnUiElementVanish OnImageAppear OnImageVanish"),
+        (UiPathActivityRole.Loop, "While DoWhile InterruptibleWhile InterruptibleDoWhile RepeatNumberOfTimesX"),
         (UiPathActivityRole.Wrapper, "Sequence SequenceX TryCatch RetryScope"),
         // UiPath keeps the parts of these in activities of their own.
         (UiPathActivityRole.Wrapper, "MultipleAssign AnchorBase AnchorContextAware VerifyControlAttribute AddTestDataQueueItem ModifyDate ModifyText SortX ExecuteMacroX InvokeVBAX UpdateChartX CreatePivotTableX CreatePivotTableXv2 FormatSlideContent RunMacro"),
@@ -62,7 +63,7 @@ public static class UiPathActivities
 
     public static UiPathActivityRole RoleOf(IUiPathActivity activity) =>
         Roles.TryGetValue(activity.TypeName, out var role) ? role
-        : activity.TypeName.Contains("ForEach", StringComparison.Ordinal) ? UiPathActivityRole.ControlFlow
+        : activity.TypeName.Contains("ForEach", StringComparison.Ordinal) ? UiPathActivityRole.Loop
         : UiPathActivityRole.Step;
 
     // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded. Only one that found

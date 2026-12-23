@@ -21,7 +21,7 @@ internal static class WrittenActivities
 
     /// <summary>Whether it chooses, repeats or runs at once what it holds. A Check App State does when it has an arm.</summary>
     public static bool Branches(this Activity activity) =>
-        activity.Role() == UiPathActivityRole.ControlFlow || (activity.Kind() == UiPathActivityKind.Check && activity.Steps().Any());
+        activity.Role() is UiPathActivityRole.ControlFlow or UiPathActivityRole.Loop || (activity.Kind() == UiPathActivityKind.Check && activity.Steps().Any());
 
     /// <summary>Whether it stays open around what it holds, as a card does, and more than groups or guards it.</summary>
     public static bool IsScope(this Activity activity) =>

@@ -105,9 +105,10 @@ after.
 
 ### RP-VAL-013
 
-**UiPath's own Break or Continue is in a Reparo Process.** It acts only on UiPath's loops.
+**UiPath's own Break or Continue is in a Reparo Process, outside any UiPath loop.** It acts only on UiPath's loops.
 
-Use Reparo Break or Reparo Continue, between Tasks and not inside one.
+Use Reparo Break or Reparo Continue, between Tasks and not inside one. UiPath's own are fine in a UiPath loop, which may
+be in the Catches and Finally of your own Try Catch around Reparo Activities.
 
 ### RP-VAL-014
 

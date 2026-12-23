@@ -8,6 +8,7 @@ public enum UiPathActivityRole
     Wrapper,
     Card,
     ControlFlow,
+    Loop,
     Jump,
     Invoke,
 }

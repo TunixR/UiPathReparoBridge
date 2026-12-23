@@ -60,7 +60,7 @@ internal sealed record PlacedBlock(ReparoBlock Block, IReadOnlyList<Activity> Pa
     };
 
     private static IEnumerable<Activity> UiPathJumpsIn(Activity activity) =>
-        activity is ReparoBlock ? Array.Empty<Activity>()
+        activity is ReparoBlock || activity.Role() == UiPathActivityRole.Loop ? Array.Empty<Activity>()
         : activity.Role() == UiPathActivityRole.Jump ? new[] { activity }
         : activity.Steps().SelectMany(UiPathJumpsIn);
 

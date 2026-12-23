@@ -85,8 +85,10 @@ public class ValidationTests
         Wrong("Sign in: error RP-VAL-012: 'Over budget?' is inside this Reparo Subprocess.", InASubprocess(If(Activity()))),
         Right(InASubprocess(InvokeWorkflowFile.Of("SignIn.xaml"))),
 
-        Wrong("Each request: error RP-VAL-013: 'Break' acts only on UiPath's loops.", InProcess(While(new TryCatch { Try = Activity(), Catches = { Catching(new UiPathBreak()) } }))),
-        Wrong("Confirm: error RP-VAL-013: 'Continue' acts only on UiPath's loops.", InATask(new Sequence { Activities = { Click(), new UiPathContinue() } })),
+        Wrong("Each request: error RP-VAL-013: 'Break' is outside any UiPath loop.", InProcess(While(new TryCatch { Try = Activity(), Catches = { Catching(new UiPathBreak()) } }))),
+        Wrong("Confirm: error RP-VAL-013: 'Continue' is outside any UiPath loop.", InATask(new Sequence { Activities = { Click(), new UiPathContinue() } })),
+        Wrong("Process: error RP-VAL-013: 'Break' is outside any UiPath loop.", InProcess(new TryCatch { Try = Activity(), Catches = { Catching(new If { Then = new UiPathBreak() }) } })),
+        Right(InProcess(new TryCatch { Try = Activity(), Catches = { Catching(new While { Body = new If { Then = new UiPathBreak() } }) } })),
 
         Wrong("Leave: error RP-VAL-014: This block is outside a Reparo loop.", InProcess(Activity(), If(new ReparoBreak { DisplayName = "Leave" }))),
         Wrong("Next: error RP-VAL-014: This block is outside a Reparo loop.", new Sequence { Activities = { new ReparoContinue { DisplayName = "Next" } } }),
