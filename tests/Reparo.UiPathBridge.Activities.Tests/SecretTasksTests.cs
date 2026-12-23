@@ -75,8 +75,7 @@ public sealed class SecretTasksTests : IDisposable
     {
         { "types a password", true },
         { "types secure text in a Catch", true },
-        { "types secure text in a Switch", true },
-        { "types secure text in a Flowchart", true },
+        { "types secure text in an activity from a library", true },
         { "types plain text", false },
     };
 
@@ -92,8 +91,7 @@ public sealed class SecretTasksTests : IDisposable
             {
                 "types a password" => new NTypeInto { Target = new() { FriendlyName = "'Answer'" }, Text = Typed, IsPassword = true },
                 "types secure text in a Catch" => new TryCatch { Try = plain, Catches = { new Catch<IOException> { Action = new() { Handler = secure } } } },
-                "types secure text in a Switch" => new Sequence { Activities = { plain, new Switch<string>(_ => "plain") { Cases = { ["secure"] = secure } } } },
-                "types secure text in a Flowchart" => new Flowchart { StartNode = new FlowStep { Action = plain, Next = new FlowDecision(_ => false) { True = new FlowStep { Action = secure } } } },
+                "types secure text in an activity from a library" => new Sequence { Activities = { plain, new FromALibrary(secure) } },
                 _ => plain,
             },
         };
@@ -128,6 +126,17 @@ public sealed class SecretTasksTests : IDisposable
     </r:ReparoActivity>
   </r:ReparoProcess>
 </Activity>";
+
+    private sealed class FromALibrary : NativeActivity
+    {
+        private readonly Activity body;
+
+        public FromALibrary(Activity body) => this.body = body;
+
+        protected override void CacheMetadata(NativeActivityMetadata metadata) => metadata.AddImplementationChild(body);
+
+        protected override void Execute(NativeActivityContext context) => context.ScheduleActivity(body);
+    }
 
     private static SecureString Secure(string text) => new NetworkCredential(string.Empty, text).SecurePassword;
 

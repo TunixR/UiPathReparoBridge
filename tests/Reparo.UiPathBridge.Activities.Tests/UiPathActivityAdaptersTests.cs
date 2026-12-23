@@ -33,7 +33,7 @@ public class UiPathActivityAdaptersTests
   <uix:NClick ClickType='Double'><uix:NClick.Target><uix:TargetAnchorable FriendlyName='Approve' /></uix:NClick.Target></uix:NClick>
   <uix:NClick />
   <ui:Click ClickType='CLICK_DOUBLE'><ui:Click.Target><ui:Target Selector=""&lt;wnd aaname='Decision' /&gt;&lt;ctrl name='Approve &amp;amp; close' /&gt;"" /></ui:Click.Target></ui:Click>
-  <ui:Click><ui:Click.Target><ui:Target Selector='[selector]' /></ui:Click.Target></ui:Click>
+  <ui:Click ContinueOnError='True'><ui:Click.Target><ui:Target Selector='[selector]' /></ui:Click.Target></ui:Click>
   <WriteLine Text='Over budget' />
 </Sequence>";
 
@@ -51,11 +51,13 @@ public class UiPathActivityAdaptersTests
     private static object AnswersFor(IUiPathActivity activity) => new
     {
         Kind = UiPathActivities.KindOf(activity),
+        Role = UiPathActivities.RoleOf(activity),
         ActionType = UiPathActivities.ActionTypeOf(activity),
         Input = UiPathActivities.InputOf(activity),
         Target = UiPathActivities.TargetOf(activity),
         Group = UiPathActivities.GroupOf(activity),
         Secure = UiPathActivities.TypesSecureText(activity),
         MayHaveFailed = UiPathActivities.MayHaveFailed(activity),
+        NeverTellsItsFailure = UiPathActivities.NeverTellsItsFailure(activity),
     };
 }

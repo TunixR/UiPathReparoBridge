@@ -36,7 +36,7 @@ public class UiLogTests
 
     private JsonElement payload;
     private readonly List<string> log = new();
-    private Activity? betweenTheTasks;
+    private Func<ReparoActivity, Activity> handled = activity => activity;
     private int passes;
 
     public UiLogTests() =>
@@ -179,7 +179,7 @@ public class UiLogTests
     [Fact]
     public void AnActionThatRunsAgainIsStillTheEventsOneAction()
     {
-        var logged = TheEvent(new DoWhile { Body = new NClick { Target = new() { FriendlyName = "'Approve'" } }, Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+        var logged = TheEvent(Classic.RetryScope.Of(new NClick { Target = new() { FriendlyName = "'Approve'" } }, until: new LambdaValue<bool>(_ => SecondPassEnded())));
 
         Assert.Equal("click", logged["action_type"]);
     }
@@ -318,7 +318,12 @@ public class UiLogTests
             read.Add(activity.TypeName);
             return null;
         };
-        betweenTheTasks = new NClick { Target = new() { FriendlyName = "'Refresh'" } };
+        var refresh = new NClick { Target = new() { FriendlyName = "'Refresh'" } };
+        handled = activity => new TryCatch
+        {
+            Try = activity,
+            Catches = { new Catch<NodeNotFoundException> { Action = new() { Handler = new Sequence { Activities = { refresh, new Rethrow() } } } } },
+        };
 
         TheEvent(new NCheckState { Target = new() { FriendlyName = "'Approve'" } });
 
@@ -328,7 +333,7 @@ public class UiLogTests
     [Fact]
     public void AUiPathActivityThatCannotBeReadIsLeftOutAndTheRunGoesOn()
     {
-        var logged = TheEvent(new DoWhile { Body = new Unreadable(), Condition = new LambdaValue<bool>(_ => OneMorePass()) });
+        var logged = TheEvent(Classic.RetryScope.Of(new Unreadable(), until: new LambdaValue<bool>(_ => SecondPassEnded())));
 
         Assert.Equal("none", logged["action_type"]);
         Assert.Equal(
@@ -336,7 +341,7 @@ public class UiLogTests
             Assert.Single(log, line => line.Contains("UI log", StringComparison.Ordinal)));
     }
 
-    private bool OneMorePass() => ++passes < 2;
+    private bool SecondPassEnded() => ++passes == 2;
 
     private static InArgument<string> Computed(string text) => new LambdaValue<string>(_ => text);
 
@@ -349,9 +354,9 @@ public class UiLogTests
 
     private void Run()
     {
-        var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, betweenTheTasks ?? new Sequence(), failing } };
+        var activity = new ReparoActivity { DisplayName = "Approve the request", Body = { first, failing } };
         var idRefs = new Dictionary<object, string> { [activity] = "ReparoActivity_1", [first] = "ReparoTask_1", [failing] = "ReparoTask_2" };
-        var process = new ReparoProcess { Body = { activity } };
+        var process = new ReparoProcess { Body = { handled(activity) } };
         CompiledWorkflow.Run(process, idRefs: idRefs, reparo: reparo, logged: log, foreground: "Spending requests", states: states, stateReadLimit: stateReadLimit);
     }
 

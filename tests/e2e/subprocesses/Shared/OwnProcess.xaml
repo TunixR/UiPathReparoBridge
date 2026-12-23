@@ -12,36 +12,42 @@
   </x:Members>
   <r:ReparoProcess DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoProcess_1">
     <r:ReparoProcess.Body>
-      <r:ReparoActivity DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
-        <r:ReparoActivity.Body>
-          <r:ReparoTask DisplayName="Note the step" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
-            <r:ReparoTask.Body>
-              <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="signed in" />
-            </r:ReparoTask.Body>
-          </r:ReparoTask>
-          <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
-            <r:ReparoTask.Body>
-              <If DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="If_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
-                <If.Then>
-                  <uix:NApplicationCard DisplayName="Use a window that isn't there" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" OpenMode="Never" ScopeGuid="5b0d4b0e-6f0a-4f53-9d0b-2f3f7a1c9e01" Timeout="1" Version="V2">
-                    <uix:NApplicationCard.TargetApp>
-                      <uix:TargetApp Selector="&lt;wnd app='spendapp.exe' title='Not open' /&gt;" Version="V3" />
-                    </uix:NApplicationCard.TargetApp>
-                    <uix:NApplicationCard.Body>
-                      <ActivityAction x:TypeArguments="x:Object">
-                        <ActivityAction.Argument>
-                          <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
-                        </ActivityAction.Argument>
-                        <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_2" />
-                      </ActivityAction>
-                    </uix:NApplicationCard.Body>
-                  </uix:NApplicationCard>
-                </If.Then>
-              </If>
-            </r:ReparoTask.Body>
-          </r:ReparoTask>
-        </r:ReparoActivity.Body>
-      </r:ReparoActivity>
+      <uix:NApplicationCard DisplayName="Use the taskbar, which is always there" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" CloseMode="Never" OpenMode="Never" ScopeGuid="5b0d4b0e-6f0a-4f53-9d0b-2f3f7a1c9e01" Version="V2">
+        <uix:NApplicationCard.TargetApp>
+          <uix:TargetApp Selector="&lt;wnd app='explorer.exe' cls='Shell_TrayWnd' /&gt;" Version="V3" />
+        </uix:NApplicationCard.TargetApp>
+        <uix:NApplicationCard.Body>
+          <ActivityAction x:TypeArguments="x:Object">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_1">
+              <r:ReparoActivity DisplayName="Sign in" sap2010:WorkflowViewState.IdRef="ReparoActivity_1">
+                <r:ReparoActivity.Body>
+                  <r:ReparoTask DisplayName="Note the step" sap2010:WorkflowViewState.IdRef="ReparoTask_1">
+                    <r:ReparoTask.Body>
+                      <ui:AppendLine DisplayName="Append the line" sap2010:WorkflowViewState.IdRef="AppendLine_1" FileName="[Steps]" Text="signed in" />
+                    </r:ReparoTask.Body>
+                  </r:ReparoTask>
+                  <r:ReparoIf DisplayName="Still failing?" sap2010:WorkflowViewState.IdRef="ReparoIf_1" Condition="[System.IO.File.ReadAllLines(Steps).Length &lt;= Failures]">
+                    <r:ReparoIf.Then>
+                      <r:ReparoTask DisplayName="Click the button" sap2010:WorkflowViewState.IdRef="ReparoTask_2">
+                        <r:ReparoTask.Body>
+                          <uix:NClick DisplayName="Click a button that isn't there" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="5b0d4b0e-6f0a-4f53-9d0b-2f3f7a1c9e01" Timeout="1" Version="V5">
+                            <uix:NClick.Target>
+                              <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Missing' /&gt;" Guid="f645500c-05a4-4b68-bf02-b8d404dfe606" ScopeSelectorArgument="&lt;wnd app='explorer.exe' cls='Shell_TrayWnd' /&gt;" SearchSteps="Selector" Version="V6" />
+                            </uix:NClick.Target>
+                          </uix:NClick>
+                        </r:ReparoTask.Body>
+                      </r:ReparoTask>
+                    </r:ReparoIf.Then>
+                  </r:ReparoIf>
+                </r:ReparoActivity.Body>
+              </r:ReparoActivity>
+            </Sequence>
+          </ActivityAction>
+        </uix:NApplicationCard.Body>
+      </uix:NApplicationCard>
     </r:ReparoProcess.Body>
   </r:ReparoProcess>
 </Activity>

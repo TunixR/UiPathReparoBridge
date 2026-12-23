@@ -35,14 +35,13 @@ internal sealed class InstrumentedFromFile
         }
 
         var subprocess = (ReparoSubprocess)changed.GetCurrentValue();
-        if (subprocess.WrittenPath is { } path && Invoked(path).HoldsReparoProcess() is { } instrumented && instrumented != subprocess.Instrumented)
+        if (subprocess.WrittenPath is not null && subprocess.FileHoldsReparoProcess(ProjectDirectory) is { } instrumented && instrumented != subprocess.Instrumented)
         {
             changed.Properties[nameof(ReparoSubprocess.Instrumented)].SetValue(instrumented);
         }
     }
 
-    private WorkflowFile Invoked(string path) =>
-        new(openFile.Services.GetService<IWorkflowDesignApi>().ProjectPropertiesService.GetProjectDirectory(), path.Trim());
+    private string ProjectDirectory => openFile.Services.GetService<IWorkflowDesignApi>().ProjectPropertiesService.GetProjectDirectory();
 
     private static ModelItem? SubprocessWhoseFileChanged(ModelChangeInfo change)
     {

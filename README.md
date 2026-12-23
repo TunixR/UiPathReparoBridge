@@ -29,6 +29,8 @@ there.
   sees
 - [Orchestrator and logs](docs/guides/orchestrator-and-logs.md): Stop and Kill during a Recovery, what a job's logs
   show, and the levels to run at
+- [Messages](docs/guides/messages.md): what each code in Studio means, why Reparo never saw a failure, and the
+  Bridge's warnings and errors
 
 ## Development
 

@@ -62,8 +62,9 @@ Each is one row of one table, and adding one is adding a row.
 
 - **Validation rules:** code, severity, check. One constraint on the blocks' base class runs them all. A
   rule reports only on its own block, so nothing is reported twice. The runner catches a rule that throws,
-  which would otherwise stop the validation of the whole file. The retrofit's report codes have a table of
-  the same form.
+  which would otherwise stop the validation of the whole file. The UiPath Robot runs the constraint too, before
+  each run, so a workflow in a test must be one Studio accepts. A code has one entry in the guide's
+  `messages.md`, and CI checks both ways. The retrofit's report codes have a table of the same form.
 - **Settings:** the Reparo tab, the reading, the check and the error text all come from the row. The Robot
   key has its own code, because it is never in the tab.
 - **Failure types:** one row per type name. One function walks the inner exceptions, outermost first, and

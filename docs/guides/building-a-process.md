@@ -59,6 +59,15 @@ Badges under a block's name show its key settings, so you can read a Process wit
 | Reparo While | Checks before each pass, or Checks after each pass | CheckFirst is on, or off |
 | Reparo Break, Reparo Continue | Leaves ..., or Next pass of ... | The loop it acts on |
 
+### Checks
+
+Studio checks the blocks each time you validate, before each run, and when you publish: how they nest, their settings,
+and mistakes that would keep a failure from Reparo. Its message sits on the Reparo block and starts with a code, such as
+`RP-VAL-005`. An Error stops the run and the publishing, and a Warning doesn't. [Messages](messages.md) says what each code
+means and what to do.
+
+These checks are not the Workflow Analyzer's, which run only when you ask for them.
+
 ## Nesting
 
 - A Reparo Task goes in a Reparo Activity, and a Reparo Activity in a Reparo Process. No Reparo Process goes
@@ -68,6 +77,11 @@ Badges under a block's name show its key settings, so you can read a Process wit
   or between Tasks inside an Activity. They may hold each other, at any depth, but never go inside a Reparo Task.
 - A UiPath scope, such as a Use Application/Browser card, goes around Reparo Activities. Don't put one inside
   a Reparo Activity or a Reparo Task. See [Applications](applications.md).
+- Your own Sequence, Try Catch or Retry Scope may go around Reparo Activities too. The Catches and Finally of that
+  Try Catch may hold UiPath activities outside any Reparo Task. Inside a Reparo Activity, only a Sequence may group
+  Tasks.
+- UiPath's own If, Switch, loops, Parallel, Pick, Flowchart and State Machine don't go around the blocks. See
+  [Branches and loops](#branches-and-loops).
 - A Reparo Task holds only UiPath activities that have no body of their own. A Sequence may group them, and
   a Try Catch or Retry Scope may wrap them.
 
@@ -109,7 +123,7 @@ empty.
 
 - **Over** names the list and **Item** the variable that holds each item. Both are Variables declared on Reparo
   Process (see [Variables](#variables)): write just the Variable's name in each, such as `requests` and `request`.
-  Anything else is a Process bug, and so is an Over whose value is neither a list nor an array.
+  Studio marks anything else as an Error. An Over that holds no list as the run gets there is a Process bug.
 - Each pass reads the list again. If a Task adds an item to it, the loop also runs for that item.
 - The first pass is pass 0. In the log and in what Reparo gets, each Event of a Task inside loops has one `#` and a
   pass for each loop around it, outermost first: "Check the line #1#0" is the first line of the second request.
@@ -189,6 +203,10 @@ Reparo Task "Confirm the approval"
     Catch: Keyboard Shortcuts 'Alt+A'
 ```
 
+Studio warns when more than one action in a Task may succeed. In a Try Catch, put the action last in the Try: if
+something after it fails, the Catch's action runs as well, and the Task then has two. An action in the Finally always
+counts as one more.
+
 A UiPath activity counts as an action, a read or a check when it has a target on the screen. One that a UiPath
 package builds from other UiPath activities counts once.
 
@@ -215,8 +233,8 @@ Reparo Process "File the expenses"
 ```
 
 **Instrumented** says whether the file has a Reparo Process of its own. When you choose the file by its path, Studio
-sets it from that file, and one Undo takes both back. Set it yourself when the path is an expression, and check it
-when the file gains or loses its Reparo Process later.
+sets it from that file, and one Undo takes both back. If the file gains or loses its Reparo Process later, Studio marks
+the Reparo Subprocess with an Error. Set it yourself when the path is an expression, which Studio can't check.
 
 **Instrumented on: the file has its own Reparo Process.** The file runs as its own run. It has its own Variables, UI log
 and Recovery, and it reports its own result to Reparo. It takes the case id of the run that invokes it, unless its own
@@ -261,7 +279,7 @@ Bridge then never hands the failure over:
 
 On a test machine (Robot 26.10), Modern and Classic UI failures lost the mark this way. UiPath sometimes keeps a
 Classic one whole, mark included. The Bridge then knows which runs had it, and hands it over if none did. If the file
-must be Isolated, give it its own Reparo Process.
+must be Isolated, give it its own Reparo Process and turn Instrumented on.
 
 ## Names
 

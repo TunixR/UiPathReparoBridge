@@ -1,6 +1,7 @@
 using System.Activities;
 using System.Activities.Expressions;
 using System.Collections;
+using System.Collections.Immutable;
 using System.Data;
 using System.Globalization;
 using System.Reflection;
@@ -30,6 +31,8 @@ internal sealed class LiveUiPathActivity : IUiPathActivity
         this.activity = activity;
         this.arguments = arguments;
     }
+
+    public static LiveUiPathActivity AsWritten(Activity activity) => new(activity, ImmutableDictionary<string, object>.Empty);
 
     public string TypeName => activity.GetType().Name.Split('`')[0];
 

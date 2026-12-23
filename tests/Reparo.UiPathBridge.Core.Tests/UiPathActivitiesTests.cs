@@ -25,6 +25,19 @@ public class UiPathActivitiesTests
         Assert.Equal(kind, UiPathActivities.KindOf(new FakeUiPathActivity(type, hasTarget ? new ModernTarget(null, null, null) : null, hasOutput)));
 
     [Theory]
+    [InlineData("CommentOut", UiPathActivityRole.Comment)]
+    [InlineData("Continue", UiPathActivityRole.Jump)]
+    [InlineData("InvokeWorkflowFile", UiPathActivityRole.Invoke)]
+    [InlineData("OpenBrowser", UiPathActivityRole.Card)]
+    [InlineData("InterruptibleWhile", UiPathActivityRole.ControlFlow)]
+    [InlineData("ForEachRow", UiPathActivityRole.ControlFlow)]
+    [InlineData("NForEachUiElement", UiPathActivityRole.ControlFlow)]
+    [InlineData("RetryScope", UiPathActivityRole.Wrapper)]
+    [InlineData("NClick", UiPathActivityRole.Step)]
+    public void AUiPathActivityHasTheRoleOfItsType(string type, UiPathActivityRole role) =>
+        Assert.Equal(role, UiPathActivities.RoleOf(new FakeUiPathActivity(type)));
+
+    [Theory]
     [InlineData("NTypeInto", "type_into")]
     [InlineData("NClick", "click")]
     [InlineData("NGoToUrl", "go_to_url")]

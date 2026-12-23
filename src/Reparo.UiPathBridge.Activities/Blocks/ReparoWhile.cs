@@ -30,6 +30,8 @@ public sealed class ReparoWhile : ReparoBlock
 
     internal override IReadOnlyList<BlockArm> Arms => new BlockArm[] { new(Body) };
 
+    internal override (string Property, Activity? Expression)? DecidedBy => (nameof(Condition), Condition);
+
     protected override void CacheMetadata(NativeActivityMetadata metadata)
     {
         base.CacheMetadata(metadata);

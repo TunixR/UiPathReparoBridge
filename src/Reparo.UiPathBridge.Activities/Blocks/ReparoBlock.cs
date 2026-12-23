@@ -13,13 +13,21 @@ public abstract class ReparoBlock : NativeActivity
     private readonly Variable<ExceptionDispatchInfo?> failure = new();
     private readonly Variable<int> arm = new();
 
-    protected ReparoBlock() => DisplayName = TypeDescriptor.GetAttributes(this).OfType<DisplayNameAttribute>().Single().DisplayName;
+    protected ReparoBlock()
+    {
+        DisplayName = TypeDescriptor.GetAttributes(this).OfType<DisplayNameAttribute>().Single().DisplayName;
+        Constraints.Add(ValidationRun.Constraint());
+    }
 
     internal abstract Shape Shape { get; }
 
     internal abstract IReadOnlyList<BlockArm> Arms { get; }
 
+    internal IEnumerable<Activity> Children => Arms.SelectMany(arm => arm.Body);
+
     internal virtual ForEachVariables? ForEach => null;
+
+    internal virtual (string Property, Activity? Expression)? DecidedBy => null;
 
     internal virtual bool HoldsSecret => false;
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
+using UiPath.Core.Activities;
 using UiPath.UIAutomationNext.Exceptions;
 
 namespace Reparo.UiPathBridge.Activities.Tests;
@@ -55,6 +56,14 @@ public class ProcessDefinitionTests
         });
 
         Assert.Equal(new[] { "In a card", "In a try", "In a catch", "Failing" }, TasksIn(payload, "name"));
+    }
+
+    [Fact]
+    public void ATaskTheAuthorDisabledIsNotPartOfTheProcess()
+    {
+        var payload = PayloadFrom(new ReparoProcess { Body = { new CommentOut { Body = ActivityWith("Disabled") }, new ReparoActivity { Body = { failing } } } });
+
+        Assert.Equal(new[] { "Failing" }, TasksIn(payload, "name"));
     }
 
     [Fact]

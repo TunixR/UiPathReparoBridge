@@ -124,7 +124,8 @@ def publish(
         version = f"{VERSION}.{target_framework}"
         options = ("-g", "Custom", "-f", packages, "-v", version, "-t", "300")
         studio = uipath["StudioDir"] / "UiPath.Studio.CommandLine.exe"
-        run_checked(studio, "publish", "-p", source, *options)
+        # Studio also exits with 1 when it published with a Warning, so only the package says whether it did.
+        subprocess.run((studio, "publish", "-p", source, *options), check=False)
         [package] = packages.iterdir()
         # A Studio too old for this .NET packs for an older one without a word.
         project_name = json.loads(source.read_text("utf-8"))["name"]

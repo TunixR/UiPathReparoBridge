@@ -20,8 +20,6 @@ internal sealed class ProcessVariables
     public VariableState[] Read() =>
         variables.Select(variable => new VariableState(variable.Descriptor.Name, variable.Descriptor.PropertyType, variable.Descriptor.GetValue(values))).ToArray();
 
-    public bool Holds(string name) => variables.Any(variable => variable.Descriptor.Name == name);
-
     public object? Read(string name) => Named(name).GetValue(values);
 
     public void Write(string name, object? value) => Named(name).SetValue(values, value);
