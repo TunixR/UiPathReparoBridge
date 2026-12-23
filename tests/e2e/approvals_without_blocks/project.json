@@ -1,0 +1,32 @@
+{
+  "name": "ApprovalsWithoutBlocks",
+  "projectId": "0a6f1c52-8f0d-4c1e-9d3b-6a1e5b7c2d40",
+  "description": "Approve each spending request in the list, in a workflow file with no Reparo blocks yet",
+  "main": "Main.xaml",
+  "dependencies": {
+    "Reparo.UiPathBridge.Activities": "[0.1.0-dev]",
+    "UiPath.System.Activities": "[25.10.5]",
+    "UiPath.UIAutomation.Activities": "[25.10.43]",
+    "UiPath.WebAPI.Activities": "[2.4.1]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

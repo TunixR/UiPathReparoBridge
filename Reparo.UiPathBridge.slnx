@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Reparo.UiPathBridge.Activities/Reparo.UiPathBridge.Activities.csproj" />
     <Project Path="src/Reparo.UiPathBridge.Core/Reparo.UiPathBridge.Core.csproj" />
+    <Project Path="src/Reparo.UiPathBridge.Retrofit/Reparo.UiPathBridge.Retrofit.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/e2e/SpendApp/SpendApp.csproj" />
