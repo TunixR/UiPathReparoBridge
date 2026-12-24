@@ -8,6 +8,7 @@ public sealed class TaskEvent
 
     private string? actionId;
     private LoggedUiPathActivity? action;
+    private bool actionMayHaveFailed;
     private LoggedUiPathActivity? lastRead;
 
     internal TaskEvent(BlockDefinition activity, BlockDefinition task, string name) => (Activity, Task, Name) = (activity, task, name);
@@ -24,7 +25,7 @@ public sealed class TaskEvent
 
     internal string? InvokedFile { get; private set; }
 
-    internal LoggedUiPathActivity? Logged => action ?? lastRead;
+    internal LoggedUiPathActivity? Logged => action is null || actionMayHaveFailed ? lastRead : action;
 
     internal (string First, string Second)? TwoActions { get; private set; }
 
@@ -58,7 +59,8 @@ public sealed class TaskEvent
     public void ActionSucceeded(string activityId, IUiPathActivity activity, string? stateBefore, string? stateAfter, string? application, DateTimeOffset at)
     {
         Attempt = null;
-        if (UiPathActivities.MayHaveFailed(activity))
+        var mayHaveFailed = UiPathActivities.MayHaveFailed(activity);
+        if (mayHaveFailed && !UiPathActivities.NeverTellsItsFailure(activity))
         {
             return;
         }
@@ -67,7 +69,7 @@ public sealed class TaskEvent
         if (action is null || actionId == activityId)
         {
             // A Retry Scope may run its action again after it succeeded: the Event logs the last time.
-            (actionId, action) = (activityId, succeeded);
+            (actionId, action, actionMayHaveFailed) = (activityId, succeeded, mayHaveFailed);
         }
         else
         {

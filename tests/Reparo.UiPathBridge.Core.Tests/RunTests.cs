@@ -494,6 +494,18 @@ public class RunTests
     }
 
     [Fact]
+    public async Task AnEventLogsItsReadWhenItsActionMayHaveFailed()
+    {
+        var entry = await TheEventAsync(taskEvent =>
+        {
+            taskEvent.ReadSucceeded(FakeUiPathActivity.Modern("NGetText", "'Budget'", hasOutput: true), "12 EUR", "Spending requests", At);
+            taskEvent.ActionSucceeded("1.4", FakeUiPathActivity.Classic("Click") with { Properties = new() { ["ContinueOnError"] = "True" } }, stateBefore: null, stateAfter: null, "Spending requests", At);
+        });
+
+        Assert.Equal("get_text", entry["action_type"]);
+    }
+
+    [Fact]
     public async Task AStateIsCutTo200Characters()
     {
         var entry = await TheEventAsync(taskEvent =>

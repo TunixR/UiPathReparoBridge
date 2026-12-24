@@ -110,7 +110,8 @@ _Avoid_: UI activity (alone: an Activity is home's)
 
 **Logged UiPath activity**: The one UiPath activity an Event records in the UI log: its action
 that succeeded, else its last read that succeeded. An Event with neither is logged as `none`, and
-a second action that succeeds is a Process bug.
+a second action that succeeds is a Process bug. A Classic action with ContinueOnError on counts as
+one too, though it is never logged.
 _Avoid_: logged call (the Playwright Bridge's word)
 
 ## Other UiPath words

@@ -160,7 +160,7 @@ in the Try: nothing can fail after that action has succeeded. See
 **A Classic UiPath activity has ContinueOnError on.** The Bridge can't tell whether it failed, so Reparo never sees the
 failure, and the UI log never shows the activity.
 
-Turn ContinueOnError off, unless the step really is optional.
+Turn ContinueOnError off, unless the step really is optional. If it is, give it a Reparo Task of its own.
 
 ### RP-VAL-021
 
