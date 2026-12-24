@@ -621,6 +621,36 @@ public class RunTests
         Assert.Equal(input, payload.GetProperty("errored_act").GetProperty("input").GetString());
     }
 
+    [Fact]
+    public async Task ATaskThatShowsAPasswordFieldOnlyLaterHidesWhatItTypedBefore()
+    {
+        var types = FakeUiPathActivity.Modern("NTypeInto", "'PIN'") with { Properties = new() { ["Text"] = "4321" } };
+        var run = NewRun();
+        run.EnterTask(First)!.ActionSucceeded("1.4", types, stateBefore: null, stateAfter: null, "Spending requests", At);
+        run.CloseTask(First, At);
+        run.EnterTask(First)!.ActionSucceeded("1.4", types, stateBefore: null, stateAfter: "***", "Spending requests", At);
+        run.CloseTask(First, At);
+        run.EnterTask(Failed);
+
+        await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
+
+        var log = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement.GetProperty("ui_log").EnumerateArray();
+        Assert.Equal(new[] { "***", "***" }, log.Select(entry => entry.GetProperty("input").GetString()));
+    }
+
+    [Theory]
+    [InlineData("NClick", "ClickType", "Double", "Double")]
+    [InlineData("NKeyboardShortcuts", "Shortcuts", "4 3 2 1", "***")]
+    [InlineData("SendHotkey", "Key", "4", "***")]
+    public async Task OnlyTypingIntoAPasswordFieldMakesATaskSecret(string type, string property, string value, string input)
+    {
+        var activity = FakeUiPathActivity.Modern(type, "'PIN'") with { Properties = new() { [property] = value } };
+
+        var logged = await TheEventAsync(taskEvent => taskEvent.ActionSucceeded("1.4", activity, "***", "***", "Spending requests", At));
+
+        Assert.Equal(input, logged["input"]);
+    }
+
     private async Task<Dictionary<string, string?>> TheEventAsync(Action<TaskEvent> perform)
     {
         var run = NewRun();

@@ -38,8 +38,12 @@ Secure Text, or a UiPath activity with a `SecurePassword`, such as SAP Login. Yo
 turn it off. One such UiPath activity is enough, even in a branch that doesn't run.
 
 Turn on **Secret** on a Reparo Task yourself when it types or reads anything else Reparo mustn't have, such as an
-account number. It is a plain True or False, not an expression. A password typed through a Type Into's plain `Text`
-needs it too.
+account number. It is a plain True or False, not an expression.
+
+**Type secure text into password fields.** A Task that types plain text into one becomes secret too, but only once the
+run gets there and the Bridge can read the field. Until then, Reparo gets a password written in the workflow file. And
+if the Bridge can't read the field, Reparo gets what the Task types. That happens when the field isn't on the screen, or
+when a Classic activity sits in a window or browser scope, because its selector then starts below the window.
 
 Secret on a Reparo Subprocess doesn't reach into a file with its own Reparo Process: turn it on in that file, on each
 Task that needs it.

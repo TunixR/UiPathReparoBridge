@@ -22,6 +22,7 @@ internal sealed class UiTracker : TrackingParticipant
     private ReadElementState readState = _ => null;
     private Action<Exception> miss = _ => { };
     private (string Id, TaskEvent Event)? watched;
+    private LiveUiPathActivity? typing;
 
     public UiTracker()
         : this(DefaultStateReadLimit)
@@ -39,6 +40,7 @@ internal sealed class UiTracker : TrackingParticipant
     {
         watched = taskEvent is null ? null : (block.Id, taskEvent);
         statesBefore.Clear();
+        typing = null;
     }
 
     protected override void Track(TrackingRecord record, TimeSpan timeout)
@@ -76,12 +78,25 @@ internal sealed class UiTracker : TrackingParticipant
                 var scheduled = Live(child, ImmutableDictionary<string, object>.Empty);
                 if (taskEvent.KindOf(scheduled) == UiPathActivityKind.Action)
                 {
-                    statesBefore[child.InstanceId] = StateOf(scheduled);
+                    var stateBefore = StateOf(scheduled);
+                    statesBefore[child.InstanceId] = stateBefore;
+                    taskEvent.NoticePasswordField(scheduled, stateBefore);
                 }
 
                 break;
             case ActivityStateRecord { State: ActivityStates.Executing } started when DepthOf(started.Activity.Id) == DepthOf(block):
-                taskEvent.Started(Live(started.Activity, started.Arguments));
+                var running = Live(started.Activity, started.Arguments);
+                taskEvent.Started(running);
+                if (taskEvent.KindOf(running) == UiPathActivityKind.Action && UiPathActivities.TypesText(running))
+                {
+                    typing = running;
+                }
+
+                break;
+            // Its element may show only now: a selector the author computes has no value before the UiPath activity runs.
+            case FaultPropagationRecord when typing is { } failed:
+                typing = null;
+                taskEvent.NoticePasswordField(failed, StateOf(failed));
                 break;
             case ActivityStateRecord { State: ActivityStates.Closed } closed when DepthOf(closed.Activity.Id) == DepthOf(block):
                 Succeeded(taskEvent, closed);
@@ -98,6 +113,7 @@ internal sealed class UiTracker : TrackingParticipant
         switch (taskEvent.KindOf(activity))
         {
             case UiPathActivityKind.Action:
+                typing = null;
                 taskEvent.ActionSucceeded(closed.Activity.Id, activity, statesBefore.GetValueOrDefault(closed.Activity.InstanceId), StateOf(activity), application(), at);
                 break;
             case UiPathActivityKind.Read:

@@ -48,6 +48,7 @@ public static class UiPathActivities
     };
 
     private static readonly string[] SecureInputs = { "SecureText", "SecurePassword" };
+    private static readonly string[] TypedInputs = { "Text", "Shortcuts", "Key" };
     private static readonly string[] Names = { "aaname", "name", "title" };
     private static readonly Regex Node = new(@"<\w+(?<attributes>[^<>]*?)/?>", RegexOptions.Compiled);
     private static readonly Regex Attribute = new(@"(?<name>[\w:-]+)\s*=\s*'(?<value>[^']*)'", RegexOptions.Compiled);
@@ -83,6 +84,8 @@ public static class UiPathActivities
 
     public static bool TypesSecureText(IUiPathActivity activity) =>
         activity.TypeName == "TypeSecureText" || SecureInputs.Any(activity.IsSet) || activity.TextOf("IsPassword") == bool.TrueString;
+
+    public static bool TypesText(IUiPathActivity activity) => TypedInputs.Any(activity.IsSet);
 
     public static string? InputOf(IUiPathActivity activity)
     {

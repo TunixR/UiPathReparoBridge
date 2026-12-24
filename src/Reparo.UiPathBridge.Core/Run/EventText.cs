@@ -2,14 +2,17 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Reparo.UiPathBridge.Core;
 
-/// <summary>A text an Event typed, read or showed, as Reparo may read it: *** when its Task is secret.</summary>
+/// <summary>A text an Event typed, read or showed, as Reparo may read it: *** once its Task is known to be secret.</summary>
 internal sealed record EventText
 {
-    private EventText(string text) => Text = text;
+    private readonly TaskEvent taskEvent;
+    private readonly string text;
 
-    public string Text { get; }
+    private EventText(TaskEvent taskEvent, string text) => (this.taskEvent, this.text) = (taskEvent, text);
+
+    public string Text => taskEvent.Secret ? UiPathActivities.Masked : text;
 
     [return: NotNullIfNotNull(nameof(text))]
-    public static EventText? Of(BlockDefinition task, string? text) =>
-        text is null ? null : new(task.Secret ? UiPathActivities.Masked : text);
+    public static EventText? Of(TaskEvent taskEvent, string? text) =>
+        text is null ? null : new(taskEvent, text);
 }

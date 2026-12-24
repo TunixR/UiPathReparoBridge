@@ -44,7 +44,8 @@ tell a read from an action, because XAML leaves out an Out argument that isn't s
 ## Text that may hold a secret: Value Object
 
 A payload field that can hold a secret has its own type, which only the Event can make, masked as it's
-made. The `xaml` model masks text inside a file instead, from the catalogue's input properties.
+read: a Task may turn out to be Secret only once the run reaches its element. The `xaml` model masks text
+inside a file instead, from the catalogue's input properties.
 
 The banned-API analyzer stops `Exception.Message` and `Exception.ToString()`. It misses `$"{e}"`, so a
 review looks for that.

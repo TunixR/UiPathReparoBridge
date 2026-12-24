@@ -4,8 +4,11 @@ using System.Activities.Statements;
 using System.Net;
 using System.Security;
 using System.Text.Json;
+using System.Xml.Linq;
 using NSubstitute;
 using Reparo.UiPathBridge.Core;
+using UiPath.Core;
+using UiPath.Core.Activities;
 using UiPath.UIAutomationNext.Activities;
 using UiPath.UIAutomationNext.Exceptions;
 
@@ -102,6 +105,79 @@ public sealed class SecretTasksTests : IDisposable
         var entry = Assert.Single(JsonDocument.Parse(payload).RootElement.GetProperty("ui_log").EnumerateArray());
         Assert.Equal(secret ? "***" : Typed, Text(entry, "input"));
     }
+
+    public static TheoryData<string, (string, object), bool> PasswordFields => new()
+    {
+        { "<wnd ctrlname='Pin' />", ("aastate", "focusable, protected"), true },
+        { "<wnd ctrlname='Pin' />", ("aastate", "focusable, protected"), false },
+        { "<webctrl id='password' tag='INPUT' />", ("type", "password"), true },
+        { "<webctrl id='password' tag='INPUT' />", ("type", "password"), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(PasswordFields))]
+    public void ATaskThatTypesPlainTextIntoAPasswordFieldIsSecret(string field, (string, object) says, bool modern)
+    {
+        const string Window = "<wnd app='spendapp.exe' title='Sign in' />";
+        UiElement.Show(Window + field, ("aastate", "focusable"), ("text", ""), says);
+        File.WriteAllText(Path.Combine(project, "Main.xaml"), TypesIntoAPasswordField);
+        var types = new ReparoTask
+        {
+            Body = modern
+                ? new NTypeInto { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field }, Text = Typed }
+                : new SetValue { Target = new() { Selector = Window + field }, Text = Typed },
+        };
+        var fails = new ReparoTask { Body = new NTypeInto { Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = field }, Text = Typed, Fails = new NodeNotFoundException() } };
+
+        Assert.Throws<NodeNotFoundException>(() => Run(new ReparoProcess { Body = { new ReparoActivity { Body = { types, fails } } } }, "xaml", (types, "ReparoTask_1"), (fails, "ReparoTask_2")));
+
+        var sent = JsonDocument.Parse(payload).RootElement;
+        var entry = Assert.Single(sent.GetProperty("ui_log").EnumerateArray());
+        Assert.Equal(("***", "***", "***"), (Text(entry, "input"), Text(entry, "previous_state"), Text(entry, "current_state")));
+        Assert.Equal("***", Text(sent.GetProperty("errored_act"), "input"));
+        Assert.StartsWith("<Activity", sent.GetProperty("model").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Typed, payload + string.Join('\n', logged), StringComparison.Ordinal);
+    }
+
+    public static TheoryData<bool> HandledOrNot => new() { false, true };
+
+    [Theory]
+    [MemberData(nameof(HandledOrNot))]
+    public void ATaskIsSecretWhenItsPasswordFieldIsFoundOnlyAsTheTypingFails(bool handled)
+    {
+        const string Window = "<wnd app='spendapp.exe' title='Verify' />";
+        const string Field = "<wnd ctrlname='Pin' />";
+        UiElement.Show(Window + Field, ("aastate", "protected"), ("text", ""));
+        File.WriteAllText(Path.Combine(project, "Main.xaml"), TypesIntoAPasswordField);
+        var verified = new NTypeInto
+        {
+            Target = new() { ScopeSelectorArgument = Window, FullSelectorArgument = new LambdaValue<string>(_ => Field) },
+            Text = Typed,
+            Fails = StandIn.Of(
+                "UiPath.UIAutomationNext.Exceptions.VerifyActivityExecutionException < UiPath.UIAutomationNext.Exceptions.UiAutomationException",
+                new InvalidOperationException(),
+                $"Type activity verification failed. Expected text: \"{Typed}\". Actual result: \"\"."),
+        };
+        var types = new ReparoTask { Body = handled ? new TryCatch { Try = verified, Catches = { new Catch<Exception>() } } : verified };
+        var fails = new ReparoTask { Body = new Do(() => throw new NodeNotFoundException()) };
+
+        Assert.ThrowsAny<Exception>(() => Run(new ReparoProcess { Body = { new ReparoActivity { Body = { types, fails } } } }, "xaml", (types, "ReparoTask_1"), (fails, "ReparoTask_2")));
+
+        var sent = JsonDocument.Parse(payload).RootElement;
+        Assert.Equal(handled ? null : "***", Text(sent.GetProperty("errored_act"), "input"));
+        Assert.DoesNotContain(Typed, sent.GetProperty("errored_act").GetRawText() + BodyOf("ReparoTask_1", sent), StringComparison.Ordinal);
+    }
+
+    private static string BodyOf(string idRef, JsonElement sent) =>
+        XElement.Parse(sent.GetProperty("model").GetString()!).Elements().Single(task => task.Attributes().Any(attribute => attribute.Value == $"Main-{idRef}")).ToString();
+
+    private const string TypesIntoAPasswordField = $@"<Activity xmlns='http://schemas.microsoft.com/netfx/2009/xaml/activities'
+        xmlns:r='clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities'
+        xmlns:sap2010='http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation'
+        xmlns:uix='http://schemas.uipath.com/workflow/activities/uix'>
+  <r:ReparoTask sap2010:WorkflowViewState.IdRef='ReparoTask_1'><uix:NTypeInto Text='{Typed}' /></r:ReparoTask>
+  <r:ReparoTask sap2010:WorkflowViewState.IdRef='ReparoTask_2'><uix:NTypeInto Text='{Typed}' /></r:ReparoTask>
+</Activity>";
 
     private const string SecretsInEveryPlace = $@"<Activity xmlns='http://schemas.microsoft.com/netfx/2009/xaml/activities'
         xmlns:r='clr-namespace:Reparo.UiPathBridge.Activities;assembly=Reparo.UiPathBridge.Activities'
