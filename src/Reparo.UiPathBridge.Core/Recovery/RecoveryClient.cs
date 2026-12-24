@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
-using System.Reflection;
 using System.Security;
 using System.Text;
 using System.Text.Json;
@@ -19,11 +18,6 @@ public sealed class RecoveryClient : IRecoveryClient
     private static readonly TimeSpan[] ConnectBackoff = { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4) };
     private static readonly string[] PayloadRejectedCodes = { "INVALID_RECOVERY_PAYLOAD", "UNSUPPORTED_CONTRACT_VERSION" };
     private static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(2);
-
-    // Reparo refuses a Robot key with HTTP 403 on the handshake. ClientWebSocket tells the status only from .NET 7 on, and
-    // only when asked before connecting; on .NET 6 a refused key looks like any other refused handshake, and is retried.
-    private static readonly PropertyInfo? CollectHttpResponseDetails = typeof(ClientWebSocketOptions).GetProperty("CollectHttpResponseDetails");
-    private static readonly PropertyInfo? HttpStatusCodeOf = typeof(ClientWebSocket).GetProperty("HttpStatusCode");
 
     private readonly string baseUrl;
     private readonly SecureString robotKey;
@@ -65,7 +59,7 @@ public sealed class RecoveryClient : IRecoveryClient
             log(UiPathLevel.Trace, $"Connecting to Reparo (attempt {attempt} of {limits.ConnectAttempts})");
             var socket = new ClientWebSocket();
             socket.Options.SetRequestHeader(KeyHeader, PlainKey());
-            CollectHttpResponseDetails?.SetValue(socket.Options, true);
+            socket.Options.CollectHttpResponseDetails = true;
             string? why = null;
             try
             {
@@ -76,7 +70,7 @@ public sealed class RecoveryClient : IRecoveryClient
             }
             catch (WebSocketException exception)
             {
-                var status = (HttpStatusCode?)HttpStatusCodeOf?.GetValue(socket);
+                var status = socket.HttpStatusCode;
                 socket.Dispose();
                 if (status == HttpStatusCode.Forbidden)
                 {

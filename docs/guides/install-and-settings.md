@@ -8,9 +8,10 @@ There is no release yet. Once there is, each
 
 ### In Studio
 
-1. Put the file in a folder, such as `C:\Reparo`.
-2. Open Manage Packages, choose Settings, and add the folder as a user-defined package source.
-3. Choose that source in the list, and install `Reparo.UiPathBridge.Activities`.
+1. In Project Settings, set Minimum Robot version to 26.10: the Bridge needs a Windows project on .NET 10.
+2. Put the file in a folder, such as `C:\Reparo`.
+3. Open Manage Packages, choose Settings, and add the folder as a user-defined package source.
+4. Choose that source in the list, and install `Reparo.UiPathBridge.Activities`.
 
 The UiPath Robot that runs the published package must get the Bridge too, in one of the two ways below.
 

@@ -27,5 +27,6 @@
       "output": []
     }
   ],
-  "targetFramework": "Windows"
+  "targetFramework": "Windows",
+  "dotNetVersion": "net10.0"
 }
