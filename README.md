@@ -17,8 +17,8 @@ there.
 
 ## Guide
 
-- [Settings](docs/guides/install-and-settings.md): the Reparo tab, the environment variables that override it, and
-  the Robot key
+- [Install and settings](docs/guides/install-and-settings.md): how to install the package, the Reparo tab, the
+  environment variables that override it, and the Robot key
 - [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, other workflow files, what
   to name the blocks, the case id, Recovery tasks, and what Reparo reads
 - [Retrofitting an existing workflow](docs/guides/retrofitting.md): `reparo-retrofit`, which adds the blocks to the

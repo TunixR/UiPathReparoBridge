@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   pull_request:
 
 permissions:
@@ -40,3 +41,33 @@ jobs:
       - run: uv run --locked pytest
       - run: dotnet pack --no-build -c Release -o artifacts src/Reparo.UiPathBridge.Activities
       - run: python scripts/check_package.py (Get-Item artifacts/*.nupkg)
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: artifacts/*.nupkg
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: artifacts
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ contains(github.ref_name, '-') }}
+        run: |
+          unzip -p artifacts/*.nupkg '*.nuspec' | grep -oP '(?<=<description>).*(?=</description>)' > notes.md
+          cat .github/release-notes.md >> notes.md
+          gh release create "$TAG" artifacts/*.nupkg --draft --verify-tag --prerelease="$PRERELEASE" --generate-notes --notes-file notes.md
