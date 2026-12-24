@@ -83,7 +83,7 @@ public sealed class Run
         return runningEvent;
     }
 
-    /// <summary>Adds the Event of the Task that ran to its end to the UI log. Throws when more than one of its UI actions succeeded.</summary>
+    /// <summary>Adds the Event of the Task that ran to its end to the UI log. Throws when more than one UI action counts for it.</summary>
     public void CloseTask(string taskId, DateTimeOffset at)
     {
         // The definition doesn't look inside every UiPath activity, such as a Switch. And a Continuation that goes on

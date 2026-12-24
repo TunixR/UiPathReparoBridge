@@ -125,7 +125,8 @@ For example, the same thrown failure calls the handler at these levels:
 - **ContinueOnError hides failures.** An activity with ContinueOnError True never fails, so Reparo never sees it,
   and the Task goes on as if it had succeeded. The UI log Reparo gets shows a Modern activity only when it found
   its element, and never shows a Classic one, as the Bridge can't tell whether it failed. Studio warns about a Classic
-  one ([RP-VAL-020](messages.md#rp-val-020)).
+  one ([RP-VAL-020](messages.md#rp-val-020)). A Classic action still counts as the Task's one action, whether it failed
+  or not, so a second action in that Task is a Process bug. A Modern action that failed doesn't count.
 - **Keep a Try Catch inside the Task, around one action.** A Try Catch around several Activities gets a UI failure
   only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
   inside it.

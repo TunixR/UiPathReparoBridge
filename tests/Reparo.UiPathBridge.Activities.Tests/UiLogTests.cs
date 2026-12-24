@@ -177,11 +177,36 @@ public class UiLogTests
     }
 
     [Fact]
+    public void AModernActionThatContinuedOnErrorAndFailedLeavesTheNextAsTheEventsOneAction()
+    {
+        var logged = TheEvent(new Sequence
+        {
+            Activities =
+            {
+                new NClick { Target = new() { FriendlyName = "'Approve'" }, ContinueOnError = true, Fails = new NodeNotFoundException() },
+                new NTypeInto { Target = new() { FriendlyName = "'Reason'" }, Text = "Over budget" },
+            },
+        });
+
+        Assert.Equal("type_into", logged["action_type"]);
+    }
+
+    [Fact]
     public void AnActionThatRunsAgainIsStillTheEventsOneAction()
     {
         var logged = TheEvent(Classic.RetryScope.Of(new NClick { Target = new() { FriendlyName = "'Approve'" } }, until: new LambdaValue<bool>(_ => SecondPassEnded())));
 
         Assert.Equal("click", logged["action_type"]);
+    }
+
+    [Fact]
+    public void AClassicActionThatContinuesOnErrorAndRunsAgainIsStillTheEventsOneAction()
+    {
+        var click = new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Approve' />" }, ContinueOnError = true };
+
+        var logged = TheEvent(Classic.RetryScope.Of(click, until: new LambdaValue<bool>(_ => SecondPassEnded())));
+
+        Assert.Equal("none", logged["action_type"]);
     }
 
     [Fact]
@@ -303,6 +328,20 @@ public class UiLogTests
         {
             Activities = { new NClick { Target = new() { FriendlyName = "'Approve'" } }, new NTypeInto { Target = new() { FriendlyName = "'Reason'" }, Text = "Over budget" } },
         };
+
+        Assert.Throws<ProcessBugException>(Run);
+
+        reparo.DidNotReceiveWithAnyArgs().RecoverAsync(default!, default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AClassicActionThatContinuesOnErrorCountsAsTheEventsOneAction(bool classicIsLast)
+    {
+        var classic = new Classic.Click { Target = new() { Selector = Window + "<wnd ctrlname='Approve' />" }, ContinueOnError = true };
+        var other = new NTypeInto { Target = new() { FriendlyName = "'Reason'" }, Text = "Over budget" };
+        first.Body = new Sequence { Activities = { classicIsLast ? other : classic, classicIsLast ? classic : other } };
 
         Assert.Throws<ProcessBugException>(Run);
 
