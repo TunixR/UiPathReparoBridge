@@ -1,4 +1,42 @@
-# Settings
+# Install and settings
+
+## Install
+
+There is no release yet. Once there is, each
+[GitHub Release](https://github.com/TunixR/UiPathReparoBridge/releases) has the package to download:
+`Reparo.UiPathBridge.Activities.<version>.nupkg`.
+
+### In Studio
+
+1. Put the file in a folder, such as `C:\Reparo`.
+2. Open Manage Packages, choose Settings, and add the folder as a user-defined package source.
+3. Choose that source in the list, and install `Reparo.UiPathBridge.Activities`.
+
+The UiPath Robot that runs the published package must get the Bridge too, in one of the two ways below.
+
+### For Orchestrator jobs
+
+A UiPath Robot connected to Orchestrator doesn't read the package sources you added in Studio. Ask an Orchestrator
+administrator to upload the file on the tenant's Libraries page. An on-premises Orchestrator may keep libraries in
+the host's feed instead.
+
+No Orchestrator job has installed the Bridge this way yet, so this is unverified.
+
+### For a UiPath Robot without Orchestrator
+
+1. Put the file in a folder on the Robot machine.
+2. Add the folder to `packageSources` in the UiPath Robot's `NuGet.config`:
+
+   ```xml
+   <add key="Reparo" value="C:\Reparo" />
+   ```
+
+   In user mode, that is `%AppData%\NuGet\NuGet.config`. In service mode, it is the one in UiPath's install folder.
+3. Restart the UiPath Robot.
+
+This follows UiPath's documentation, and is unverified with the Bridge.
+
+## Settings
 
 The Bridge needs to know where Reparo is and which Robot key to send it. You set that once per project, in the
 Reparo tab of Studio's Project Settings. Whoever sets up a Robot machine can override any value there with an

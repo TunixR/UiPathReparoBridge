@@ -47,6 +47,15 @@ secret. Run the suite from the logged-on desktop and not as administrator, or th
 versions its Processes target are the `params` of `target_framework` in `tests/e2e/conftest.py`. UiPath Robot 26.10
 runs them all on .NET 10, so the suite doesn't test the .NET 8 runtime.
 
+## Release
+
+Push a tag such as `v0.1.0`, or `v0.1.0-trial.1` for a trial: it becomes the package's version. CI builds, tests
+and packs it, then waits for the owner's approval in the `release` environment. Without a required reviewer in that
+environment's settings, nothing waits.
+
+Approve once `uv run pytest -m e2e` passes on the tagged commit. CI then drafts the GitHub Release with the package.
+Fill in its "Verified on" block and publish it. The parity gaps come from `.github/release-notes.md`.
+
 ## Guide
 
 The guide is for process authors: the README and flat pages in `docs/guides/`. The ticket that builds
