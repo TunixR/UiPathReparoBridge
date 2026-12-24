@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.e2e
 
 @pytest.fixture(scope="module")
 def approve_each(
-    publish: Callable[..., RunProcess], add_blocks: Callable[[Path], None], spend_app: Path
+    publish: Callable[..., RunProcess], add_blocks: Callable[[Path], str], spend_app: Path
 ) -> RunProcess:
     run = publish("approvals_without_blocks", change=add_blocks)
     return partial(run, AppPath=str(spend_app))
@@ -48,3 +49,24 @@ async def test_a_retrofitted_process_recovers_from_a_classic_click_that_fails_in
         "text": "700",
     }
     assert [report.body for report in reparo.reports] == [{"success": True}]
+
+
+def test_studio_marks_what_the_report_says_to_rebuild_and_nothing_else(
+    project_file: Callable[[str], Path],
+    add_blocks: Callable[[Path], str],
+    studio: RunProcess,
+) -> None:
+    project = project_file("left_to_rebuild").parent
+    report = add_blocks(project)
+
+    validated = studio(project, "validate", "--min-severity", "error")
+
+    message = json.loads(validated.stdout)["Data"]["message"]
+    _, *errors = message.splitlines()
+    marked = re.findall(r"RP-VAL-\d+: '(.+?)'", message)
+    misplaced = [error for error in errors if "can only be placed inside a loop" in error]
+    to_rebuild = re.findall(r"REBUILD [^']*'(.+?)'", report)
+    assert len(to_rebuild) == 7
+    assert sorted(marked) == sorted(to_rebuild)
+    assert len(misplaced) == report.count("RP-RET-009")
+    assert len(errors) == len(marked) + len(misplaced)

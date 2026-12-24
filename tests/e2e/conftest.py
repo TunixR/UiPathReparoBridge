@@ -72,51 +72,60 @@ def project_file(
 
 
 @pytest.fixture(scope="session")
-def run_in_studio(
-    project_file: Callable[[str], Path],
-) -> Iterator[Callable[[str], RunProcess]]:
+def studio() -> Iterator[RunProcess]:
     uip = shutil.which("uip")
     if uip is None:
         pytest.fail("No uip: run npm install -g @uipath/cli @uipath/rpa-tool")
-    folders: list[Path] = []
+    folders: set[Path] = set()
 
+    def studio(folder: Path, *command: str | Path) -> subprocess.CompletedProcess[str]:
+        folders.add(folder)
+        return subprocess.run(
+            (uip, "rpa", *command, "--project-dir", folder),
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            cwd=folder,
+        )
+
+    yield studio
+    # uip leaves its Studio running, and that locks the project's folder for the next test run.
+    command = (uip, "rpa", "instances", "list", "--output", "json")
+    for running in json.loads(subprocess.check_output(command))["Data"]:
+        if Path(running["ProjectDirectory"]) in folders:
+            # uip also lists Studios that were killed, and Windows may have given their id to another process.
+            only_studio = ("/FI", "IMAGENAME eq UiPath.Studio*")
+            run_checked("taskkill", "/F", "/FI", f"PID eq {running['ProcessId']}", *only_studio)
+
+
+@pytest.fixture(scope="session")
+def run_in_studio(
+    project_file: Callable[[str], Path], studio: RunProcess
+) -> Callable[[str], RunProcess]:
     def run_in_studio(name: str) -> RunProcess:
         folder = project_file(name).parent
-        folders.append(folder)
 
         def run(**arguments: object) -> subprocess.CompletedProcess[str]:
             inputs = folder / "inputs.json"
             inputs.write_text(json.dumps(arguments), "utf-8")
-            command = (uip, "rpa", "run", "--file-path", "Main.xaml")
-            options = ("--project-dir", folder, "--input-arguments-file", inputs)
-            return subprocess.run(
-                (*command, *options),
-                check=False,
-                capture_output=True,
-                encoding="utf-8",
-                cwd=folder,
-            )
+            options = ("--file-path", "Main.xaml", "--input-arguments-file", inputs)
+            return studio(folder, "run", *options)
 
         return run
 
-    yield run_in_studio
-    # uip leaves its Studio running, and that locks the project's folder for the next test run.
-    command = (uip, "rpa", "instances", "list", "--output", "json")
-    for studio in json.loads(subprocess.check_output(command))["Data"]:
-        if Path(studio["ProjectDirectory"]) in folders:
-            # uip also lists Studios that were killed, and Windows may have given their id to another process.
-            only_studio = ("/FI", "IMAGENAME eq UiPath.Studio*")
-            run_checked("taskkill", "/F", "/FI", f"PID eq {studio['ProcessId']}", *only_studio)
+    return run_in_studio
 
 
 @pytest.fixture(scope="session")
-def add_blocks(tmp_path_factory: pytest.TempPathFactory) -> Callable[[Path], None]:
+def add_blocks(tmp_path_factory: pytest.TempPathFactory) -> Callable[[Path], str]:
     """Move the blocks reparo-retrofit adds into the project, as its author would."""
 
-    def add_blocks(project: Path) -> None:
+    def add_blocks(project: Path) -> str:
         copies = tmp_path_factory.mktemp("retrofit") / "copies"
-        run_checked("dotnet", "run", "--project", RETROFIT, "--", project, "--out", copies)
+        command = ("dotnet", "run", "--project", RETROFIT, "--", project, "--out", copies)
+        report = subprocess.check_output(command, encoding="utf-8")
         shutil.copytree(copies, project, dirs_exist_ok=True)
+        return report
 
     return add_blocks
 
@@ -127,7 +136,7 @@ def publish(
     project_file: Callable[[str], Path],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Callable[..., RunProcess]:
-    def publish(name: str, change: Callable[[Path], None] | None = None) -> RunProcess:
+    def publish(name: str, change: Callable[[Path], object] | None = None) -> RunProcess:
         source = project_file(name)
         if change:
             change(source.parent)
