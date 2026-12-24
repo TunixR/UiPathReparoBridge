@@ -28,12 +28,10 @@ namespace called `Run` or `Settings` would hide the class of that name.
 
 ## Build and test
 
-`dotnet build` needs the .NET 10 SDK and works on any system. `dotnet test` needs Windows, with the .NET 6, 8
-and 10 Desktop runtimes; add `-f net10.0-windows` to run on one of them. The vision tests
-(`Category=Vision`) take the mouse and keyboard: run them from a logged-on desktop and keep your hands off,
-or leave them out with `--filter "Category!=Vision"`. Before you commit, run
-`dotnet format`. After you change a package reference, commit the `packages.lock.json` files: CI restores only
-what they list.
+`dotnet build` needs the .NET 10 SDK and works on any system. `dotnet test` needs Windows. The vision tests
+(`Category=Vision`) take the mouse and keyboard: run them from a logged-on desktop and keep your hands off, or
+leave them out with `--filter "Category!=Vision"`. Before you commit, run `dotnet format`. After you change a
+package reference, commit the `packages.lock.json` files: CI restores only what they list.
 
 `uv run pytest` runs the wire suite, on any system: a small .NET program that uses Core talks to FakeReparo, the
 Playwright Bridge's stand-in for Reparo. To move to a newer FakeReparo, change the commit in `pyproject.toml`.
@@ -43,9 +41,7 @@ The end-to-end suite runs Processes with a real UiPath Robot, from the package b
 shows. It needs a Windows machine with the .NET 10 SDK and a signed-in Studio 26.10 or later, with UiPath's command
 line for the runs from Studio: `npm install -g @uipath/cli @uipath/rpa-tool`. Studio's Orchestrator needs a
 Credential asset `ReparoE2EPin` in the folder `Shared`, with the password `made-up-pin-7315`: SpendApp's PIN, not a
-secret. Run the suite from the logged-on desktop and not as administrator, or the UiPath Robot refuses. The .NET
-versions its Processes target are the `params` of `target_framework` in `tests/e2e/conftest.py`. UiPath Robot 26.10
-runs them all on .NET 10, so the suite doesn't test the .NET 8 runtime.
+secret. Run the suite from the logged-on desktop and not as administrator, or the UiPath Robot refuses.
 
 ## Release
 

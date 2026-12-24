@@ -11,7 +11,7 @@ there.
 
 ## What it will need
 
-- A Windows project in Studio, on .NET 6, 8 or 10, with XAML workflow files
+- A Windows project on .NET 10, with XAML workflow files, in Studio and UiPath Robot 26.10 or later
 - One monitor on the machine that runs it
 - A Reparo server that speaks robot contract version 3
 

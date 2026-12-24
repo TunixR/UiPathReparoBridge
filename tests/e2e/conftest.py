@@ -19,6 +19,8 @@ USER_FEEDS = os.path.expandvars(r"%APPDATA%\NuGet\NuGet.Config")
 # New on each run, because Studio and the UiPath Robot never look again at a version they have.
 VERSION = f"0.1.0-e2e.{int(time.time())}"
 
+TARGET_FRAMEWORK = "net10.0"
+
 type RunProcess = Callable[..., subprocess.CompletedProcess[str]]
 
 
@@ -52,21 +54,16 @@ def feed() -> Iterator[None]:
     run_checked(*remove)
 
 
-@pytest.fixture(scope="session", params=["net8.0", "net10.0"])
-def target_framework(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
 @pytest.fixture(scope="session")
 def project_file(
-    target_framework: str, feed: None, tmp_path_factory: pytest.TempPathFactory
+    feed: None, tmp_path_factory: pytest.TempPathFactory
 ) -> Callable[[str], Path]:
     def project_file(name: str) -> Path:
         project = tmp_path_factory.mktemp(name) / "project.json"
         [source] = (folder / name for folder in PROJECTS if (folder / name).exists())
         shutil.copytree(source, project.parent, dirs_exist_ok=True)
         settings = json.loads(project.read_text("utf-8"))
-        settings["dotNetVersion"] = target_framework
+        settings["dotNetVersion"] = TARGET_FRAMEWORK
         settings["dependencies"]["Reparo.UiPathBridge.Activities"] = f"[{VERSION}]"
         project.write_text(json.dumps(settings), "utf-8")
         return project
@@ -126,7 +123,6 @@ def add_blocks(tmp_path_factory: pytest.TempPathFactory) -> Callable[[Path], Non
 
 @pytest.fixture(scope="session")
 def publish(
-    target_framework: str,
     uipath: dict[str, Path],
     project_file: Callable[[str], Path],
     tmp_path_factory: pytest.TempPathFactory,
@@ -136,15 +132,14 @@ def publish(
         if change:
             change(source.parent)
         packages = tmp_path_factory.mktemp("packages")
-        version = f"{VERSION}.{target_framework}"
-        options = ("-g", "Custom", "-f", packages, "-v", version, "-t", "300")
+        options = ("-g", "Custom", "-f", packages, "-v", VERSION, "-t", "300")
         studio = uipath["StudioDir"] / "UiPath.Studio.CommandLine.exe"
         # Studio also exits with 1 when it published with a Warning, so only the package says whether it did.
         subprocess.run((studio, "publish", "-p", source, *options), check=False)
         [package] = packages.iterdir()
         # A Studio too old for this .NET packs for an older one without a word.
         project_name = json.loads(source.read_text("utf-8"))["name"]
-        library = f"lib/{target_framework}-windows7.0/{project_name}.dll"
+        library = f"lib/{TARGET_FRAMEWORK}-windows7.0/{project_name}.dll"
         assert library in ZipFile(package).namelist()
 
         def run(
