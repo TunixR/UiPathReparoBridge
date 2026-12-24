@@ -59,7 +59,8 @@ Sequence "Approve a request"                 Reparo Process "Approve a request"
 - One whose name is taken gets a new name, such as `text_2`, in the expressions that use it too.
 - One that a For Each counts its passes in, its CurrentIndex, is counted by Assigns.
 - A Reparo For Each needs a Variable for its list. When yours goes over an expression, or is a For Each Row, a new
-  Variable gets the list just before the loop.
+  Variable gets the list just before the loop. Reparo can't see a table's rows, so the report asks you to check each For
+  Each Row.
 
 It never changes your Workflow Analyzer settings.
 

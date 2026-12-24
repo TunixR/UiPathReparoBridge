@@ -1,0 +1,114 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:uix="http://schemas.uipath.com/workflow/activities/uix"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="AppPath" Type="InArgument(x:String)" />
+  </x:Members>
+  <Sequence DisplayName="Approve what is left" sap2010:WorkflowViewState.IdRef="Sequence_8">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:Int32" Name="page" />
+    </Sequence.Variables>
+    <uix:NApplicationCard DisplayName="Use SpendApp" sap2010:WorkflowViewState.IdRef="NApplicationCard_1" ScopeGuid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a02" Version="V2">
+      <uix:NApplicationCard.TargetApp>
+        <uix:TargetApp FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+      </uix:NApplicationCard.TargetApp>
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_2">
+            <uix:NClick DisplayName="Open the requests" sap2010:WorkflowViewState.IdRef="NClick_1" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a02" Version="V5">
+              <uix:NClick.Target>
+                <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='List' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a21" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+              </uix:NClick.Target>
+            </uix:NClick>
+            <uix:NCheckState DisplayName="Is it saved?" sap2010:WorkflowViewState.IdRef="NCheckState_1" ScopeIdentifier="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a02" Version="V5">
+              <uix:NCheckState.IfExists>
+                <Sequence DisplayName="Target appears" sap2010:WorkflowViewState.IdRef="Sequence_1">
+                  <ui:LogMessage DisplayName="Saved" sap2010:WorkflowViewState.IdRef="LogMessage_1" Level="Info" Message="[&quot;Saved&quot;]" />
+                </Sequence>
+              </uix:NCheckState.IfExists>
+              <uix:NCheckState.Target>
+                <uix:TargetAnchorable ElementType="Button" FullSelectorArgument="&lt;wnd ctrlname='Saved' /&gt;" Guid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a22" ScopeSelectorArgument="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" SearchSteps="Selector" Version="V6" />
+              </uix:NCheckState.Target>
+            </uix:NCheckState>
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+    <ui:InterruptibleWhile Condition="[page &lt; 9]" DisplayName="Each page" sap2010:WorkflowViewState.IdRef="InterruptibleWhile_1">
+      <ui:InterruptibleWhile.Body>
+        <Sequence DisplayName="Body" sap2010:WorkflowViewState.IdRef="Sequence_5">
+          <TryCatch DisplayName="Try the page" sap2010:WorkflowViewState.IdRef="TryCatch_1">
+            <TryCatch.Try>
+              <Sequence DisplayName="Try" sap2010:WorkflowViewState.IdRef="Sequence_3">
+                <ui:Click DisplayName="Go to the next page" sap2010:WorkflowViewState.IdRef="Click_1" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+                  <ui:Click.Target>
+                    <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;&lt;wnd ctrlname='Next' /&gt;" />
+                  </ui:Click.Target>
+                </ui:Click>
+                <ui:LogMessage DisplayName="Went on" sap2010:WorkflowViewState.IdRef="LogMessage_2" Level="Info" Message="[&quot;Went on&quot;]" />
+              </Sequence>
+            </TryCatch.Try>
+            <TryCatch.Catches>
+              <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch`1_1">
+                <ActivityAction x:TypeArguments="s:Exception">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="s:Exception" Name="exception" />
+                  </ActivityAction.Argument>
+                  <If Condition="[page = 8]" DisplayName="Last page?" sap2010:WorkflowViewState.IdRef="If_1">
+                    <If.Then>
+                      <ui:Break DisplayName="Leave" sap2010:WorkflowViewState.IdRef="Break_1" />
+                    </If.Then>
+                  </If>
+                </ActivityAction>
+              </Catch>
+            </TryCatch.Catches>
+          </TryCatch>
+          <ui:IfElseIfV2 Condition="[page = 1]" DisplayName="Which page?" sap2010:WorkflowViewState.IdRef="IfElseIfV2_1">
+            <ui:IfElseIfV2.Then>
+              <Sequence DisplayName="Then" sap2010:WorkflowViewState.IdRef="Sequence_4">
+                <ui:Continue DisplayName="Skip" sap2010:WorkflowViewState.IdRef="Continue_1" />
+              </Sequence>
+            </ui:IfElseIfV2.Then>
+          </ui:IfElseIfV2>
+        </Sequence>
+      </ui:InterruptibleWhile.Body>
+    </ui:InterruptibleWhile>
+    <ui:InterruptibleWhile Condition="[page &lt; 9]" DisplayName="At most three pages" sap2010:WorkflowViewState.IdRef="InterruptibleWhile_2" MaxIterations="3">
+      <ui:InterruptibleWhile.Body>
+        <Sequence DisplayName="Body" sap2010:WorkflowViewState.IdRef="Sequence_6">
+          <ui:Click DisplayName="Turn the page" sap2010:WorkflowViewState.IdRef="Click_2" ClickType="CLICK_SINGLE" MouseButton="BTN_LEFT">
+            <ui:Click.Target>
+              <ui:Target Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;&lt;wnd ctrlname='Next' /&gt;" />
+            </ui:Click.Target>
+          </ui:Click>
+        </Sequence>
+      </ui:InterruptibleWhile.Body>
+    </ui:InterruptibleWhile>
+    <Parallel DisplayName="Notify both" sap2010:WorkflowViewState.IdRef="Parallel_1">
+      <ui:LogMessage DisplayName="Finance" sap2010:WorkflowViewState.IdRef="LogMessage_3" Level="Info" Message="[&quot;Finance&quot;]" />
+      <ui:LogMessage DisplayName="The requester" sap2010:WorkflowViewState.IdRef="LogMessage_4" Level="Info" Message="[&quot;The requester&quot;]" />
+    </Parallel>
+    <uix:NApplicationCard DisplayName="Use nothing" sap2010:WorkflowViewState.IdRef="NApplicationCard_2" ScopeGuid="4b0d3c1e-2f6a-4f0e-9a51-7c8d2e6b1a03" Version="V2">
+      <uix:NApplicationCard.TargetApp>
+        <uix:TargetApp FilePath="[AppPath]" Selector="&lt;wnd app='spendapp.exe' title='Spending requests' /&gt;" Version="V3" />
+      </uix:NApplicationCard.TargetApp>
+      <uix:NApplicationCard.Body>
+        <ActivityAction x:TypeArguments="x:Object">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="x:Object" Name="WSSessionData" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Do" sap2010:WorkflowViewState.IdRef="Sequence_7">
+          </Sequence>
+        </ActivityAction>
+      </uix:NApplicationCard.Body>
+    </uix:NApplicationCard>
+  </Sequence>
+</Activity>

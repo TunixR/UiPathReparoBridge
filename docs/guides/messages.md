@@ -353,7 +353,8 @@ Remove it, or put a Reparo Activity in it.
 
 **A Break or Continue is in something that stays as it was:** a branch in a Catch or Finally, or an activity with no Reparo
 block. The loop it leaves is a Reparo loop now, and a UiPath Break can't leave it. Studio marks it
-([RP-VAL-013](#rp-val-013)).
+([RP-VAL-013](#rp-val-013)), and UiPath adds an Error of its own, that it "can only be placed inside a loop". Both go when you
+rebuild it.
 
 In a Catch, set a Variable, and test it in a Reparo If with a Reparo Break after the Try Catch. Elsewhere, rebuild what
 holds it.
@@ -463,3 +464,11 @@ There is nothing to do.
 loop sets the Variable to -1, and one at the start of each pass adds 1.
 
 There is nothing to do. When the list is empty, the Variable is -1 after the loop.
+
+### RP-RET-026
+
+**A Reparo For Each goes over the rows of a DataTable,** in Variables that Reparo can't see or change, because a DataRow
+can't leave the run. Studio warns about them too ([RP-VAL-025](#rp-val-025)).
+
+If Reparo needs to know which row it is at, such as to find it on the screen again, put what tells it apart in a Variable
+of a [type Reparo can get](building-a-process.md#variables) at the start of the loop.

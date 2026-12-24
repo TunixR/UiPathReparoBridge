@@ -167,6 +167,11 @@ internal sealed class MovedVariables
         AddBefore(loop, new[] { Assign(listName, listType, expressions.In(listType, expressions.ListOf(itemType, isOverRows ? $"({items}).Rows" : items))) });
         loop.AddAnnotation(new LoopVariables(listName, itemName));
         report.Add(RetrofitNote.ListVariable, loop.NameOf(), listName);
+        if (isOverRows)
+        {
+            report.Add(RetrofitNote.RowsUnseen, loop.NameOf(), itemName, listName);
+        }
+
         return inScope.Add(listName);
     }
 

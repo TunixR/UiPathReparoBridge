@@ -41,6 +41,7 @@ internal sealed record RetrofitNote(string Code, RetrofitAsk Ask, string Message
     public static readonly RetrofitNote Shared = new("RP-RET-023", RetrofitAsk.Done, "Variable '{0}' of '{1}' is now the one of the same name and type on Reparo Process.");
     public static readonly RetrofitNote ListVariable = new("RP-RET-024", RetrofitAsk.Done, "'{0}' goes over the new Variable '{1}', which an Assign fills just before it.");
     public static readonly RetrofitNote PassesCounted = new("RP-RET-025", RetrofitAsk.Done, "Assigns count the passes of '{0}' in '{1}', as its CurrentIndex did.");
+    public static readonly RetrofitNote RowsUnseen = new("RP-RET-026", RetrofitAsk.Check, "'{0}' goes over rows, in Variables '{1}' and '{2}', which Reparo can't see or change. If it needs to know the row, put what tells it apart in a Variable of its own.");
 }
 
 internal sealed class RetrofitReport

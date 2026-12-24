@@ -39,7 +39,7 @@ Playwright Bridge's stand-in for Reparo. To move to a newer FakeReparo, change t
 The end-to-end suite runs Processes with a real UiPath Robot, from the package built from the working tree:
 `uv run pytest -m e2e`. Plain `pytest` leaves it out. It also runs the workflows in `examples/`, which the guide
 shows. It needs a Windows machine with the .NET 10 SDK and a signed-in Studio 26.10 or later, with UiPath's command
-line for the runs from Studio: `npm install -g @uipath/cli @uipath/rpa-tool`. Studio's Orchestrator needs a
+line for the tests that use Studio: `npm install -g @uipath/cli @uipath/rpa-tool`. Studio's Orchestrator needs a
 Credential asset `ReparoE2EPin` in the folder `Shared`, with the password `made-up-pin-7315`: SpendApp's PIN, not a
 secret. Run the suite from the logged-on desktop and not as administrator, or the UiPath Robot refuses.
 
