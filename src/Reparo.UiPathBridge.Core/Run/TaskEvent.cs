@@ -6,18 +6,22 @@ public sealed class TaskEvent
     private const string PreviousUnavailable = "[Previous state unavailable]";
     private const string CurrentUnavailable = "[Current state unavailable]";
 
+    private readonly HashSet<string> secretTasks;
     private string? actionId;
     private LoggedUiPathActivity? action;
     private bool actionMayHaveFailed;
     private LoggedUiPathActivity? lastRead;
 
-    internal TaskEvent(BlockDefinition activity, BlockDefinition task, string name) => (Activity, Task, Name) = (activity, task, name);
+    internal TaskEvent(BlockDefinition activity, BlockDefinition task, string name, HashSet<string> secretTasks) =>
+        (Activity, Task, Name, this.secretTasks) = (activity, task, name, secretTasks);
 
     internal BlockDefinition Activity { get; }
 
     internal BlockDefinition Task { get; }
 
     internal string Name { get; }
+
+    internal bool Secret => Task.Secret || secretTasks.Contains(Task.Id);
 
     internal DateTimeOffset ClosedAt { get; private set; }
 
@@ -43,6 +47,14 @@ public sealed class TaskEvent
         };
     }
 
+    public void NoticePasswordField(IUiPathActivity activity, string? state)
+    {
+        if (state == UiPathActivities.Masked && UiPathActivities.TypesText(activity))
+        {
+            secretTasks.Add(Task.Id);
+        }
+    }
+
     public void CheckPassed() => Attempt = null;
 
     public void ReadSucceeded(IUiPathActivity read, string? value, string? application, DateTimeOffset at)
@@ -59,6 +71,7 @@ public sealed class TaskEvent
     public void ActionSucceeded(string activityId, IUiPathActivity activity, string? stateBefore, string? stateAfter, string? application, DateTimeOffset at)
     {
         Attempt = null;
+        NoticePasswordField(activity, stateAfter);
         var mayHaveFailed = UiPathActivities.MayHaveFailed(activity);
         if (mayHaveFailed && !UiPathActivities.NeverTellsItsFailure(activity))
         {
@@ -81,15 +94,15 @@ public sealed class TaskEvent
 
     internal void StartOver() => (actionId, action, lastRead, Attempt, TwoActions) = (null, null, null, null, null);
 
-    private EventText? InputOf(IUiPathActivity activity) => EventText.Of(Task, UiPathActivities.InputOf(activity));
+    private EventText? InputOf(IUiPathActivity activity) => EventText.Of(this, UiPathActivities.InputOf(activity));
 
     private LoggedUiPathActivity LoggedFrom(IUiPathActivity activity, string previousState, string currentState, string? application, DateTimeOffset at) => new(
         UiPathActivities.ActionTypeOf(activity),
         InputOf(activity),
         UiPathActivities.TargetOf(activity),
         UiPathActivities.GroupOf(activity),
-        EventText.Of(Task, UiPathActivities.Cut(previousState)),
-        EventText.Of(Task, UiPathActivities.Cut(currentState)),
+        EventText.Of(this, UiPathActivities.Cut(previousState)),
+        EventText.Of(this, UiPathActivities.Cut(currentState)),
         application,
         at);
 }

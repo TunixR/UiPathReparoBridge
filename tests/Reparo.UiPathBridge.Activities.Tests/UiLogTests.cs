@@ -366,7 +366,7 @@ public class UiLogTests
 
         TheEvent(new NCheckState { Target = new() { FriendlyName = "'Approve'" } });
 
-        Assert.Equal(new[] { "NTypeInto" }, read);
+        Assert.Equal(new[] { "NTypeInto" }, read.Distinct());
     }
 
     [Fact]

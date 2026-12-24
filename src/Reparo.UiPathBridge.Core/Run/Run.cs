@@ -15,6 +15,7 @@ public sealed class Run
     private readonly Action<TraceEventType, string> log;
     private readonly JobStopping jobStopping;
     private readonly HashSet<string> notRecoverable = new();
+    private readonly HashSet<string> secretTasks = new();
     private readonly Dictionary<string, string> recoveryTasks = new();
     private readonly Dictionary<string, (BlockDefinition Activity, BlockDefinition Task)> tasks;
     private readonly List<TaskEvent> uiLog = new();
@@ -73,7 +74,7 @@ public sealed class Run
     /// </summary>
     public TaskEvent? EnterTask(string taskId, params VariableState[] variables)
     {
-        runningEvent = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task)) : null;
+        runningEvent = tasks.TryGetValue(taskId, out var entered) ? new(entered.Activity, entered.Task, InPasses(entered.Task), secretTasks) : null;
         variablesAtEventStart = new(reparo is null || handedOver ? Array.Empty<VariableState>() : variables);
         if (runningEvent is not null)
         {
@@ -98,8 +99,8 @@ public sealed class Run
             throw new ProcessBugException($"Task '{runningEvent.Task.Name}' did two UI actions, '{actions.First}' and then '{actions.Second}'. A Task holds one UI action: give each its own Reparo Task.");
         }
 
-        // The UI log keeps the Event itself, which nothing changes once it closes: the UiTracker lets go of it as its Task
-        // ends, and StartOver reaches only the Event of a Task that hasn't closed.
+        // The UI log keeps the Event itself. Once it closes, only a Task found to be Secret changes what it says: the
+        // UiTracker lets go of it as its Task ends, and StartOver reaches only the Event of a Task that hasn't closed.
         runningEvent.Close(at);
         uiLog.Add(runningEvent);
         EventLog(runningEvent)(UiPathLevel.Trace, $"Event of Task '{runningEvent.Task.Name}' ended: {ActionText(runningEvent.Logged)}");
@@ -385,7 +386,7 @@ public sealed class Run
         {
             modalities = startModalities(recoveryLog);
             var variables = variablesAtEventStart.Sent;
-            var payload = Payload.Of(process, modelExport.Of(process, variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
+            var payload = Payload.Of(process, modelExport.Of(process.WithSecretTasks(secretTasks), variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
             using var stopped = new CancellationTokenSource();
             using var recovering = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             var watching = WatchForStopAsync(stopped, recovering.Token);

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -33,6 +34,8 @@ async def test_reparo_gets_what_each_element_showed_but_never_a_password_fields_
         )
         for entry in payload["ui_log"]
     ]
+    assert payload["ui_log"][3]["input"] == "***"
+    assert "made-up-pin-4321" not in json.dumps(payload)
     assert logged == [
         ("Write the reason", "type_into", "", "Over budget"),
         ("Mark it urgent", "click", "unchecked", "checked"),

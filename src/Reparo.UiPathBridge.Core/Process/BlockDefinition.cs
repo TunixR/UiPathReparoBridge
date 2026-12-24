@@ -14,6 +14,12 @@ public sealed record BlockDefinition(string Id, string Name, Shape Shape, IReadO
 
     public IEnumerable<BlockDefinition> Tasks => Blocks.Where(block => block.Shape == Shape.Task);
 
+    public BlockDefinition WithSecretTasks(IReadOnlySet<string> ids) => this with
+    {
+        Secret = Secret || ids.Contains(Id),
+        Arms = Arms.Select(arm => arm with { Blocks = arm.Blocks.Select(block => block.WithSecretTasks(ids)).ToList() }).ToList(),
+    };
+
     /// <summary>
     /// The blocks that hold the block <paramref name="id"/>, outermost first, starting with this one, each with the arm
     /// that holds it. Null when this block doesn't hold it.
