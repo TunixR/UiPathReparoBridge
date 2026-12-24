@@ -157,6 +157,10 @@ public class RetrofitTests
     public static TheoryData<string, string, string> Reported => new()
     {
         { "RP-RET-007", "Notify", Sequence(Click("Approve"), Parallel(Log("Finance"))) },
+        { "RP-RET-007", "First to answer", Sequence(Click("Approve"), $"<Pick DisplayName='First to answer' {Id("Pick")}><PickBranch><PickBranch.Trigger>{Log("Finance")}</PickBranch.Trigger></PickBranch></Pick>") },
+        { "RP-RET-007", "Notify each", Sequence(Click("Approve"), $"<ui:ParallelForEach x:TypeArguments='x:String' DisplayName='Notify each' {Id("ParallelForEach")}><ui:ParallelForEach.Body><ActivityAction x:TypeArguments='x:String'>{Log("Finance")}</ActivityAction></ui:ParallelForEach.Body></ui:ParallelForEach>") },
+        { "RP-RET-007", "Review", Sequence(Click("Approve"), $"<Flowchart DisplayName='Review' {Id("Flowchart")}><FlowStep>{Log("Finance")}</FlowStep></Flowchart>") },
+        { "RP-RET-007", "Review", Sequence(Click("Approve"), $"<StateMachine DisplayName='Review' {Id("StateMachine")}><State><State.Entry>{Log("Finance")}</State.Entry></State></StateMachine>") },
         { "RP-RET-007", "Loaded", Sequence(Click("Approve"), @$"<uix:NCheckState DisplayName='Loaded' {Id("NCheckState")}><uix:NCheckState.Target><uix:TargetAnchorable /></uix:NCheckState.Target><uix:NCheckState.IfExists>{Sequence(Log("Yes"))}</uix:NCheckState.IfExists></uix:NCheckState>") },
         { "RP-RET-007", "Each file", Sequence(Click("Approve"), $"<ui:ForEachFileX DisplayName='Each file' {Id("ForEachFileX")} />") },
         { "RP-RET-008", "Use Spending", Sequence(Click("Approve"), Card()) },
@@ -166,6 +170,7 @@ public class RetrofitTests
         { "RP-RET-007", "Each page", Sequence(Click("Approve"), PagesWith("CurrentIndex='[page]'")) },
         { "RP-RET-009", "'Break' is in 'Kind'", Sequence($"<While Condition='[more]' {Id("While")}>{Sequence(Click("Next"), $"<ui:IfElseIfV2 DisplayName='Kind' {Id("IfElseIfV2")}><ui:IfElseIfV2.Then>{Jump("Break")}</ui:IfElseIfV2.Then></ui:IfElseIfV2>")}</While>") },
         { "RP-RET-012", "ColumnNames", Sequence($"<ui:ForEachRow DisplayName='Each row' DataTable='[table]' ColumnNames='[names]' {Id("ForEachRow")}><ui:ForEachRow.Body><ActivityAction x:TypeArguments='sd:DataRow'>{Click("Open")}</ActivityAction></ui:ForEachRow.Body></ui:ForEachRow>") },
+        { "RP-RET-026", "'Each row'", Sequence($"<ui:ForEachRow DisplayName='Each row' DataTable='[table]' {Id("ForEachRow")}><ui:ForEachRow.Body><ActivityAction x:TypeArguments='sd:DataRow'>{Click("Open")}</ActivityAction></ui:ForEachRow.Body></ui:ForEachRow>") },
         { "RP-RET-025", "'Each line' in 'index'", Sequence(ForEach("x:String", "line", "[lines]", Click("Open")).Replace("<ui:ForEach ", "<ui:ForEach DisplayName='Each line' CurrentIndex='[index]' ", StringComparison.Ordinal)) },
         { "RP-RET-013", "[path]", Sequence(Click("Approve"), Invoke("[path]")) },
         { "RP-RET-014", "'Type it'", Sequence("<Sequence.Variables><Variable x:TypeArguments='ss:SecureString' Name='pin' /></Sequence.Variables>", Click("Open"), $"<uix:NTypeInto DisplayName='Type it' SecureText='[pin]' {Id("NTypeInto")}><uix:NTypeInto.Target><uix:TargetAnchorable /></uix:NTypeInto.Target></uix:NTypeInto>") },

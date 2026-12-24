@@ -463,3 +463,11 @@ There is nothing to do.
 loop sets the Variable to -1, and one at the start of each pass adds 1.
 
 There is nothing to do. When the list is empty, the Variable is -1 after the loop.
+
+### RP-RET-026
+
+**A Reparo For Each goes over the rows of a DataTable,** in Variables that Reparo can't see or change, because a DataRow
+can't leave the run. Studio warns about them too ([RP-VAL-025](#rp-val-025)).
+
+If Reparo needs to know which row it is at, such as to find it on the screen again, put what tells it apart in a Variable
+of a [type Reparo can get](building-a-process.md#variables) at the start of the loop.
