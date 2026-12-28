@@ -12,7 +12,19 @@ public enum RetrofitAsk
     Done,
 }
 
-public sealed record RetrofitLine(string Code, RetrofitAsk Ask, string Message);
+public sealed record RetrofitLine(string Code, RetrofitAsk Ask, string Message)
+{
+    public override string ToString() => $"{Code} {WordFor(Ask),-7} {Message}";
+
+    private static string WordFor(RetrofitAsk ask) => ask switch
+    {
+        RetrofitAsk.Refused => "REFUSED",
+        RetrofitAsk.Rebuild => "REBUILD",
+        RetrofitAsk.Check => "CHECK",
+        RetrofitAsk.Fill => "FILL",
+        RetrofitAsk.Done => "DONE",
+    };
+}
 
 internal sealed record RetrofitNote(string Code, RetrofitAsk Ask, string Message)
 {

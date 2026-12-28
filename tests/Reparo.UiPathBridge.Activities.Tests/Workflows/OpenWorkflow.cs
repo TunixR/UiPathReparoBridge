@@ -37,7 +37,7 @@ internal sealed class OpenWorkflow
     private readonly WorkflowDesigner designer = new();
     private readonly Window window;
 
-    private OpenWorkflow(Activity root, IWorkflowDesignApi? api)
+    private OpenWorkflow(object root, IWorkflowDesignApi? api)
     {
         if (api is not null)
         {
@@ -59,7 +59,7 @@ internal sealed class OpenWorkflow
         }
     }
 
-    public static void Open(Activity root, Action<OpenWorkflow> use, IWorkflowDesignApi? api = null)
+    public static void Open(object root, Action<OpenWorkflow> use, IWorkflowDesignApi? api = null)
     {
         Studio.Value.Invoke(() =>
         {
@@ -119,7 +119,7 @@ internal sealed class OpenWorkflow
 
     public IEnumerable<string> Badges(ReparoBlock block) => Shown<Badge>(block).Select(badge => badge.Text);
 
-    private ModelItem Root => designer.Context.Services.GetService<ModelService>().Root;
+    public ModelItem Root => designer.Context.Services.GetService<ModelService>().Root;
 
     private static IEnumerable<T> Within<T>(DependencyObject parent, Func<DependencyObject, bool> enter)
         where T : DependencyObject =>
