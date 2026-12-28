@@ -128,6 +128,16 @@ For example, the same thrown failure calls the handler at these levels:
   its element, and never shows a Classic one, as the Bridge can't tell whether it failed. Studio warns about a Classic
   one ([RP-VAL-020](messages.md#rp-val-020)). A Classic action still counts as the Task's one action, whether it failed
   or not, so a second action in that Task is a Process bug. A Modern action that failed doesn't count.
+- **Give the Bridge an element it can read.** The UI log tells Reparo what each element showed before and after its
+  action. When the Bridge can't read that, the run isn't affected, but Reparo gets `[Previous state unavailable]` or
+  `[Current state unavailable]` and has less to repair with:
+
+  | The element | What is missing |
+  | --- | --- |
+  | Its selector is an expression | What it showed before the action |
+  | A Modern target that UiPath finds by fuzzy or image search | Often what it showed before the action |
+  | A Classic selector inside a window or browser scope, such as Attach Window | Both |
+  | It doesn't tell its accessibility state (`aastate`), so it might be a password field | Both |
 - **Keep a Try Catch inside the Task, around one action.** A Try Catch around several Activities gets a UI failure
   only after Reparo has tried. If its Catch is the recovery you want, set `Recoverable` to False on the Activities
   inside it.

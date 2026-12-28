@@ -70,9 +70,10 @@ the run or sends text to Reparo.
 
 ## Technical debt
 
-[`TECH_DEBT.md`](TECH_DEBT.md) lists this repo's shortcuts, known limits and deferred fixes. Before you design, write or
-review a change, read its section for the area you touch. A shortcut gets its entry in the commit that takes it, and
-the commit that pays it off deletes it.
+[`TECH_DEBT.md`](TECH_DEBT.md) lists the shortcuts and deferred fixes in this repo's own code, tests and docs. Before
+you design, write or review a change, read its section for the area you touch. A shortcut gets its entry in the commit
+that takes it, and the commit that pays it off deletes it. A gap goes elsewhere: a limit that UiPath, the robot
+contract or the spec sets goes in the guide, and work not done yet gets a ticket.
 
 ## Code standards: comments
 
