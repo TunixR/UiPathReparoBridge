@@ -14,7 +14,8 @@ When an activity in a Reparo Task fails, these act in order, innermost first:
 4. Everything outside the Task: your Try Catch blocks, the Global Exception Handler, REFramework.
 
 If Reparo can't help, the Reparo Task rethrows the original exception, the same object, and everything in step 4
-gets it as it would without the Bridge.
+gets it as it would without the Bridge, but for one thing: UiPath sets the exception's `Source` to the name of the
+Reparo Task that rethrew it, not of the UiPath activity that failed.
 
 Reparo gets at most one failure per run. A UI failure after Reparo's Continuation goes straight to your handlers.
 A retried Transaction is a new run. So is a file with its own Reparo Process, each time a Reparo Subprocess

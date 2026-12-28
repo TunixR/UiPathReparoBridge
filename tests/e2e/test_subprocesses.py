@@ -1,5 +1,4 @@
 import asyncio
-import os
 import subprocess
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -14,22 +13,6 @@ pytestmark = pytest.mark.e2e
 BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
 
 type Ran = tuple[subprocess.CompletedProcess[str], FakeReparo, list[str]]
-
-
-@pytest.fixture
-def robot_log() -> Callable[[], str]:
-    """Reads what the Robot has added to its Execution logs since the test started."""
-    folder = Path(os.path.expandvars(r"%LOCALAPPDATA%\UiPath\Logs"))
-    before = {log: log.stat().st_size for log in folder.glob("*_Execution.log")}
-
-    def robot_log() -> str:
-        logs = sorted(folder.glob("*_Execution.log"))
-        return "".join(
-            log.read_bytes()[before.get(log, 0) :].decode("utf-8", "replace")
-            for log in logs
-        )
-
-    return robot_log
 
 
 @pytest.fixture(scope="module")

@@ -23,6 +23,8 @@ there.
   to name the blocks, the case id, Recovery tasks, and what Reparo reads
 - [Retrofitting an existing workflow](docs/guides/retrofitting.md): the button in Studio and the command
   that add the blocks to the workflow files you have, and what their report leaves to you
+- [REFramework](docs/guides/reframework.md): the blocks in `Process.xaml`, its retries beside Reparo's repair, the case id
+  and the transaction fields
 - [Applications](docs/guides/applications.md): where a Use Application/Browser card goes, and when the application
   stays open after a repair
 - [Failures](docs/guides/failures.md): which failures reach Reparo, what acts first, and how to keep one from it

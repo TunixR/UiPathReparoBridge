@@ -27,8 +27,12 @@ class SpendingReparo(FakeReparo):
         return list(centre_of(WINDOW, target.text))
 
 
-BRINGS_APPROVE_BACK = [
-    Act("left_single", Labelled("Find an action")),
-    Act("type", content="approve\n"),
-]
+def brings_back(action: str) -> list[Act]:
+    return [
+        Act("left_single", Labelled("Find an action")),
+        Act("type", content=f"{action.lower()}\n"),
+    ]
+
+
+BRINGS_APPROVE_BACK = brings_back("Approve")
 APPROVES_ITSELF = [*BRINGS_APPROVE_BACK, Act("left_single", Labelled("Approve"))]

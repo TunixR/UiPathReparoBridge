@@ -10,6 +10,7 @@ internal sealed class SpendingForm : Form
     private static readonly Dictionary<string, int> Amounts = new() { ["104"] = 300, ["105"] = 200, ["106"] = 600 };
 
     private readonly string? hiddenApproval;
+    private readonly string? behindSearch;
     private readonly bool slow;
     private readonly bool list;
     private readonly HashSet<string> approved = new();
@@ -20,9 +21,10 @@ internal sealed class SpendingForm : Form
 
     // The changed UI hides one approval: the only one in a single request, the second one of the list, so that the
     // failure comes inside the Process's loop.
-    public SpendingForm(string title, bool changedUi, bool slow, bool decision, bool list, bool pin)
+    public SpendingForm(string title, bool changedUi, bool slow, bool decision, bool list, bool pin, string? behindSearch)
     {
         hiddenApproval = changedUi ? (list ? "105" : "104") : null;
+        this.behindSearch = behindSearch;
         this.slow = slow;
         this.list = list;
         Text = title;
@@ -67,7 +69,8 @@ internal sealed class SpendingForm : Form
         requests.Controls.Add(new Label { Name = "Pending", Text = string.Join(' ', pending), AutoSize = true });
         foreach (var request in pending)
         {
-            requests.Controls.Add(ButtonFor("Open request " + request, () => ShowRequest(request)));
+            var open = ButtonFor("Open request " + request, () => ShowRequest(request));
+            requests.Controls.Add(open.Text == behindSearch ? SearchFor(open) : open);
         }
 
         return requests;
@@ -82,7 +85,7 @@ internal sealed class SpendingForm : Form
             return;
         }
 
-        var action = request == hiddenApproval ? SearchFor(approve) : approve;
+        var action = request == hiddenApproval || approve.Text == behindSearch ? SearchFor(approve) : approve;
         Show(list ? RequestPage(request, action) : action);
     }
 
@@ -129,7 +132,7 @@ internal sealed class SpendingForm : Form
         page.Controls.Add(control);
     }
 
-    // The changed UI hides the action behind a search, so repairing it takes the mouse and the keyboard.
+    // The action is hidden behind a search, so repairing it takes the mouse and the keyboard.
     private Button SearchFor(Button action)
     {
         var search = new TextBox { Name = "ActionSearch", Width = 200 };

@@ -1,0 +1,29 @@
+{
+  "name": "QueueDispatcher",
+  "projectId": "7b0f3a7e-3c42-4e6c-9d55-2f1a8c6e9b17",
+  "description": "Add spending requests to an Orchestrator queue",
+  "main": "Main.xaml",
+  "dependencies": {
+    "UiPath.System.Activities": "[25.10.5]"
+  },
+  "schemaVersion": "4.0",
+  "studioVersion": "25.10.19.0",
+  "projectVersion": "1.0.0",
+  "runtimeOptions": {
+    "executionType": "Workflow",
+    "mustRestoreAllDependencies": true
+  },
+  "designOptions": {
+    "outputType": "Process"
+  },
+  "expressionLanguage": "VisualBasic",
+  "entryPoints": [
+    {
+      "filePath": "Main.xaml",
+      "uniqueId": "2f4a6f0c-1be9-4d0a-8f3b-95e0b1f7c3d2",
+      "input": [],
+      "output": []
+    }
+  ],
+  "targetFramework": "Windows"
+}

@@ -43,6 +43,11 @@ line for the tests that use Studio: `npm install -g @uipath/cli @uipath/rpa-tool
 Credential asset `ReparoE2EPin` in the folder `Shared`, with the password `made-up-pin-7315`: SpendApp's PIN, not a
 secret. Run the suite from the logged-on desktop and not as administrator, or the UiPath Robot refuses.
 
+The REFramework tests build their project from the template the installed Studio ships. Half of them take their
+Transactions from an Orchestrator queue: set `REPARO_E2E_QUEUE` to its folder and name, such as `Shared/ReparoE2E`.
+The queue needs Auto Retry on and at least one retry, and nothing else may read from it. The suite fills it with a
+Process, so it needs no Orchestrator credentials.
+
 ## Release
 
 Push a tag such as `v0.1.0`, or `v0.1.0-trial.1` for a trial: it becomes the package's version. CI builds, tests

@@ -24,6 +24,13 @@ TARGET_FRAMEWORK = "net10.0"
 type RunProcess = Callable[..., subprocess.CompletedProcess[str]]
 
 
+def install_bridge(project: Path) -> None:
+    settings = json.loads(project.read_text("utf-8"))
+    settings["dotNetVersion"] = TARGET_FRAMEWORK
+    settings["dependencies"]["Reparo.UiPathBridge.Activities"] = f"[{VERSION}]"
+    project.write_text(json.dumps(settings), "utf-8")
+
+
 def run_checked(*command: str | Path) -> None:
     subprocess.run(command, check=True)
 
@@ -62,10 +69,7 @@ def project_file(
         project = tmp_path_factory.mktemp(name) / "project.json"
         [source] = (folder / name for folder in PROJECTS if (folder / name).exists())
         shutil.copytree(source, project.parent, dirs_exist_ok=True)
-        settings = json.loads(project.read_text("utf-8"))
-        settings["dotNetVersion"] = TARGET_FRAMEWORK
-        settings["dependencies"]["Reparo.UiPathBridge.Activities"] = f"[{VERSION}]"
-        project.write_text(json.dumps(settings), "utf-8")
+        install_bridge(project)
         return project
 
     return project_file
@@ -132,14 +136,22 @@ def add_blocks(tmp_path_factory: pytest.TempPathFactory) -> Callable[[Path], str
 
 @pytest.fixture(scope="session")
 def publish(
-    uipath: dict[str, Path],
-    project_file: Callable[[str], Path],
-    tmp_path_factory: pytest.TempPathFactory,
+    publish_project: Callable[[Path], RunProcess], project_file: Callable[[str], Path]
 ) -> Callable[..., RunProcess]:
     def publish(name: str, change: Callable[[Path], object] | None = None) -> RunProcess:
         source = project_file(name)
         if change:
             change(source.parent)
+        return publish_project(source)
+
+    return publish
+
+
+@pytest.fixture(scope="session")
+def publish_project(
+    uipath: dict[str, Path], tmp_path_factory: pytest.TempPathFactory
+) -> Callable[[Path], RunProcess]:
+    def publish_project(source: Path) -> RunProcess:
         packages = tmp_path_factory.mktemp("packages")
         options = ("-g", "Custom", "-f", packages, "-v", VERSION, "-t", "300")
         studio = uipath["StudioDir"] / "UiPath.Studio.CommandLine.exe"
@@ -163,7 +175,7 @@ def publish(
 
         return run
 
-    return publish
+    return publish_project
 
 
 @pytest.fixture(scope="session")
@@ -184,10 +196,11 @@ def robot_environment() -> Iterator[Callable[..., None]]:
 
         def set_variables(**variables: str) -> None:
             for name, value in variables.items():
-                try:
-                    before[name] = winreg.QueryValueEx(key, name)[0]
-                except FileNotFoundError:
-                    before[name] = None
+                if name not in before:
+                    try:
+                        before[name] = winreg.QueryValueEx(key, name)[0]
+                    except FileNotFoundError:
+                        before[name] = None
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
 
         yield set_variables
@@ -196,3 +209,19 @@ def robot_environment() -> Iterator[Callable[..., None]]:
                 winreg.DeleteValue(key, name)
             else:
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+
+
+@pytest.fixture
+def robot_log() -> Callable[[], str]:
+    """Reads what the Robot has added to its Execution logs since the test started."""
+    folder = Path(os.path.expandvars(r"%LOCALAPPDATA%\UiPath\Logs"))
+    before = {log: log.stat().st_size for log in folder.glob("*_Execution.log")}
+
+    def robot_log() -> str:
+        logs = sorted(folder.glob("*_Execution.log"))
+        return "".join(
+            log.read_bytes()[before.get(log, 0) :].decode("utf-8", "replace")
+            for log in logs
+        )
+
+    return robot_log
