@@ -68,6 +68,13 @@ Before you design, write or review C#, read [`docs/design-patterns.md`](docs/des
 where each kind of change goes: a block, a validation rule, a setting, a failure type, anything that moves
 the run or sends text to Reparo.
 
+## Technical debt
+
+[`TECH_DEBT.md`](TECH_DEBT.md) lists the shortcuts and deferred fixes in this repo's own code, tests and docs. Before
+you design, write or review a change, read its section for the area you touch. A shortcut gets its entry in the commit
+that takes it, and the commit that pays it off deletes it. A gap goes elsewhere: a limit that UiPath, the robot
+contract or the spec sets goes in the guide, and work not done yet gets a ticket.
+
 ## Code standards: comments
 
 A review enforces these rules, in every language in this repo. In the examples, `-` is wrong and `+`
