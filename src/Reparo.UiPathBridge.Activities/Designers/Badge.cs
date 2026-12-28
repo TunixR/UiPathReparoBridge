@@ -6,7 +6,7 @@ namespace Reparo.UiPathBridge.Activities;
 
 internal sealed class Badge : Border
 {
-    public static readonly Color Attention = Colors.DarkOrange;
+    public static readonly Color Attention = Color.FromRgb(0xC6, 0x6D, 0x00);
 
     public Badge(string text, Color color)
     {
@@ -17,7 +17,7 @@ internal sealed class Badge : Border
         CornerRadius = new CornerRadius(3);
         Padding = new Thickness(4, 0, 4, 0);
         Margin = new Thickness(0, 0, 4, 2);
-        Child = new TextBlock { Text = text, FontSize = 11, Foreground = BorderBrush, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis };
+        Child = new TextBlock { Text = text, FontSize = 11, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis };
     }
 
     public string Text { get; }
