@@ -10,6 +10,8 @@ using System.Globalization;
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 using System.Xaml;
 using UiPath.UIAutomationNext.Activities;
 
@@ -97,6 +99,20 @@ public class DesignerTests
     [MemberData(nameof(BadgesOfEachBlock))]
     public void ABlockShowsItsSettingsAsBadges(ReparoBlock block, string[] badges) =>
         OpenWorkflow.Open(new Sequence { Activities = { block } }, studio => Assert.Equal(badges, studio.Badges(block)));
+
+    public static IEnumerable<object[]> EachIconAndBadgeColor =>
+        ZonesOfEachBlock.Select(row => new[] { row[0] }).Append(new object[] { new ReparoTask { Recoverable = false } });
+
+    [Theory]
+    [MemberData(nameof(EachIconAndBadgeColor))]
+    public void ABlocksIconAndBadgesShowInStudiosLightAndDarkThemes(ReparoBlock block) =>
+        OpenWorkflow.Open(new Sequence { Activities = { block } }, studio =>
+        {
+            var badges = studio.Shown<Badge>(block).ToList();
+            var colors = badges.Select(badge => ((SolidColorBrush)badge.BorderBrush).Color).Prepend(studio.IconColor(block));
+            Assert.All(colors, color => Assert.InRange(StudioTheme.LowestContrast(color), StudioTheme.ReadableContrast, double.MaxValue));
+            Assert.All(badges, badge => Assert.Equal(TextElement.GetForeground(badge), ((TextBlock)badge.Child).Foreground));
+        });
 
     [Fact]
     public void AJumpNamesTheInnermostLoopAroundIt()

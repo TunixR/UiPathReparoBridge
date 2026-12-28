@@ -115,11 +115,21 @@ internal sealed class OpenWorkflow
     /// <summary>What the block itself shows, leaving out the blocks and UiPath activities inside it.</summary>
     public IEnumerable<T> Shown<T>(Activity activity)
         where T : DependencyObject =>
-        Within<T>(Within<ActivityDesigner>(designer.View, _ => true).Single(shown => shown.ModelItem.GetCurrentValue() == activity), part => part is not ActivityDesigner);
+        Within<T>(DesignerOf(activity), part => part is not ActivityDesigner);
 
     public IEnumerable<string> Badges(ReparoBlock block) => Shown<Badge>(block).Select(badge => badge.Text);
 
+    /// <summary>The colour an icon is drawn in, leaving out details of another colour on top.</summary>
+    public Color IconColor(ReparoBlock block)
+    {
+        var shapes = ((DrawingGroup)DesignerOf(block).Icon.Drawing).Children.Cast<GeometryDrawing>();
+        return shapes.Select(shape => (SolidColorBrush)(shape.Brush ?? shape.Pen.Brush)).First(brush => brush.Color.A > 0).Color;
+    }
+
     public ModelItem Root => designer.Context.Services.GetService<ModelService>().Root;
+
+    private ActivityDesigner DesignerOf(Activity activity) =>
+        Within<ActivityDesigner>(designer.View, _ => true).Single(shown => shown.ModelItem.GetCurrentValue() == activity);
 
     private static IEnumerable<T> Within<T>(DependencyObject parent, Func<DependencyObject, bool> enter)
         where T : DependencyObject =>

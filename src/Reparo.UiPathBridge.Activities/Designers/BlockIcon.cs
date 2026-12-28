@@ -6,7 +6,7 @@ namespace Reparo.UiPathBridge.Activities;
 /// <summary>A drawing on a 16 by 16 grid, in the path syntax of WPF and SVG.</summary>
 internal sealed class BlockIcon
 {
-    public static readonly Color ControlFlow = Color.FromRgb(0x5E, 0x79, 0x91);
+    public static readonly Color ControlFlow = Color.FromRgb(0x6B, 0x87, 0x9F);
 
     // A brush stretches what is drawn, so without this an icon narrower than the grid would be distorted.
     private readonly DrawingGroup drawing = new() { Children = { new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 16, 16))) } };
