@@ -91,9 +91,8 @@ no UiPath UI activity. The report says which.
 ### REFramework
 
 In a REFramework project `reparo-retrofit` takes only `Process.xaml`, the file that does the work of one Transaction.
-Name other files to have them too. In Studio, click the button only in that file. Each Transaction is then a run of its
-own, and Reparo can repair one failure in each. If Reparo can't, the exception reaches REFramework as before, and its
-retries work as they did.
+Name other files to have them too. In Studio, click the button only in that file. [REFramework](reframework.md) says
+what is left to set there, and how Reparo and REFramework's retries work together.
 
 ## The report
 

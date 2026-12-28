@@ -1,0 +1,27 @@
+<Activity x:Class="Main" mc:Ignorable="sap2010" sap2010:WorkflowViewState.IdRef="ActivityBuilder_1" VisualBasic.Settings="{x:Null}"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation"
+  xmlns:ui="http://schemas.uipath.com/workflow/activities"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="Queue" Type="InArgument(x:String)" />
+    <x:Property Name="QueueFolder" Type="InArgument(x:String)" />
+    <x:Property Name="Batch" Type="InArgument(x:String)" />
+    <x:Property Name="Requests" Type="InArgument(x:String)" />
+  </x:Members>
+  <ui:ForEach x:TypeArguments="x:String" DisplayName="Each request" sap2010:WorkflowViewState.IdRef="ForEach`1_1" Values="[Requests.Split(&quot;,&quot;c)]">
+    <ui:ForEach.Body>
+      <ActivityAction x:TypeArguments="x:String">
+        <ActivityAction.Argument>
+          <DelegateInArgument x:TypeArguments="x:String" Name="request" />
+        </ActivityAction.Argument>
+        <ui:AddQueueItem DisplayName="Add the request to the queue" sap2010:WorkflowViewState.IdRef="AddQueueItem_1" FolderPath="[QueueFolder]" Priority="Normal" QueueType="[Queue]" Reference="[Batch + request]">
+          <ui:AddQueueItem.ItemInformation>
+            <InArgument x:TypeArguments="x:String" x:Key="Request">[request]</InArgument>
+          </ui:AddQueueItem.ItemInformation>
+        </ui:AddQueueItem>
+      </ActivityAction>
+    </ui:ForEach.Body>
+  </ui:ForEach>
+</Activity>
