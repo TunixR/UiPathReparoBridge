@@ -29,19 +29,10 @@ foreach (var file in files)
     Console.WriteLine($"{file.Path} -> {file.Copy ?? "no copy"}");
     foreach (var line in file.Report)
     {
-        Console.WriteLine($"  {line.Code} {WordFor(line.Ask),-7} {line.Message}");
+        Console.WriteLine($"  {line}");
     }
 
     Console.WriteLine();
 }
 
 return files.Any(file => file.Copy is not null) ? 0 : 1;
-
-static string WordFor(RetrofitAsk ask) => ask switch
-{
-    RetrofitAsk.Refused => "REFUSED",
-    RetrofitAsk.Rebuild => "REBUILD",
-    RetrofitAsk.Check => "CHECK",
-    RetrofitAsk.Fill => "FILL",
-    RetrofitAsk.Done => "DONE",
-};

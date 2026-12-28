@@ -1,11 +1,30 @@
 # Retrofitting an existing workflow
 
-`reparo-retrofit` puts Reparo's blocks in workflow files you already have. It writes copies, never touches your own
-files, and tells you what is left to do. Your UiPath activities and their targets stay as they were.
+A retrofit puts Reparo's blocks in workflow files you already have, and tells you what is left to do. Your UiPath
+activities and their targets stay as they were. There are two ways to run it, and both add the same blocks and give the
+same report:
 
-It runs from the command line. A wizard in Studio that does the same is planned.
+- **[Add Reparo blocks](#in-studio)**, a button in Studio, changes the file you have open.
+- **[`reparo-retrofit`](#from-the-command-line)** takes a whole project, writes copies and never touches your own files.
 
-## Run it
+## In Studio
+
+1. Install the Bridge's package in the project.
+2. Open the workflow file, and click **Add Reparo blocks** on the Design ribbon.
+3. Read the [report](#the-report), which opens in a window of its own. Studio doesn't keep it, so copy what you need.
+4. Do what the report asks, and validate.
+
+Reparo Process goes in a Sequence, because Studio wants one at the top of the file. One Undo takes all of it back, and
+nothing is on disk until you save.
+
+When a workflow file invokes others, do those first and save them: Instrumented is on only for a file that already has a
+Reparo Process on disk.
+
+If the file is also open in Studio's text editor, go to the designer's tab before you click the button. In the
+text editor's tab, Studio offers to create a new Sequence instead: close that dialog. After you save, the text editor still has the old
+text and says "This file has been modified in another tab". Click **Refresh document** there before you edit.
+
+## From the command line
 
 ```
 reparo-retrofit <project folder> [file.xaml ...] [--out <folder>]
@@ -41,14 +60,14 @@ Sequence "Approve a request"                 Reparo Process "Approve a request"
                                                        Click 'Reject'
 ```
 
-| Yours | In the copy |
+| Yours | With the blocks |
 | --- | --- |
 | The outermost Sequence | Reparo Process |
 | A Sequence you named | Reparo Activity. Inside another one, it groups Reparo Tasks |
 | A UiPath UI activity | A Reparo Task around it |
 | Any other UiPath activity | In the Reparo Task of the next UiPath UI activity, or in its own when none follows |
 | If, Switch, For Each, For Each Row, While, Do While, Break, Continue | The Reparo block for it |
-| Invoke Workflow File | A Reparo Subprocess around it. Instrumented is on when the file has a Reparo Process, or gets one in the same run |
+| Invoke Workflow File | A Reparo Subprocess around it. Instrumented is on when the file has a Reparo Process, or gets one in the same run of `reparo-retrofit` |
 | A Use Application/Browser card or another scope | Stays, around Reparo Activities |
 | A Try Catch or Retry Scope | See [Try Catch and Retry Scope](#try-catch-and-retry-scope) |
 
@@ -66,14 +85,15 @@ It never changes your Workflow Analyzer settings.
 
 ### Files it leaves alone
 
-It writes no copy of a file that starts with a Flowchart or a State Machine, that already has Reparo blocks, or that has
+It leaves alone a file that starts with a Flowchart or a State Machine, that already has Reparo blocks, or that has
 no UiPath UI activity. The report says which.
 
 ### REFramework
 
-In a REFramework project it takes only `Process.xaml`, the file that does the work of one Transaction. Name
-other files to have them too. Each Transaction is then a run of its own, and Reparo can repair one failure in each. If
-Reparo can't, the exception reaches REFramework as before, and its retries work as they did.
+In a REFramework project `reparo-retrofit` takes only `Process.xaml`, the file that does the work of one Transaction.
+Name other files to have them too. In Studio, click the button only in that file. Each Transaction is then a run of its
+own, and Reparo can repair one failure in each. If Reparo can't, the exception reaches REFramework as before, and its
+retries work as they did.
 
 ## The report
 
@@ -81,7 +101,7 @@ Each line has a code, which [Messages](messages.md#in-a-retrofit-report) explain
 
 | Word | What it means |
 | --- | --- |
-| `REFUSED` | There is no copy of this file, and why |
+| `REFUSED` | The file was left alone, and why |
 | `REBUILD` | Studio marks this activity until you [rebuild it](#rebuild-by-hand) |
 | `CHECK` | It works, but not as you may expect. Read it before you run the file |
 | `FILL` | Only you know this. See [Fill in](#fill-in) |
@@ -99,7 +119,7 @@ Each line has a code, which [Messages](messages.md#in-a-retrofit-report) explain
 
 ### Rebuild by hand
 
-These stay in the copy as they were, because no block can replace them:
+These stay as they were, because no block can replace them:
 
 - A Parallel, Parallel For Each or Pick, and a Flowchart or State Machine inside the file. Put their steps one after
   another, or in Reparo Ifs and loops.

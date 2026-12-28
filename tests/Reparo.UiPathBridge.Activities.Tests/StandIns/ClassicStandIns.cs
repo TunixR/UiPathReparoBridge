@@ -54,7 +54,7 @@ namespace UiPath.Core
 
 namespace UiPath.Core.Activities
 {
-    internal sealed class Target
+    public sealed class Target
     {
         public InArgument<string>? Selector { get; set; }
     }
@@ -84,7 +84,7 @@ namespace UiPath.Core.Activities
     }
 
     // UiPath builds some Classic activities from other activities: its own children are no business of the author's.
-    internal sealed class SetValue : Activity
+    public sealed class SetValue : Activity
     {
         public SetValue() => Implementation = () => new Click { Target = Target };
 

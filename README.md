@@ -21,8 +21,8 @@ there.
   environment variables that override it, and the Robot key
 - [Building a process](docs/guides/building-a-process.md): the blocks, how they nest, other workflow files, what
   to name the blocks, the case id, Recovery tasks, and what Reparo reads
-- [Retrofitting an existing workflow](docs/guides/retrofitting.md): `reparo-retrofit`, which adds the blocks to the
-  workflow files you have, and what its report leaves to you
+- [Retrofitting an existing workflow](docs/guides/retrofitting.md): the button in Studio and the command
+  that add the blocks to the workflow files you have, and what their report leaves to you
 - [Applications](docs/guides/applications.md): where a Use Application/Browser card goes, and when the application
   stays open after a repair
 - [Failures](docs/guides/failures.md): which failures reach Reparo, what acts first, and how to keep one from it

@@ -295,12 +295,13 @@ other lines.
 
 ## In a retrofit report
 
-`reparo-retrofit` starts each line of its report with a code and what it asks of you. See
-[Retrofitting an existing workflow](retrofitting.md).
+**Add Reparo blocks** and `reparo-retrofit` start each line of their report with a code and what it asks of
+you. See [Retrofitting an existing workflow](retrofitting.md).
 
 ### RP-RET-001
 
-**The file can't be read as a workflow file.** The message says why, with the line when its XML is wrong. There is no copy.
+**The file can't be read as a workflow file.** The message says why, with the line when its XML is wrong.
+It is left alone.
 
 Check the path. If Studio can't open the file either, repair it first.
 
@@ -318,19 +319,19 @@ Move it away, or name another folder with `--out`.
 
 ### RP-RET-004
 
-**The file already has Reparo blocks.** There is no copy.
+**The file already has Reparo blocks.** It is left alone.
 
 Add what is missing [by hand](building-a-process.md).
 
 ### RP-RET-005
 
-**The file starts with a Flowchart or a State Machine.** No block can replace one, so there is no copy.
+**The file starts with a Flowchart or a State Machine.** No block can replace one, so the file is left alone.
 
-Rebuild it with Sequences, Ifs and loops, and run `reparo-retrofit` again.
+Rebuild it with Sequences, Ifs and loops, and retrofit it again.
 
 ### RP-RET-006
 
-**The file has no UiPath UI activity.** Reparo repairs only UI failures, so there is no copy.
+**The file has no UiPath UI activity.** Reparo repairs only UI failures, so the file is left alone.
 
 Do nothing. A Reparo Subprocess can invoke the file as it is.
 
@@ -428,7 +429,7 @@ If Reparo should see a value, give Reparo Process a Variable that starts with it
 
 ### RP-RET-020
 
-**How many blocks the copy has.** There is nothing to do.
+**How many blocks the file has now.** There is nothing to do.
 
 ### RP-RET-021
 

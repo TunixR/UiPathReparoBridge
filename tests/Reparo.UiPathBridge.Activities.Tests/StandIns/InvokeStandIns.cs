@@ -8,7 +8,7 @@ using UiPath.Activities.Contracts;
 // invoke as the same object, and an Isolated one as a ChildWorkflowException without its Data.
 namespace UiPath.Core.Activities
 {
-    internal sealed class InvokeWorkflowFile : NativeActivity
+    public sealed class InvokeWorkflowFile : NativeActivity
     {
         public InArgument<string> WorkflowFileName { get; set; } = new();
 
