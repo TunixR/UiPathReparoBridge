@@ -7,10 +7,10 @@ internal static class Payload
 {
     private const string NoUiActivity = "none";
 
-    public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<TaskEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<string> modalities) =>
+    public static string Of(BlockDefinition process, string model, IReadOnlyDictionary<string, JsonElement> variables, IReadOnlyList<TaskEvent> uiLog, ErroredActivity errored, string caseId, IReadOnlyList<RecoveryActionDefinition> recoveryActions) =>
         JsonSerializer.Serialize(new
         {
-            contract_version = 3,
+            contract_version = 4,
             process_name = process.Name,
             platform = "uipath",
             os = "Windows",
@@ -47,8 +47,8 @@ internal static class Payload
                 error_description = errored.Error.Description,
             },
             model,
-            capabilities = new { modalities, ocr = false },
             recovery_task = errored.RecoveryTask,
+            recovery_actions = recoveryActions.Select(action => new { name = action.Name, description = action.Description, input_schema = action.InputSchema }),
         });
 
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);

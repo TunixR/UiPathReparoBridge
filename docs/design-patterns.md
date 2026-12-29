@@ -68,6 +68,8 @@ Each is one row of one table, and adding one is adding a row.
   `messages.md`, and CI checks both ways. The retrofit's report codes have a table of the same form.
 - **Settings:** the Reparo tab, the reading, the check and the error text all come from the row. The Robot
   key has its own code, because it is never in the tab.
+- **Recovery actions:** a Modality's row has the definition Reparo gets and the code that performs the action.
+  Reparo asks for an action by its name, so a name is unique across the Modalities.
 - **Failure types:** one row per type name. One function walks the inner exceptions, outermost first, and
   their base types. The first type with a row decides. The two UI catch-alls decide only when no type has a
   row, and a business exception is not a Failure. A UI row also has the sentence Reparo gets, which

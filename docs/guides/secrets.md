@@ -112,6 +112,7 @@ Nothing goes to Reparo until a failure does. Then the Bridge connects to the Bas
 | The failed Event and the kind of failure | Never UiPath's message |
 | The Variables declared on Reparo Process | In clear, except those that [stay in the run](building-a-process.md#variables) |
 | The Process model: by default, the workflow file | In clear, except the values in a Secret Task's body and the defaults of Variables that stay in the run |
+| Which clicks and keys the Bridge can perform | None |
 | Screenshots of one monitor, while Reparo repairs the screen | Everything the screen shows |
 | Whether each of Reparo's clicks and keys worked, and why the Bridge stopped a repair | None |
 | After a repair, whether the run succeeded | None |

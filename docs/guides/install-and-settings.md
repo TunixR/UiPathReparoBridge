@@ -57,7 +57,7 @@ can't use in red as you type it, and won't save until you fix it.
 | --- | --- | --- | --- |
 | Base URL | `REPARO_BASE_URL` | none: required | Reparo's address, an `http://` or `https://` URL |
 | Connect attempts | `REPARO_CONNECT_ATTEMPTS` | `3` | How many times a run tries to reach Reparo before it gives up the Recovery |
-| Silence timeout (seconds) | `REPARO_SILENCE_TIMEOUT` | `120` | How long Reparo may stay silent during a Recovery before the run gives it up |
+| Silence timeout (seconds) | `REPARO_SILENCE_TIMEOUT` | `120` | How long Reparo's server may give no sign of life during a Recovery before the run gives it up. A Reparo that takes long to decide still gives one: to limit that, set the Recovery deadline |
 | Recovery deadline (seconds) | `REPARO_RECOVERY_DEADLINE` | blank: no deadline | The longest a Recovery may take |
 | Credential asset | `REPARO_ROBOT_KEY_ASSET` | blank | The Credential asset that holds the Robot key. See [The Robot key](#the-robot-key) |
 | Asset folder | `REPARO_ROBOT_KEY_ASSET_FOLDER` | blank: the job's folder | The Credential asset's Orchestrator folder, such as `Shared/Finance` |

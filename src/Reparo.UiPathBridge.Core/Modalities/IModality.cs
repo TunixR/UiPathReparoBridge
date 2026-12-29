@@ -10,11 +10,13 @@ public interface IModality
 {
     string Name { get; }
 
-    bool Aims(string targetKind);
+    IReadOnlyList<RecoveryActionDefinition> Actions { get; }
 
-    byte[] Observe();
+    /// <summary>What the UI shows at this moment, settled or not.</summary>
+    Observation Observe();
 
-    ActionReply Act(string actionType, JsonElement inputs, CancellationToken cancellation);
+    /// <summary>Performs the one of <see cref="Actions"/> named <paramref name="actionType"/>.</summary>
+    ActionReply Act(string actionType, JsonElement inputs);
 
     void Release();
 }

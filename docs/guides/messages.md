@@ -272,7 +272,8 @@ other lines.
 | Warning | `Could not connect to Reparo (...) in N attempts` | The Bridge gave up. Check the Reparo URL, the network and the server |
 | Warning | `Reparo dropped the connection before ending the Recovery`, `Reparo closed the connection before ending the Recovery`, or `Reparo dropped the connection before it got the abort` | The connection was lost in the middle. The run gets the original exception. Check the network and the server |
 | Warning | `Reparo ended the Recovery with error ...` | Something failed in Reparo. Its own logs say what |
-| Warning | `Reparo was silent for N s; ending the Recovery`, or `the Recovery deadline of N s passed; ending the Recovery` | A time limit from the [settings](install-and-settings.md) passed |
+| Warning | `Reparo was silent for N s; ending the Recovery` | The server stopped answering, for as long as the Silence timeout in the [settings](install-and-settings.md) allows. Check the network and the server |
+| Warning | `the Recovery deadline of N s passed; ending the Recovery` | The repair took longer than the Recovery deadline in the [settings](install-and-settings.md) allows |
 | Warning | `Orchestrator stopped the job; ending the Recovery`, or `Orchestrator killed the job; ending the Recovery` | Someone stopped or killed the job. The same with `before Reparo got the failure` means the Recovery hadn't started |
 | Warning | `the screen is locked or on a secure desktop; ending the Recovery` | Reparo can't act on such a screen. See [The session](robot-machine.md#the-session) |
 | Warning | `the Windows session is disconnected; ending the Recovery` | Someone closed the remote desktop. See [The session](robot-machine.md#the-session) |
@@ -284,7 +285,7 @@ other lines.
 | Warning | `The Process model is bpmn, not xaml: ...` | Reparo got a simpler description of the Process. See [What Reparo reads of your workflow file](building-a-process.md#what-reparo-reads-of-your-workflow-file) |
 | Warning | `The file Subprocess '...' invokes ...` | Instrumented doesn't match the file. See [RP-VAL-015](#rp-val-015) |
 | Warning | `Reparo sees only ..., one of this machine's N monitors` | An application on another monitor is out of Reparo's sight. See [What Reparo sees](robot-machine.md#what-reparo-sees) |
-| Warning | `The screen could not be captured, so Reparo sees a blank NxN screenshot` | Usually the session is locked or disconnected. See [The session](robot-machine.md#the-session) |
+| Warning | `The screen could not be captured, so Reparo gets no screenshot` | Usually the session is locked or disconnected. See [The session](robot-machine.md#the-session) |
 | Warning | `The ... Modality could not release what it held: ...` | A key or mouse button may still be down. Press and release it on the machine |
 
 ### `[Reparo.report]`

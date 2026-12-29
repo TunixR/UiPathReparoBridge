@@ -143,7 +143,7 @@ public static class SettingsTable
         SettingSection.Connection,
         "SilenceTimeoutSeconds",
         "Silence timeout (seconds)",
-        "How long Reparo may stay silent during a Recovery before the run gives it up.",
+        "How long Reparo's server may give no sign of life during a Recovery before the run gives it up.",
         SettingEditor.Number,
         fallback: "120",
         "a whole number of seconds, at least 1",

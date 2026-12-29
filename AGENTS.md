@@ -17,8 +17,10 @@ ready when it is open, unblocked and unassigned on its map's frontier.
 - Vocabulary: home's `GLOSSARY.md` binds this repo; [`GLOSSARY.md`](GLOSSARY.md) here adds only
   UiPath's terms and this Bridge's, and never contradicts it.
 - Decisions: home's `docs/adr/`; a decision that binds only this repo goes in `docs/adr/` here.
-- The robot contract: the backend's `ARCHITECTURE.md` "Robot protocol"
-  (https://github.com/TunixR/Reparo, target branch `develop`) and home's `GLOSSARY.md`.
+- The robot contract: this repo speaks version 4. Until the cutover its reference is "Robot contract
+  version 4" in [ReparoHome#128](https://github.com/TunixR/ReparoHome/issues/128), with the reasons in
+  home's ADR 0006. The backend that speaks it is [ReparoRust](https://github.com/TunixR/ReparoRust),
+  target branch `develop`; the Python backend (https://github.com/TunixR/Reparo) speaks version 3.
 
 ## File structure
 

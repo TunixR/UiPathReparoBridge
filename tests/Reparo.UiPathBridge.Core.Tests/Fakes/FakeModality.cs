@@ -4,33 +4,31 @@ namespace Reparo.UiPathBridge.Core.Tests;
 
 internal sealed class FakeModality : IModality
 {
-    public FakeModality(string name = "vision", string aims = "coordinates")
+    public FakeModality(string name = "vision", params string[] actions)
     {
         Name = name;
-        Aimed = aims;
+        Actions = actions.Select(action => new RecoveryActionDefinition(action, $"Do {action}.")).ToList();
     }
 
     public string Name { get; }
 
-    public string Aimed { get; }
+    public IReadOnlyList<RecoveryActionDefinition> Actions { get; set; }
 
     public Func<string, JsonElement, ActionReply> Acts { get; set; } = (actionType, _) => ActionReply.Done(actionType);
 
-    public byte[] Screenshot { get; set; } = { 0xFF, 0xD8, 0xFF, 0xD9 };
+    public Func<Observation> Shows { get; set; } = () => new(Text: null, Jpeg: new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 });
 
     public Exception? ReleaseThrows { get; set; }
 
-    public List<(string ActionType, string Inputs)> Actions { get; } = new();
+    public List<(string ActionType, string Inputs)> Acted { get; } = new();
 
     public int Released { get; private set; }
 
-    public bool Aims(string targetKind) => targetKind == Aimed;
+    public Observation Observe() => Shows();
 
-    public byte[] Observe() => Screenshot;
-
-    public ActionReply Act(string actionType, JsonElement inputs, CancellationToken cancellation)
+    public ActionReply Act(string actionType, JsonElement inputs)
     {
-        Actions.Add((actionType, inputs.GetRawText()));
+        Acted.Add((actionType, inputs.GetRawText()));
         return Acts(actionType, inputs);
     }
 

@@ -424,9 +424,9 @@ Application/Browser card, the card may start again, and what Reparo fixed on the
 [Applications](applications.md#where-the-run-goes-on) says when, and how to avoid it.
 
 Reparo gets one failure per run. After that, or if Reparo can't repair the screen, the exception leaves Reparo
-Process unchanged. The same happens when Reparo can't be reached, refuses the failure or is silent for 2 minutes,
-and for any other exception that nothing inside the Task catches. Your own Try Catch around Reparo Process gets
-the same exception as before. If Reparo tried and failed, UiPath's error trace starts at the Reparo Task, not at
+Process unchanged. The same happens when Reparo can't be reached, refuses the failure or gives no sign of life for
+2 minutes, and for any other exception that nothing inside the Task catches. Your own Try Catch around Reparo Process
+gets the same exception as before. If Reparo tried and failed, UiPath's error trace starts at the Reparo Task, not at
 the activity inside it.
 
 With a Global Exception Handler, UiPath also calls it for Reparo Process, and for a Reparo Activity in a card, once

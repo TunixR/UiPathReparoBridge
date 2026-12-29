@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Text.Json;
 using Reparo.UiPathBridge.Core;
 
 namespace Reparo.UiPathBridge.Vision.Tests;
@@ -9,31 +9,28 @@ public sealed class RefusalTests : IDisposable
     private readonly Bench bench = new();
 
     [Fact]
-    public void ABoxBeforeAnyScreenshotIsRefused()
+    public void APointBeforeAnyScreenshotIsRefused()
     {
-        var reply = bench.Act("left_single", new { start_box = bench.PadSpot(50, 50) });
+        var reply = bench.Act("click", new { point = bench.PadSpot(50, 50) });
 
-        Assert.Equal(ActionReply.Refused("left_single", "there is no screenshot to aim in yet"), reply);
+        Assert.Equal(ActionReply.Refused("click", "there is no screenshot to aim in"), reply);
     }
 
     public static TheoryData<string, string, string> BadRequests => new()
     {
-        { "teleport", "{}", "Unsupported action_type: teleport" },
-        { "left_single", "{}", "start_box must be a list" },
-        { "left_single", "{'start_box': '10,20'}", "start_box must be a list" },
-        { "left_single", "{'start_box': [10, 20, 30]}", "start_box must have length 2 or 4" },
-        { "left_double", "{'start_box': ['10', 20]}", "start_box must hold numbers" },
-        { "right_single", "{'start_box': [-1, 20]}", "start_box aims outside the {size} screenshot" },
-        { "hover", "{'start_box': [100000, 20]}", "start_box aims at ({width}, 20), outside the {size} screenshot" },
-        { "drag", "{'start_box': {pad}}", "end_box must be a list" },
-        { "scroll", "{'start_box': {pad}, 'direction': 'sideways'}", "Invalid scroll direction: sideways. Must be 'up', 'down', 'left', or 'right'." },
-        { "type", "{'content': 5}", "content must be text" },
-        { "hotkey", "{'hotkey': ' '}", "hotkey requires one or more keys" },
-        { "hotkey", "{'hotkey': 'ctrl+banana'}", "unknown key 'banana'" },
-        { "keydown", "{}", "requires a key" },
-        { "keyup", "{'key': 'hyper'}", "unknown key 'hyper'" },
-        { "wait", "{'seconds': -1}", "wait seconds must be non-negative" },
-        { "wait", "{'duration': 'soon'}", "wait requires a numeric seconds/duration" },
+        { "click", "{}", "point must be a Point: whole numbers x and y" },
+        { "click", "{'point': [10, 20]}", "point must be a Point: whole numbers x and y" },
+        { "double_click", "{'point': {'x': 10}}", "point must be a Point: whole numbers x and y" },
+        { "right_click", "{'point': {'x': 0.5, 'y': 20}}", "point must be a Point: whole numbers x and y" },
+        { "hover", "{'point': {'x': -1, 'y': 20}}", "point is at (-1, 20), outside the {size} screenshot" },
+        { "hover", "{'point': {'x': {width}, 'y': 20}}", "point is at ({width}, 20), outside the {size} screenshot" },
+        { "drag", "{'start': {pad}}", "end must be a Point: whole numbers x and y" },
+        { "scroll", "{'point': {pad}, 'direction': 'sideways'}", "Invalid scroll direction: sideways. Must be one of: up, down, left, right" },
+        { "type_text", "{'content': 5}", "content must be text" },
+        { "hotkey", "{'key': ' '}", "key must name one or more keys" },
+        { "hotkey", "{'key': 'ctrl+banana'}", "unknown key 'banana'" },
+        { "key_down", "{'key': ''}", "key must name a key" },
+        { "key_up", "{'key': 'hyper'}", "unknown key 'hyper'" },
     };
 
     [Theory]
@@ -42,9 +39,9 @@ public sealed class RefusalTests : IDisposable
     {
         _ = bench.Screenshot();
         var monitor = bench.Monitor;
-        var pad = bench.PadSpot(50, 50);
+        var pad = JsonSerializer.Serialize(bench.PadSpot(50, 50));
         string Filled(string text) => text
-            .Replace("{pad}", $"[{pad[0]}, {pad[1]}]", StringComparison.Ordinal)
+            .Replace("{pad}", pad, StringComparison.Ordinal)
             .Replace("{size}", $"{monitor.Width}x{monitor.Height}", StringComparison.Ordinal)
             .Replace("{width}", $"{monitor.Width}", StringComparison.Ordinal);
 
@@ -54,19 +51,6 @@ public sealed class RefusalTests : IDisposable
         Thread.Sleep(200);
         Assert.Empty(bench.Board.Pad.Seen);
         Assert.Empty(bench.Board.KeysDown);
-    }
-
-    [Fact]
-    public void AWaitWaitsUntilTheRecoveryIsCanceled()
-    {
-        var waited = Stopwatch.StartNew();
-        Assert.Equal(ActionReply.Done("wait"), bench.Act("wait", new { seconds = 0.3 }));
-        Assert.True(waited.Elapsed >= TimeSpan.FromSeconds(0.3));
-
-        using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        waited.Restart();
-        _ = bench.Act("wait", new { seconds = 30 }, canceled.Token);
-        Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5));
     }
 
     public void Dispose() => bench.Dispose();

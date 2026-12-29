@@ -69,9 +69,9 @@ async def test_reparo_repairs_the_changed_ui_and_the_run_completes(
     [payload] = reparo.payloads
     assert payload["variables"] == {"attempts": 0}
     assert xaml_blocks(payload["model"]) == BLOCKS
-    assert [reply for reply in reparo.replies if not isinstance(reply, bytes)] == [
-        {"success": True, "action_type": "left_single"},
-        {"success": True, "action_type": "type"},
+    assert [reply for reply in reparo.replies if isinstance(reply, dict) and "action_type" in reply] == [
+        {"success": True, "action_type": "click"},
+        {"success": True, "action_type": "type_text"},
     ]
     assert [report.body for report in reparo.reports] == [{"success": True}]
 

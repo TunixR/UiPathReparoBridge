@@ -37,12 +37,6 @@ internal static class Jpeg
         return Encoded(bitmap);
     }
 
-    public static byte[] Blank(int width, int height)
-    {
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb);
-        return Encoded(bitmap);
-    }
-
     private static void DrawPointer(IntPtr target, Display display)
     {
         var cursor = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };

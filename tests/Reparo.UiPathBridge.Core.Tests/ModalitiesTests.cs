@@ -1,69 +1,52 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace Reparo.UiPathBridge.Core.Tests;
 
 public class ModalitiesTests
 {
-    private readonly FakeModality dom = new("dom", aims: "selector");
-    private readonly FakeModality vision = new();
+    private readonly FakeModality dom = new("dom", "click_element");
+    private readonly FakeModality vision = new("vision", "click", "hover");
 
     [Fact]
-    public void AnActionWithABoxGoesToTheModalityThatAimsAtCoordinates()
+    public void ReparoIsOfferedTheActionsOfEveryModality()
     {
-        var reply = new Modalities(dom, vision).Act(Action("left_single", "{'start_box': [10, 20]}"), default);
-
-        Assert.Equal(ActionReply.Done("left_single"), reply);
-        Assert.Equal(("left_single", "{\"start_box\": [10, 20]}"), Assert.Single(vision.Actions));
-        Assert.Empty(dom.Actions);
+        Assert.Equal(new[] { "click_element", "click", "hover" }, new Modalities(dom, vision).Actions.Select(action => action.Name));
     }
 
     [Fact]
-    public void AnActionNamesTheModalityThatAimsItByItsTarget()
+    public void AnActionGoesToTheModalityThatDefinesIt()
     {
-        new Modalities(vision, dom).Act(Action("left_single", "{'target': {'by': 'selector'}, 'start_box': [10, 20]}"), default);
+        var reply = new Modalities(dom, vision).Act(Action("click", "{'point': {'x': 10, 'y': 20}}"));
 
-        Assert.Single(dom.Actions);
-        Assert.Empty(vision.Actions);
+        Assert.Equal(ActionReply.Done("click"), reply);
+        Assert.Equal(("click", "{\"point\": {\"x\": 10, \"y\": 20}}"), Assert.Single(vision.Acted));
+        Assert.Empty(dom.Acted);
     }
 
     [Fact]
-    public void AnActionWithoutATargetGoesToTheMostPreferredModality()
+    public void TwoModalitiesMayNotDefineAnActionOfTheSameName()
     {
-        new Modalities(dom, vision).Act(Action("wait", "{'seconds': 1}"), default);
-
-        Assert.Single(dom.Actions);
-    }
-
-    [Fact]
-    public void AnActionWithoutInputsGetsNone()
-    {
-        new Modalities(vision).Act(Json("{'action_type': 'wait'}"), default);
-
-        Assert.Equal(("wait", "{}"), Assert.Single(vision.Actions));
+        Assert.Throws<ArgumentException>(() => new Modalities(vision, new FakeModality("dom", "click")));
     }
 
     public static TheoryData<string, ActionReply> NoAction => new()
     {
         { "[]", ActionReply.Refused("unknown", "Invalid action content") },
-        { "{'action_type': 'type', 'action_inputs': []}", ActionReply.Refused("type", "action_inputs must be an object") },
-        { "{'action_type': 'click', 'action_inputs': {'target': {'by': 'selector'}}}", ActionReply.Refused("click", "selector targeting not supported by this robot") },
+        { "{'action_type': 'click'}", ActionReply.Refused("click", "action_inputs must be an object") },
+        { "{'action_type': 'click', 'action_inputs': []}", ActionReply.Refused("click", "action_inputs must be an object") },
+        { "{'action_type': 'wait', 'action_inputs': {}}", ActionReply.Refused("wait", "Unsupported action_type: wait") },
     };
 
     [Theory]
     [MemberData(nameof(NoAction))]
     public void WhatNoModalityCanDoIsRefusedWithTheReason(string content, ActionReply refused)
     {
-        var reply = new Modalities(vision).Act(Json(content), default);
+        var reply = new Modalities(vision).Act(Json(content));
 
         Assert.Equal(refused, reply);
-        Assert.Empty(vision.Actions);
-    }
-
-    [Fact]
-    public void ARobotWithoutModalitiesRefusesEveryAction()
-    {
-        Assert.Equal(ActionReply.Refused("wait", "this robot has no Modality"), new Modalities().Act(Action("wait", "{}"), default));
+        Assert.Empty(vision.Acted);
     }
 
     [Fact]
@@ -71,7 +54,7 @@ public class ModalitiesTests
     {
         vision.Acts = (_, _) => throw new InvalidOperationException();
 
-        var reply = new Modalities(vision).Act(Action("hover", "{'start_box': [1, 2]}"), default);
+        var reply = new Modalities(vision).Act(Action("hover", "{}"));
 
         Assert.Equal(ActionReply.Refused("hover", "the action failed (InvalidOperationException)"), reply);
     }
@@ -81,13 +64,64 @@ public class ModalitiesTests
     {
         vision.Acts = (_, _) => throw new SessionLostException("the screen is locked or on a secure desktop");
 
-        Assert.Throws<SessionLostException>(() => new Modalities(vision).Act(Action("hover", "{'start_box': [1, 2]}"), default));
+        Assert.Throws<SessionLostException>(() => new Modalities(vision).Act(Action("hover", "{}")));
     }
 
     [Fact]
-    public void TheScreenshotIsTheVisionModalitys()
+    public void AnObservationHasTheTextOfEveryModalityAndTheFirstImage()
     {
-        Assert.Equal(vision.Screenshot, new Modalities(dom, vision).Screenshot());
+        dom.Shows = () => new("a page", Jpeg: null);
+        vision.Shows = () => new("a window", Image("first"));
+        var second = new FakeModality("second") { Shows = () => new(Text: null, Image("second")) };
+
+        var seen = new Modalities(dom, vision, second).Observe(default);
+
+        Assert.Equal("a page\n\na window", seen.Text);
+        Assert.Equal(Image("first"), seen.Jpeg);
+    }
+
+    [Fact]
+    public void AnObservationWaitsForAnActionThatTakesAMomentToShow()
+    {
+        var acted = Stopwatch.StartNew();
+        vision.Shows = () => new(Text: null, Image(acted.Elapsed < TimeSpan.FromSeconds(0.8) ? "before" : "after"));
+
+        Assert.Equal(Image("after"), new Modalities(vision).Observe(default).Jpeg);
+    }
+
+    [Fact]
+    public void AnObservationIsTheFirstScreenSeenTwiceInARow()
+    {
+        var screens = new Queue<string>(new[] { "opening", "half open", "open", "open", "later" });
+        vision.Shows = () => new(Text: null, Image(screens.Dequeue()));
+
+        Assert.Equal(Image("open"), new Modalities(vision).Observe(default).Jpeg);
+    }
+
+    [Fact]
+    public void AScreenThatNeverSettlesIsShownAsItIsAfterFiveSeconds()
+    {
+        var frame = 0;
+        vision.Shows = () => new(Text: null, Image($"frame {++frame}"));
+        var asked = Stopwatch.StartNew();
+
+        var seen = new Modalities(vision).Observe(default);
+
+        Assert.InRange(asked.Elapsed, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8));
+        Assert.Equal(Image($"frame {frame}"), seen.Jpeg);
+    }
+
+    [Fact]
+    public void AnObservationStopsWaitingWhenTheJobEnds()
+    {
+        using var ended = new CancellationTokenSource();
+        ended.Cancel();
+        var frame = 0;
+        vision.Shows = () => new(Text: null, Image($"frame {++frame}"));
+
+        _ = new Modalities(vision).Observe(ended.Token);
+
+        Assert.Equal(1, frame);
     }
 
     [Fact]
@@ -101,6 +135,8 @@ public class ModalitiesTests
         Assert.Equal((1, 1), (dom.Released, vision.Released));
         Assert.Equal("Warning The dom Modality could not release what it held: InvalidOperationException", Assert.Single(logged));
     }
+
+    private static byte[] Image(string shown) => Encoding.UTF8.GetBytes(shown);
 
     private static JsonElement Action(string actionType, string inputs) =>
         Json($"{{'action_type': '{actionType}', 'action_inputs': {inputs}}}");

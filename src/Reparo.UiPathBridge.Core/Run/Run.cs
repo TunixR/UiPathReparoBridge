@@ -386,7 +386,7 @@ public sealed class Run
         {
             modalities = startModalities(recoveryLog);
             var variables = variablesAtEventStart.Sent;
-            var payload = Payload.Of(process, modelExport.Of(process.WithSecretTasks(secretTasks), variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Names);
+            var payload = Payload.Of(process, modelExport.Of(process.WithSecretTasks(secretTasks), variables.Keys, recoveryLog), variables, uiLog, errored, CaseId, modalities.Actions);
             using var stopped = new CancellationTokenSource();
             using var recovering = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             var watching = WatchForStopAsync(stopped, recovering.Token);
