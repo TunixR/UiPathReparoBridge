@@ -35,7 +35,8 @@ No Orchestrator job has installed the Bridge this way yet, so this is unverified
    In user mode, that is `%AppData%\NuGet\NuGet.config`. In service mode, it is the one in UiPath's install folder.
 3. Restart the UiPath Robot.
 
-This follows UiPath's documentation, and is unverified with the Bridge.
+UiPath Robot 26.10 in user mode installed the Bridge this way, to run a package file. That UiPath Robot was connected
+to Orchestrator, so one without Orchestrator is still unverified, and so is service mode.
 
 ## Settings
 
