@@ -19,7 +19,7 @@ internal sealed class Expressions
 
     public static bool IsBracketed(string text) => text.StartsWith('[') && text.EndsWith(']');
 
-    public VariableName Name(string name) => new(name, ignoreCase: !cSharp);
+    public VariableName Name(string name) => new(name, cSharp);
 
     public XElement In(string type, string expression) => Argument(InArgument, "CSharpValue", type, expression);
 

@@ -126,6 +126,17 @@ None of these changes what a run does.
 
 ## Studio and the retrofit
 
+### A workflow file and a run may disagree on what is a read
+
+- **What:** In a run, a UiPath UI activity with any Out argument is a read. In a workflow file, only one in the
+  catalogue's table of outputs is. Some that can also act, such as Inject Js Script and Close Popup, are left out of the
+  table, so the retrofit gives the Assign that saves their output a Reparo Task of its own.
+- **Where:** `UiPathActivities.Outputs`, `XamlUiPathActivity.HasOutput`, `LiveUiPathActivity.HasOutput`
+- **Why it was left:** XAML writes an output as it writes an input, so only a table can tell. The run's answer is older,
+  and the UI log depends on it.
+- **Paying it off:** Have both adapters ask the table, once the UI log should call those activities actions.
+- **Source:** [#85](https://github.com/TunixR/UiPathReparoBridge/issues/85)
+
 ### The retrofit's button uses an API UiPath doesn't support
 
 - **What:** UiPath marks `RunWizardWithContainerAsync` "not yet stable and supported", so a Studio update could break

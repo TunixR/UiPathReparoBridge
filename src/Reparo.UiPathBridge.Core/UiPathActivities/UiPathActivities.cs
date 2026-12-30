@@ -30,6 +30,29 @@ public static class UiPathActivities
         (UiPathActivityRole.Wrapper, "MultipleAssign AnchorBase AnchorContextAware VerifyControlAttribute AddTestDataQueueItem ModifyDate ModifyText SortX ExecuteMacroX InvokeVBAX UpdateChartX CreatePivotTableX CreatePivotTableXv2 FormatSlideContent RunMacro"),
     }.SelectMany(row => row.Item2.Split(' ').Select(type => (Type: type, Role: row.Item1))).ToDictionary(row => row.Type, row => row.Role);
 
+    // XAML writes an output as it writes an input. A read missing from here counts as an action in a workflow file, so a
+    // retrofit doesn't keep the Assign that saves it with it.
+    private static readonly Dictionary<string, string[]> Outputs = new[]
+    {
+        ("NGetText GetFullText GetVisibleText GetOCRText", "TextString Text WordsInfo"),
+        ("NGetAttribute NGetAttributeGeneric NGetClipboard GetAttribute CVGetText", "Result"),
+        ("NExtractData NExtractDataGeneric ExtractData", "DataTable ExtractedData"),
+        ("NExtractFormDataGeneric", "FormData"),
+        ("NGetUrl", "CurrentUrl"),
+        ("NGetBrowserData", "SessionData"),
+        ("NSAPReadStatusbar ReadStatusbar", "MessageType MessageText MessageId MessageNumber MessageData"),
+        ("NFindElements FindChildren", "Children"),
+        ("FindImageMatches", "Matches"),
+        ("FindRelative", "RelativeElement"),
+        ("GetAncestor", "Ancestor"),
+        ("WaitImageAppear", "FoundElement"),
+        ("NSaveImage", "OutFile"),
+        ("NTakeScreenshot TakeScreenshot", "SavedTo OutImage OutFile Screenshot"),
+        ("GetValue", "Value"),
+        ("GetPosition", "Rectangle"),
+        ("ExportUiTree", "ExportedString"),
+    }.SelectMany(row => row.Item1.Split(' ').Select(type => (Type: type, Outputs: row.Item2.Split(' ')))).ToDictionary(row => row.Type, row => row.Outputs);
+
     private static readonly Func<IUiPathActivity, string?>[] Inputs =
     {
         activity => activity.TextOf("Text"),
@@ -66,6 +89,8 @@ public static class UiPathActivities
         Roles.TryGetValue(activity.TypeName, out var role) ? role
         : activity.TypeName.Contains("ForEach", StringComparison.Ordinal) ? UiPathActivityRole.Loop
         : UiPathActivityRole.Step;
+
+    public static IReadOnlyList<string> OutputsOf(string typeName) => Outputs.GetValueOrDefault(typeName) ?? Array.Empty<string>();
 
     // UiPath closes a UiPath activity that ContinueOnError kept from failing as if it had succeeded. Only one that found
     // its element surely didn't fail.

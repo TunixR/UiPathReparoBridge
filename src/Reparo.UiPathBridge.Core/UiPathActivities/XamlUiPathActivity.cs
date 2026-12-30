@@ -24,8 +24,7 @@ public sealed class XamlUiPathActivity : IUiPathActivity
         var target => new ClassicTarget(ArgumentIn(target, "Selector")),
     };
 
-    // A workflow file can't say: it leaves out an Out argument the author didn't set, and writes the others as In arguments.
-    public bool HasOutput => false;
+    public bool HasOutput => UiPathActivities.OutputsOf(TypeName).Count > 0;
 
     public bool? FoundItsElement => null;
 

@@ -9,14 +9,13 @@ internal sealed class BlockBuilder
     private readonly Expressions expressions;
     private readonly IdRefs ids;
     private readonly RetrofitReport report;
+    private readonly SavedReads savedReads;
     private readonly Func<string, bool> holdsReparoProcess;
 
-    public BlockBuilder(Expressions expressions, IdRefs ids, RetrofitReport report, Func<string, bool> holdsReparoProcess) =>
-        (this.expressions, this.ids, this.report, this.holdsReparoProcess) = (expressions, ids, report, holdsReparoProcess);
+    public BlockBuilder(Expressions expressions, IdRefs ids, RetrofitReport report, SavedReads savedReads, Func<string, bool> holdsReparoProcess) =>
+        (this.expressions, this.ids, this.report, this.savedReads, this.holdsReparoProcess) = (expressions, ids, report, savedReads, holdsReparoProcess);
 
     private delegate IReadOnlyList<XElement> Level(IEnumerable<XElement> activities, Place place);
-
-    public static bool IsMadeUp(string name) => name.EndsWith(MadeUp, StringComparison.Ordinal);
 
     public XElement ProcessOf(XElement body, string fileName, IEnumerable<XElement> variables)
     {
@@ -106,12 +105,19 @@ internal sealed class BlockBuilder
     private IReadOnlyList<XElement> InActivity(IEnumerable<XElement> activities, Place place)
     {
         var (blocks, waiting) = (new List<XElement>(), new List<XElement>());
-        foreach (var activity in Opened(activities))
+        var left = new Queue<XElement>(Opened(activities));
+        while (left.TryDequeue(out var activity))
         {
             switch (activity.Shape())
             {
                 case RetrofitShape.PartOfATask when activity.UiActivities() > 0:
-                    blocks.Add(Task(UiActivityIn(activity).NameOf(), waiting.Append(activity).ToList()));
+                    waiting.Add(activity);
+                    if (left.TryPeek(out var next) && savedReads.IsSavedBy(activity, next))
+                    {
+                        waiting.Add(left.Dequeue());
+                    }
+
+                    blocks.Add(Task(UiActivityIn(activity).NameOf(), waiting));
                     waiting.Clear();
                     break;
                 case RetrofitShape.PartOfATask:

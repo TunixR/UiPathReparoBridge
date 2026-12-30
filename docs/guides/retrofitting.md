@@ -65,13 +65,32 @@ Sequence "Approve a request"                 Reparo Process "Approve a request"
 | The outermost Sequence | Reparo Process |
 | A Sequence you named | Reparo Activity. Inside another one, it groups Reparo Tasks |
 | A UiPath UI activity | A Reparo Task around it |
+| An Assign or Multiple Assign right after a read, such as a Get Text, that saves what it read in UiPath variables | In the read's Reparo Task |
 | Any other UiPath activity | In the Reparo Task of the next UiPath UI activity, or in its own when none follows |
 | If, Switch, For Each, For Each Row, While, Do While, Break, Continue | The Reparo block for it |
 | Invoke Workflow File | A Reparo Subprocess around it. Instrumented is on when the file has a Reparo Process, or gets one in the same run of `reparo-retrofit` |
 | A Use Application/Browser card or another scope | Stays, around Reparo Activities |
 | A Try Catch or Retry Scope | See [Try Catch and Retry Scope](#try-catch-and-retry-scope) |
 
-**Variables move onto Reparo Process**, where Reparo can see them:
+**An Assign that saves a read in an argument stays out of the read's Reparo Task.** When a repair continues the run after a
+Reparo Task, nothing in that Task runs again. Reparo can give a Variable on Reparo Process its value, but it never gets
+an argument, so the argument would stay empty.
+
+**A UiPath variable that only one Reparo Task uses stays in that Task**, with its default. It starts again each time the
+Task runs, and Reparo doesn't get it. This is the text a Get Text reads, when the next Assign makes a number of it:
+
+```
+Sequence "Read the amount"                   Reparo Task "Read the amount"
+  variable text                                Sequence
+  Get Text 'Amount'        → text                variable text
+  Assign 'Keep it'         amount = CInt(text)   Get Text 'Amount'        → text
+                                                 Assign 'Keep it'         amount = CInt(text)
+```
+
+It moves all the same when that would change its value: when it has to last from one pass of a loop, or one try of a Retry
+Scope, to the next, or when its default is an expression that something before it can change.
+
+**The other UiPath variables move onto Reparo Process**, and are Variables that Reparo can see from then on:
 
 - One that starts with a value, or that is in a loop, gets an Assign where its scope starts, so it starts as it did
   before.
@@ -147,9 +166,10 @@ Reparo try first, turn Recoverable on in them: your Catch or retry then acts onl
 
 ## SecureString Variables
 
-A SecureString Variable moves onto Reparo Process with the others. Reparo never gets its value. But a repair may continue
-the run at a Reparo Task past the one that filled it, and it is then empty. The report names the Reparo Tasks that use
-it: [get the secret again in each](secrets.md#fetch-a-secret-in-the-task-that-types-it), and declare the Variable there.
+A SecureString that more than one Reparo Task uses moves onto Reparo Process with the other UiPath variables. Reparo
+never gets its value. But a repair may continue the run at a Reparo Task past the one that filled it, and it is then
+empty. The report names the Reparo Tasks that use it:
+[get the secret again in each](secrets.md#fetch-a-secret-in-the-task-that-types-it), and declare the variable there.
 Until you do, Studio's Workflow Analyzer also reports it (ST-SEC-008).
 
 ## ContinueOnError

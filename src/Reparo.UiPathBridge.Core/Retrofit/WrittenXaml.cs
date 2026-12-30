@@ -52,6 +52,14 @@ internal static class WrittenXaml
     /// <summary>The name the author gave a Sequence, or null when it has the one UiPath gave it.</summary>
     public static string? AuthorsName(this XElement sequence) => UnnamedSequences.Contains(sequence.NameOf()) ? null : sequence.NameOf();
 
+    public static string? Id(this XElement element) => (string?)element.Attribute(IdRef) ?? (string?)element.Element(IdRef);
+
+    public static bool IsMadeUp(this XElement element) => element.NameOf().EndsWith(MadeUp, StringComparison.Ordinal);
+
+    /// <summary>How many loops and Retry Scopes run it again, the author's and Reparo's.</summary>
+    public static int LoopsAround(this XElement element) =>
+        element.Ancestors().Count(around => !around.IsProperty() && (around.Role() == UiPathActivityRole.Loop || around.TypeName() is "RetryScope" or "ReparoWhile"));
+
     public static XElement? Property(this XElement owner, string name) => owner.Element(owner.Name + $".{name}");
 
     public static bool IsProperty(this XElement element) => element.Name.LocalName.Contains('.');
@@ -151,7 +159,7 @@ internal static class WrittenXaml
         element.Elements().Where(child => !IsValue(child)).SelectMany(child => IsActivity(child) ? new[] { child } : StepsIn(child));
 
     private static bool IsActivity(XElement element) =>
-        !element.IsProperty() && element.TypeName() != "Catch" && (element.Attribute(IdRef) is not null || element.Element(IdRef) is not null);
+        !element.IsProperty() && element.TypeName() != "Catch" && element.Id() is not null;
 
     private static bool IsValue(XElement element) =>
         element.Name == InArgument || element.Name == OutArgument || element.Name == ActivityFunc || element.Name.Namespace == CSharp || new[] { Variables, "Condition", "Expression" }.Contains(element.Name.LocalName.Split('.').ElementAtOrDefault(1));

@@ -46,8 +46,19 @@ async def test_a_retrofitted_process_recovers_from_a_classic_click_that_fails_in
         "budget": 700,
         "request": "105",
         "request_list": ["104", "105", "106"],
-        "text": "700",
+        "text": None,
     }
+    assert [logged["event_name"] for logged in payload["ui_log"]] == [
+        "Open the requests",
+        "Set request_list (retrofit)",
+        "Click 'Open request' #0",
+        "Read the amount #0",
+        "Read the remaining budget #0",
+        "Approve the request #0",
+        "Click 'Open request' #1",
+        "Read the amount #1",
+        "Read the remaining budget #1",
+    ]
     assert [report.body for report in reparo.reports] == [{"success": True}]
 
 

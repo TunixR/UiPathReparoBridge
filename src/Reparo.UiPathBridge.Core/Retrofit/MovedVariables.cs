@@ -7,23 +7,27 @@ namespace Reparo.UiPathBridge.Core;
 internal sealed record LoopVariables(string Over, string Item);
 
 /// <summary>
-/// Moves the author's variables onto Reparo Process. Assigns in the author's own Sequences keep what UiPath did as a
-/// scope started: they set each variable again there.
+/// Moves the author's variables onto Reparo Process, but for those the plan keeps in the one Task that uses them.
+/// Assigns in the author's own Sequences keep what UiPath did as a scope started: they set each moved variable again there.
 /// </summary>
 internal sealed class MovedVariables
 {
     private readonly Expressions expressions;
     private readonly IdRefs ids;
     private readonly RetrofitReport report;
+    private readonly VariableUses uses;
+    private readonly VariablePlan plan;
     private readonly HashSet<string> written;
     private readonly Dictionary<string, string> types = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> arguments;
+    private readonly IReadOnlySet<string> arguments;
     private readonly List<XElement> moved = new();
+    private readonly List<DeclaredVariable> declared = new();
+    private readonly List<(XElement Variable, string UsedIn)> kept = new();
 
-    public MovedVariables(XElement root, Expressions expressions, IdRefs ids, RetrofitReport report)
+    public MovedVariables(XElement root, Expressions expressions, IdRefs ids, RetrofitReport report, VariableUses uses, VariablePlan plan)
     {
-        (this.expressions, this.ids, this.report) = (expressions, ids, report);
-        arguments = new(ArgumentsOf(root).Select(argument => argument.Name), StringComparer.OrdinalIgnoreCase);
+        (this.expressions, this.ids, this.report, this.uses, this.plan) = (expressions, ids, report, uses, plan);
+        arguments = ArgumentNamesOf(root);
         written = new(
             root.Descendants().Where(element => element.Name == Variable || element.Name == DelegateInArgument).Select(variable => (string?)variable.Attribute("Name")).OfType<string>().Concat(arguments),
             StringComparer.OrdinalIgnoreCase);
@@ -31,16 +35,20 @@ internal sealed class MovedVariables
 
     public IReadOnlyList<XElement> Moved => moved;
 
+    public IReadOnlyList<DeclaredVariable> Declared => declared;
+
     public static IEnumerable<(string Name, string Type)> ArgumentsOf(XElement root) =>
         root.Elements(Xaml + "Members").Elements(Xaml + "Property").Select(argument => ((string?)argument.Attribute("Name") ?? "", (string?)argument.Attribute("Type") ?? ""));
+
+    public static IReadOnlySet<string> ArgumentNamesOf(XElement root) => ArgumentsOf(root).Select(argument => argument.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     public void MoveFrom(XElement body)
     {
         var inScope = ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
         // A Sequence at the root starts once, with Reparo Process, so its variables keep their Defaults.
-        if (body.Shape() == RetrofitShape.Sequence && body.Property(Variables) is { } atTheRoot)
+        if (!plan.KeepsAllApart && body.Shape() == RetrofitShape.Sequence && body.Property(Variables) is { } atTheRoot)
         {
-            foreach (var variable in atTheRoot.Elements().ToList())
+            foreach (var variable in LeavingTheirScope(body, atTheRoot))
             {
                 inScope = inScope.Add(Declare(variable, body, inScope).Name);
                 variable.Remove();
@@ -50,10 +58,51 @@ internal sealed class MovedVariables
             atTheRoot.Remove();
         }
 
-        Move(body, inScope, inLoop: false);
+        Move(body, inScope);
     }
 
-    private void Move(XElement activity, ImmutableHashSet<string> inScope, bool inLoop)
+    public void DeclareInTasks(XElement process)
+    {
+        foreach (var (variable, usedIn) in kept)
+        {
+            var body = process.Descendants().First(element => element.Id() == usedIn).Ancestors(Blocks + "ReparoTask").Single().Property("Body")!;
+            var sequence = body.Elements().Single();
+            if (!sequence.IsSequence())
+            {
+                sequence = ids.New(Sequence, null);
+                sequence.Add(body.Elements());
+                body.ReplaceNodes(sequence);
+            }
+
+            if (sequence.Property(Variables) is not { } variables)
+            {
+                variables = new XElement(sequence.Name + $".{Variables}");
+                sequence.AddFirst(variables);
+            }
+
+            variables.Add(variable);
+        }
+    }
+
+    private IReadOnlyList<XElement> LeavingTheirScope(XElement scope, XElement variables)
+    {
+        var leaving = new List<XElement>();
+        foreach (var variable in variables.Elements())
+        {
+            if (plan.InTasks.FirstOrDefault(planned => planned.Name == (string)variable.Attribute("Name")! && planned.Scope == scope.Id()) is { } planned)
+            {
+                kept.Add((variable, planned.UsedIn));
+            }
+            else
+            {
+                leaving.Add(variable);
+            }
+        }
+
+        return leaving;
+    }
+
+    private void Move(XElement activity, ImmutableHashSet<string> inScope)
     {
         var shape = activity.Shape();
         if (shape is not (RetrofitShape.Sequence or RetrofitShape.If or RetrofitShape.Switch or RetrofitShape.ForEach or RetrofitShape.While or RetrofitShape.Scope))
@@ -61,35 +110,44 @@ internal sealed class MovedVariables
             return;
         }
 
-        inScope = MoveOwn(activity, shape, inScope, inLoop);
+        inScope = MoveOwn(activity, shape, inScope);
         if (shape == RetrofitShape.ForEach)
         {
             inScope = MoveItem(activity, inScope);
-            CountPasses(activity);
         }
 
         foreach (var step in activity.StepsForBlocks().ToList())
         {
-            Move(step, inScope, inLoop || shape is RetrofitShape.ForEach or RetrofitShape.While || activity.TypeName() == "RetryScope");
+            Move(step, inScope);
+        }
+
+        if (shape == RetrofitShape.ForEach)
+        {
+            // Last, so that the count comes before the first values the variables in the loop get, which may use it.
+            CountPasses(activity);
         }
     }
 
-    private ImmutableHashSet<string> MoveOwn(XElement scope, RetrofitShape shape, ImmutableHashSet<string> inScope, bool inLoop)
+    private ImmutableHashSet<string> MoveOwn(XElement scope, RetrofitShape shape, ImmutableHashSet<string> inScope)
     {
-        if (scope.Property(Variables) is not { } declared)
+        if (scope.Property(Variables) is not { } own)
         {
             return inScope;
         }
 
         var assigns = new List<XElement>();
-        foreach (var variable in declared.Elements().ToList())
+        var loops = scope.LoopsAround();
+        foreach (var variable in LeavingTheirScope(scope, own))
         {
+            var writtenAs = (string)variable.Attribute("Name")!;
             var (name, type, isShared) = Declare(variable, scope, inScope);
             inScope = inScope.Add(name);
             var first = FirstValue(variable, type);
-            if (first is not null || inLoop || isShared)
+            if (first is not null || loops > 0 || isShared || plan.KeepsAllApart)
             {
-                assigns.Add(Assign(name, type, first ?? expressions.In(type, expressions.Unset)));
+                var assign = Assign(name, type, first ?? expressions.In(type, expressions.Unset));
+                assigns.Add(assign);
+                declared.Add(new(writtenAs, name, new(scope.Id(), assign.Id()!, IsComputed(first), loops)));
                 report.Add(RetrofitNote.SetAtTheStart, name, scope.NameOf());
             }
 
@@ -101,7 +159,7 @@ internal sealed class MovedVariables
             }
         }
 
-        declared.Remove();
+        own.Remove();
         if (shape == RetrofitShape.Sequence)
         {
             AddAtTheStart(scope, assigns);
@@ -144,7 +202,9 @@ internal sealed class MovedVariables
         var itemType = (string?)item.Attribute(TypeArguments) ?? (string?)loop.Attribute(TypeArguments) ?? "x:Object";
         var items = loop.TextOf(isOverRows ? "DataTable" : "Values") ?? expressions.Unset;
 
-        var (itemName, _, isShared) = Declare(new XElement(Variable, new XAttribute(TypeArguments, itemType), new XAttribute("Name", (string?)item.Attribute("Name") ?? "item")), body ?? loop, inScope, loop.NameOf());
+        var writtenAs = (string?)item.Attribute("Name") ?? "item";
+        var (itemName, _, isShared) = Declare(NewVariable(writtenAs, itemType), body ?? loop, inScope, loop.NameOf());
+        declared.Add(new(writtenAs, itemName, Start: null));
         if (!isShared)
         {
             moved.Add(NewVariable(itemName, itemType));
@@ -158,7 +218,7 @@ internal sealed class MovedVariables
         }
 
         var listType = expressions.TypeIn("System.Collections.Generic", "scg", $"List({itemType})");
-        var (listName, isUsedAgain) = FreeName($"{itemName}_list", listType, inScope);
+        var (listName, isUsedAgain) = FreeName($"{itemName}_list", listType, inScope, isAuthors: false);
         if (!isUsedAgain)
         {
             moved.Add(NewVariable(listName, listType));
@@ -180,11 +240,11 @@ internal sealed class MovedVariables
     {
         var name = (string)variable.Attribute("Name")!;
         var type = (string)variable.Attribute(TypeArguments)!;
-        var (free, isShared) = FreeName(name, type, inScope);
+        var (free, isShared) = FreeName(name, type, inScope, isAuthors: true);
         if (free != name)
         {
             variable.SetAttributeValue("Name", free);
-            RenameIn(scope, expressions.Name(name), name, free);
+            uses.Rename(scope, name, free);
             report.Add(RetrofitNote.Renamed, name, free, of ?? scope.NameOf());
         }
         else if (isShared)
@@ -195,19 +255,19 @@ internal sealed class MovedVariables
         return (free, type, isShared);
     }
 
-    private (string Name, bool IsShared) FreeName(string name, string type, ImmutableHashSet<string> inScope)
+    private (string Name, bool IsShared) FreeName(string name, string type, ImmutableHashSet<string> inScope, bool isAuthors)
     {
         foreach (var candidate in Enumerable.Range(2, int.MaxValue - 2).Select(number => $"{name}_{number}").Prepend(name))
         {
             if (types.TryGetValue(candidate, out var taken))
             {
                 // Only the same spelling will do: Reparo For Each looks its Variables up by it.
-                if (taken == type && !inScope.Contains(candidate) && types.Keys.Contains(candidate, StringComparer.Ordinal))
+                if (!plan.KeepsAllApart && taken == type && !inScope.Contains(candidate) && types.Keys.Contains(candidate, StringComparer.Ordinal))
                 {
                     return (candidate, true);
                 }
             }
-            else if (!arguments.Contains(candidate) && (candidate == name || !written.Contains(candidate)))
+            else if (!arguments.Contains(candidate) && ((isAuthors && candidate == name) || !written.Contains(candidate)))
             {
                 types.Add(candidate, type);
                 return (candidate, false);
@@ -215,31 +275,6 @@ internal sealed class MovedVariables
         }
 
         throw new InvalidOperationException($"No free name for Variable '{name}'.");
-    }
-
-    private static void RenameIn(XElement scope, VariableName use, string name, string to)
-    {
-        foreach (var attribute in scope.Attributes().Where(attribute => attribute.Name.NamespaceName.Length == 0 && attribute.Name != DisplayName))
-        {
-            attribute.Value = attribute.Name == "ExpressionText" || Expressions.IsBracketed(attribute.Value) ? use.Renamed(attribute.Value, to) : InSelector(attribute.Value);
-        }
-
-        foreach (var text in scope.Nodes().OfType<XText>())
-        {
-            text.Value = scope.Name.Namespace == CSharp || Expressions.IsBracketed(text.Value.Trim()) ? use.Renamed(text.Value, to) : InSelector(text.Value);
-        }
-
-        foreach (var child in scope.Elements().Where(child => !Redeclares(child)))
-        {
-            RenameIn(child, use, name, to);
-        }
-
-        // A selector takes a variable as {{name}}, with no expression around it.
-        string InSelector(string written) => written.Replace("{{" + name + "}}", "{{" + to + "}}", StringComparison.OrdinalIgnoreCase);
-
-        bool Redeclares(XElement child) =>
-            (child.Property(Variables)?.Elements() ?? child.Elements().Where(property => property.Name.LocalName.EndsWith(".Argument", StringComparison.Ordinal)).Elements())
-            .Any(declared => string.Equals((string?)declared.Attribute("Name"), name, StringComparison.OrdinalIgnoreCase));
     }
 
     private static XElement? FirstValue(XElement variable, string type)
@@ -262,6 +297,9 @@ internal sealed class MovedVariables
         argument.Add(expression);
         return argument;
     }
+
+    private static bool IsComputed(XElement? firstValue) =>
+        firstValue is not null && (firstValue.Elements().SingleOrDefault() is { } expression ? expression.TypeName() != "Literal" : Expressions.IsBracketed(firstValue.Value));
 
     private XElement Assign(string variable, string type, XElement value)
     {
