@@ -131,7 +131,7 @@ public class RetrofitTests
             "Process 'Main' [Activity 'Main: steps (retrofit)' [Task 'Approve' [NClick]], Parallel [LogMessage, LogMessage]]"
         },
         {
-            Sequence(@$"<ui:CommentOut {Id("CommentOut")}><ui:CommentOut.Body>{Sequence(Click("Old"))}</ui:CommentOut.Body></ui:CommentOut>", Click("Approve"), Sequence()),
+            Sequence(TurnedOff(Sequence(Click("Old"))), Click("Approve"), Sequence()),
             "Process 'Main' [CommentOut [Sequence [NClick]], Activity 'Main: steps (retrofit)' [Task 'Approve' [NClick], Sequence]]"
         },
     };
@@ -139,6 +139,43 @@ public class RetrofitTests
     [Theory]
     [MemberData(nameof(Wrapped))]
     public void TheAuthorsActivitiesGoInBlocks(string body, string outline) => Assert.Equal(outline, OutlineOf(BodyOf(Retrofitted(body))));
+
+    public static TheoryData<string, string> AfterARead => new()
+    {
+        { Read("Amount", "text") + Assign("amount", "CInt(text)"), "Task 'Amount' [Sequence [NGetText, Assign]]" },
+        { Read("Amount", "text") + Assign("amount", "CInt(text)") + Click("Approve"), "Task 'Amount' [Sequence [NGetText, Assign]], Task 'Approve' [NClick]" },
+        { Read("Amount", "text") + AssignAll(("seen", "True"), ("amount", "CInt(text)")), "Task 'Amount' [Sequence [NGetText, MultipleAssign [List [AssignOperation [OutArgument, InArgument], AssignOperation [OutArgument, InArgument]]]]]" },
+        { Read("Amount", "text") + Assign("shown", "$&quot;{seen}: &quot; &amp; text &amp; &quot; euros&quot;"), "Task 'Amount' [Sequence [NGetText, Assign]]" },
+        { "<uix:NFindElements DisplayName='Rows' Children='[rows]' " + Id("NFindElements") + "><uix:NFindElements.Target><uix:TargetAnchorable /></uix:NFindElements.Target></uix:NFindElements>" + Assign("count", "rows.Count"), "Task 'Rows' [Sequence [NFindElements, Assign]]" },
+        { Retry(Read("Amount", "text")) + Assign("amount", "CInt(text)"), "Task 'Amount' [Sequence [RetryScope [NGetText], Assign]]" },
+        { ReadClassic("Amount", "text") + Assign("amount", "CInt(text)"), "Task 'Amount' [Sequence [GetFullText, Assign]]" },
+        { Read("Amount", "text") + Assign("amount", "0"), "Task 'Amount' [NGetText], Task 'Set amount' [Assign]" },
+        { Read("Amount", "text") + Assign("text", "&quot;text&quot;"), "Task 'Amount' [NGetText], Task 'Set text' [Assign]" },
+        { Read("Amount", "text") + Log("Read") + Assign("amount", "CInt(text)"), "Task 'Amount' [NGetText], Task 'Read to Set amount (retrofit)' [Sequence [LogMessage, Assign]]" },
+        { Read("Amount", "text") + Assign("amount", "CInt(text)") + Assign("half", "CInt(text) / 2"), "Task 'Amount' [Sequence [NGetText, Assign]], Task 'Set half' [Assign]" },
+        { Read("Amount", "text") + Assign("RemainingBudget", "CInt(text)"), "Task 'Amount' [NGetText], Task 'Set RemainingBudget' [Assign]" },
+        { Read("Amount", "text") + Assign("row(&quot;amount&quot;)", "CInt(text)"), "Task 'Amount' [NGetText], Task 'Set row(\"amount\")' [Assign]" },
+        { Read("Amount", "text") + AssignAll(("amount", "CInt(text)"), ("RemainingBudget", "CInt(text)")), "Task 'Amount' [NGetText], Task 'Multiple Assign' [MultipleAssign [List [AssignOperation [OutArgument, InArgument], AssignOperation [OutArgument, InArgument]]]]" },
+        { Write("[text]") + Assign("amount", "CInt(text)"), "Task 'NTypeInto' [NTypeInto], Task 'Set amount' [Assign]" },
+        { Try(Read("Amount", "text"), Click("Menu")) + Assign("amount", "CInt(text)"), "Task 'Amount' [TryCatch [NGetText, NClick]], Task 'Set amount' [Assign]" },
+    };
+
+    [Theory]
+    [MemberData(nameof(AfterARead))]
+    public void OnlyAnAssignThatSavesTheReadInAVariableStaysWithIt(string steps, string tasks)
+    {
+        const string Members = "<x:Members><x:Property Name='RemainingBudget' Type='OutArgument(x:Int32)' /></x:Members>";
+
+        Assert.Equal($"Process 'Main' [Activity 'Main: steps (retrofit)' [{tasks}]]", OutlineOf(BodyOf(Retrofitted(Members + Sequence(steps)))));
+    }
+
+    [Fact]
+    public void TheListOfALoopIsNotSetInTheReadItComesFrom()
+    {
+        var retrofitted = Retrofitted(Sequence(Read("Lines", "text"), ForEach("x:String", "line", "[text.Split(\",\"c)]", Click("Open"))));
+
+        Assert.StartsWith("Process 'Main' [Activity 'Main: steps (retrofit)' [Task 'Lines' [NGetText], Task 'Set line_list (retrofit)' [Assign]]", OutlineOf(BodyOf(retrofitted)), StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("<Flowchart DisplayName='Approve' />", "RP-RET-005")]
@@ -173,7 +210,7 @@ public class RetrofitTests
         { "RP-RET-026", "'Each row'", Sequence($"<ui:ForEachRow DisplayName='Each row' DataTable='[table]' {Id("ForEachRow")}><ui:ForEachRow.Body><ActivityAction x:TypeArguments='sd:DataRow'>{Click("Open")}</ActivityAction></ui:ForEachRow.Body></ui:ForEachRow>") },
         { "RP-RET-025", "'Each line' in 'index'", Sequence(ForEach("x:String", "line", "[lines]", Click("Open")).Replace("<ui:ForEach ", "<ui:ForEach DisplayName='Each line' CurrentIndex='[index]' ", StringComparison.Ordinal)) },
         { "RP-RET-013", "[path]", Sequence(Click("Approve"), Invoke("[path]")) },
-        { "RP-RET-014", "'Type it'", Sequence("<Sequence.Variables><Variable x:TypeArguments='ss:SecureString' Name='pin' /></Sequence.Variables>", Click("Open"), $"<uix:NTypeInto DisplayName='Type it' SecureText='[pin]' {Id("NTypeInto")}><uix:NTypeInto.Target><uix:TargetAnchorable /></uix:NTypeInto.Target></uix:NTypeInto>") },
+        { "RP-RET-014", "'Type it'", Sequence("<Sequence.Variables><Variable x:TypeArguments='ss:SecureString' Name='pin' /></Sequence.Variables>", Click("Open"), $"<uix:NTypeInto DisplayName='Type it' SecureText='[pin]' {Id("NTypeInto")}><uix:NTypeInto.Target><uix:TargetAnchorable /></uix:NTypeInto.Target></uix:NTypeInto>", Write("[pin.Length]")) },
         { "RP-RET-015", "Approve", Sequence(Click("Approve").Replace("<uix:NClick ", "<uix:NClick ContinueOnError='True' ", StringComparison.Ordinal)) },
         { "RP-RET-016", "1 made-up names", Sequence(Click("Approve")) },
         { "RP-RET-018", "'Read the password'", Sequence(Click("Read the password")) },
@@ -235,6 +272,59 @@ public class RetrofitTests
             OutlineOf(BodyOf(retrofitted)));
     }
 
+    public static TheoryData<string, string, string[]> UsedInOneTask => new()
+    {
+        { "in a loop", While(Named("Read it", Declares("x:String", "text"), Read("Amount", "text"), Assign("amount", "CInt(text)"))), new[] { "Read it: text" } },
+        { "with a scope that goes on after it", While(Sequence(Declares("x:String", "text"), Read("Amount", "text"), Assign("amount", "CInt(text)"), Click("Approve"))), new[] { "Amount: text" } },
+        { "with a plain default", Sequence(Declares("x:String", "text", "none"), Click("Open"), Read("Amount", "text")), new[] { "Amount: text = none" } },
+        { "with a computed default, set as the Task starts", Named("Read it", Declares("x:String", "text", "[Now.ToString]"), Read("Amount", "text"), Click("Approve")), new[] { "Amount: text = [Now.ToString]" } },
+        { "with others of its name in Tasks of their own", Named("Read it", Declares("x:String", "text"), Read("Amount", "text")) + Named("Read the date", Declares("x:DateTime", "text"), Read("Date", "text")), new[] { "Read it: text", "Read the date: text" } },
+        { "in a selector", Sequence(Declares("x:Int32", "row"), Assign("row", "1"), Write("<wnd title='{{row}}' />")), new[] { "NTypeInto: row" } },
+        { "in a branch", Sequence(Declares("x:String", "text"), $"<If Condition='[over]' {Id("If")}><If.Then>{Read("Amount", "text")}</If.Then></If>"), new[] { "Amount: text" } },
+        { "inside a Retry Scope the Task holds", Sequence(Declares("x:String", "text"), Retry(Read("Amount", "text")), Assign("amount", "CInt(text)")), new[] { "Amount: text" } },
+        { "next to a Try Catch that declares its name again", Named("Read it", Declares("x:String", "text"), Read("Amount", "text")) + Try(Sequence(Declares("x:String", "text"), Read("Date", "text")), Log("Failed")), new[] { "Read it: text", "Date: text" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(UsedInOneTask))]
+    public void AVariableThatOnlyOneTaskUsesStaysInIt(string where, string body, string[] inTasks)
+    {
+        var (workflow, report) = Of(Sequence(body));
+
+        Assert.True(inTasks.SequenceEqual(VariablesInTasks(workflow!)), $"{where}: {string.Join("; ", VariablesInTasks(workflow!))}");
+        Assert.Empty(VariablesOf(workflow!));
+        Assert.DoesNotContain(AssignsOf(workflow!), assign => assign.EndsWith("[Nothing]", StringComparison.Ordinal));
+        Assert.DoesNotContain(report, line => line.Code is "RP-RET-022" or "RP-RET-023");
+    }
+
+    public static TheoryData<string, string, string[]> UsedInMore => new()
+    {
+        { "in two Tasks", Sequence(Declares("x:String", "text"), Read("Amount", "text"), Write("[text]")), new[] { "text" } },
+        { "in a condition", Sequence(Declares("x:String", "text"), Read("Amount", "text"), $"<If Condition='[text = &quot;0&quot;]' {Id("If")}><If.Then>{Click("Reject")}</If.Then></If>"), new[] { "text" } },
+        { "in an invoke", Sequence(Declares("x:String", "path"), Invoke("[path]"), Click("Approve")), new[] { "path" } },
+        { "from pass to pass", Sequence(Declares("x:Int32", "row", "0"), While(Sequence(Assign("row", "row + 1"), Write("<wnd title='{{row}}' />")))), new[] { "row" } },
+        { "from pass to pass of its own loop", $"<While Condition='[more]' {Id("While")}><While.Variables><Variable x:TypeArguments='x:Int32' Name='row' Default='0' /></While.Variables>{Sequence(Assign("row", "row + 1"), Write("[row]"))}</While>", new[] { "row" } },
+        { "from try to try", Sequence(Declares("x:Int32", "tries", "0"), Retry(Sequence(Click("Open"), Assign("tries", "tries + 1"), Click("Save")))), new[] { "tries" } },
+        { "with a default computed before the Task", Sequence(Declares("x:DateTime", "started", "[Now]"), Click("Open"), Write("[started]")), new[] { "started" } },
+        { "with a default computed after the Task starts", Assign("total", "total + 1") + Sequence(Declares("x:Int32", "shown", "[total]"), Write("[shown]")), new[] { "shown" } },
+        { "with a default from a variable set in the Task", Sequence(Declares("x:Int32", "total", "5"), Sequence(Declares("x:Int32", "shown", "[total]"), Write("[shown]"))), new[] { "total", "shown" } },
+        { "in a Task that uses another of its name", Sequence(Declares("x:String", "text"), Assign("text", "1")) + Sequence(Declares("x:String", "text"), Read("Amount", "text")), new[] { "text" } },
+        { "in a step that is turned off", Sequence(Declares("x:String", "text"), TurnedOff(Write("[text]")), Read("Amount", "text")), new[] { "text" } },
+        { "after an interpolated text", Sequence(Declares("x:String", "text"), Read("Amount", "text"), Click("Open"), Write("[$\"Request {request}: \" &amp; text &amp; \" euros\"]")), new[] { "text" } },
+        { "in an activity without an id", Sequence(Declares("x:String", "text"), "<ui:Comment Text='[text]' />", Click("Approve")), new[] { "text" } },
+        { "in a Task that sets another of its name", Sequence(Declares("x:String", "text", "none"), Sequence(Declares("x:String", "text"), Read("Amount", "text")), Write("[text]"), Write("[text]")), new[] { "text", "text_2" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(UsedInMore))]
+    public void AVariableThatHasToOutliveATaskMovesOntoTheProcess(string where, string body, string[] onTheProcess)
+    {
+        var retrofitted = Retrofitted(Sequence(Click("Start"), body));
+
+        Assert.True(onTheProcess.SequenceEqual(VariablesOf(retrofitted).Select(variable => variable.Split(':')[0])), $"{where}: {string.Join("; ", VariablesOf(retrofitted))}");
+        Assert.Empty(VariablesInTasks(retrofitted));
+    }
+
     [Fact]
     public void AVariableInALoopIsResetAtEachPass()
     {
@@ -270,6 +360,29 @@ public class RetrofitTests
     }
 
     [Fact]
+    public void APassIsCountedBeforeTheVariablesThatUseIt()
+    {
+        var retrofitted = Retrofitted(Sequence(Declares("scg:List(x:String)", "lines"), ForEach("x:String", "line", "[lines]", Sequence(Declares("x:String", "label", "[lines(index)]"), Write("[label]"))).Replace("<ui:ForEach ", "<ui:ForEach CurrentIndex='[index]' ", StringComparison.Ordinal)));
+
+        Assert.Equal(new[] { "[index] = [-1]", "[index] = [index + 1]", "[label] = [lines(index)]" }, AssignsOf(retrofitted));
+    }
+
+    [Fact]
+    public void ACSharpVariableThatOnlyOneTaskUsesStaysInIt()
+    {
+        static string Side(string type, string side, string expression) =>
+            $"<Assign.{side}><{type}Argument x:TypeArguments='x:Object'><mca:CSharp{(type == "Out" ? "Reference" : "Value")} x:TypeArguments='x:Object'>{expression}</mca:CSharp{(type == "Out" ? "Reference" : "Value")}></{type}Argument></Assign.{side}>";
+
+        var read = $"<uix:NGetText DisplayName='Amount' {Id("NGetText")}><uix:NGetText.Target><uix:TargetAnchorable /></uix:NGetText.Target><uix:NGetText.TextString><OutArgument x:TypeArguments='x:String'><mca:CSharpReference x:TypeArguments='x:String'>text</mca:CSharpReference></OutArgument></uix:NGetText.TextString></uix:NGetText>";
+        var save = $"<Assign DisplayName='Keep it' {Id("Assign")}>{Side("Out", "To", "amount")}{Side("In", "Value", "int.Parse(text)")}</Assign>";
+
+        var retrofitted = Retrofitted(Sequence(Declares("x:String", "text"), read, save));
+
+        Assert.Equal("Amount: text", Assert.Single(VariablesInTasks(retrofitted)));
+        Assert.Single(retrofitted.Descendants(Blocks + "ReparoTask"));
+    }
+
+    [Fact]
     public void ALoopsOwnVariableIsSetOnceBeforeIt()
     {
         var retrofitted = Retrofitted(Sequence($"<While DisplayName='Each page' Condition='[page &lt; 5]' {Id("While")}><While.Variables><Variable x:TypeArguments='x:Int32' Name='page' Default='1' /></While.Variables>{Click("Next")}</While>"));
@@ -284,38 +397,38 @@ public class RetrofitTests
     {
         const string Text = "<Sequence.Variables><Variable x:TypeArguments='x:String' Name='text' /></Sequence.Variables>";
 
-        var retrofitted = Retrofitted(Sequence(Named("Read", Text, Write("[text]")), Named("Check", Text, Write("[text]"))));
+        var retrofitted = Retrofitted(Sequence(Named("Read", Text, Write("[text]"), Write("[text]")), Named("Check", Text, Write("[text]"), Write("[text]"))));
 
         Assert.Equal("text: x:String", Assert.Single(VariablesOf(retrofitted)));
         Assert.Equal("[text] = [Nothing]", Assert.Single(AssignsOf(retrofitted)));
-        Assert.Equal(new[] { "[text]", "[text]" }, Written(retrofitted));
+        Assert.All(Written(retrofitted), written => Assert.Equal("[text]", written));
     }
 
     public static TheoryData<string, string, string[], string[]> Clashes => new()
     {
         {
             "another type",
-            Sequence(Named("Read", Declares("x:String", "raw"), Write("[raw]")), Named("Count", Declares("x:Int32", "raw"), Write("[Raw + rawest + row.raw + \"raw\"]"))),
+            Sequence(Named("Read", Declares("x:String", "raw"), Write("[raw]"), Write("[raw]")), Named("Count", Declares("x:Int32", "raw"), Write("[Raw + rawest + row.raw + \"raw\"]"), Write("[raw]"))),
             new[] { "raw: x:String", "raw_2: x:Int32" },
-            new[] { "[raw]", "[raw_2 + rawest + row.raw + \"raw\"]" }
+            new[] { "[raw]", "[raw]", "[raw_2 + rawest + row.raw + \"raw\"]", "[raw_2]" }
         },
         {
             "a scope around it",
-            Sequence(Declares("x:String", "raw"), Write("[raw]"), Named("Count", Declares("x:String", "raw"), Write("[raw]"))),
+            Sequence(Declares("x:String", "raw"), Write("[raw]"), Named("Count", Declares("x:String", "raw"), Write("[raw]"), Write("[raw]")), Write("[raw]")),
             new[] { "raw: x:String", "raw_2: x:String" },
-            new[] { "[raw]", "[raw_2]" }
+            new[] { "[raw]", "[raw_2]", "[raw_2]", "[raw]" }
         },
         {
             "a new name that is taken",
-            Sequence(Declares("x:String", "raw"), Declares("x:String", "raw_2"), Named("Count", Declares("x:String", "raw"), Write("[raw + raw_2]"))),
+            Sequence(Declares("x:String", "raw"), Declares("x:String", "raw_2"), Named("Count", Declares("x:String", "raw"), Write("[raw + raw_2]"), Write("[raw]")), Write("[raw + raw_2]"), Write("[raw]")),
             new[] { "raw: x:String", "raw_2: x:String", "raw_3: x:String" },
-            new[] { "[raw_3 + raw_2]" }
+            new[] { "[raw_3 + raw_2]", "[raw_3]", "[raw + raw_2]", "[raw]" }
         },
         {
             "a scope in it that hides it",
-            Sequence(Declares("x:String", "raw"), Named("Count", Declares("x:Int32", "raw"), Write("<wnd title='{{raw}}' />"), Try(Sequence(Declares("x:Int32", "raw"), Write("[raw]")), Log("Failed")))),
+            Sequence(Declares("x:String", "raw"), Named("Count", Declares("x:Int32", "raw"), Write("<wnd title='{{raw}}' />"), Write("[raw]"), Try(Sequence(Declares("x:Int32", "raw"), Write("[raw]")), Log("Failed"))), Write("[raw]"), Write("[raw]")),
             new[] { "raw: x:String", "raw_2: x:Int32" },
-            new[] { "<wnd title='{{raw_2}}' />", "[raw]" }
+            new[] { "<wnd title='{{raw_2}}' />", "[raw_2]", "[raw]", "[raw]", "[raw]" }
         },
     };
 
@@ -348,6 +461,16 @@ public class RetrofitTests
         Assert.Equal(new[] { "requests: scg:List(x:String)", "request: x:String" }, VariablesOf(retrofitted));
         Assert.Equal(("[requests]", "[request]"), OverAndItemOf(retrofitted));
         Assert.Empty(AssignsOf(retrofitted));
+    }
+
+    [Fact]
+    public void TheListOfALoopLeavesTheNameOfAVariableThatStaysInItsTask()
+    {
+        var retrofitted = Retrofitted(Sequence(
+            Declares("x:String", "line_list"), Click("Open"), Assign("line_list", "text"), ForEach("x:String", "line", "[text.Split(\",\"c)]", Write("[line]"))));
+
+        Assert.Equal(new[] { "line: x:String", "line_list_2: scg:List(x:String)" }, VariablesOf(retrofitted));
+        Assert.Equal("[line_list_2]", OverAndItemOf(retrofitted).Item1);
     }
 
     public static TheoryData<string, string, string> Lists => new()
@@ -432,13 +555,30 @@ public class RetrofitTests
 
     private static string Named(string name, params string[] content) => $"<Sequence DisplayName='{name}' {Id("Sequence")}>{string.Concat(content)}</Sequence>";
 
-    private static string Declares(string type, string name) => $"<Sequence.Variables><Variable x:TypeArguments='{type}' Name='{name}' /></Sequence.Variables>";
+    private static string Declares(string type, string name, string? first = null) =>
+        $"<Sequence.Variables><Variable x:TypeArguments='{type}' Name='{name}'{(first is null ? "" : $" Default='{first}'")} /></Sequence.Variables>";
+
+    private static string While(string body) => $"<While Condition='[more]' {Id("While")}>{body}</While>";
 
     private static string Click(string name) => $"<uix:NClick DisplayName='{name}' {Id("NClick")}><uix:NClick.Target><uix:TargetAnchorable /></uix:NClick.Target></uix:NClick>";
 
     private static string Write(string text) => $"<uix:NTypeInto Text='{text.Replace("<", "&lt;", StringComparison.Ordinal).Replace("'", "&apos;", StringComparison.Ordinal)}' {Id("NTypeInto")}><uix:NTypeInto.Target><uix:TargetAnchorable /></uix:NTypeInto.Target></uix:NTypeInto>";
 
+    private static string Read(string name, string into) => $"<uix:NGetText DisplayName='{name}' TextString='[{into}]' {Id("NGetText")}><uix:NGetText.Target><uix:TargetAnchorable /></uix:NGetText.Target></uix:NGetText>";
+
+    private static string ReadClassic(string name, string into) => $"<ui:GetFullText DisplayName='{name}' Text='[{into}]' {Id("GetFullText")}><ui:GetFullText.Target><ui:Target /></ui:GetFullText.Target></ui:GetFullText>";
+
+    private static string Assign(string to, string value) => $"<Assign DisplayName='Set {to}' {Id("Assign")}>{Sides("Assign", to, value)}</Assign>";
+
+    private static string AssignAll(params (string To, string Value)[] assigns) =>
+        $"<ui:MultipleAssign DisplayName='Multiple Assign' {Id("MultipleAssign")}><ui:MultipleAssign.AssignOperations><scg:List x:TypeArguments='ui:AssignOperation'>{string.Concat(assigns.Select(assign => $"<ui:AssignOperation {Id("AssignOperation")}>{Sides("ui:AssignOperation", assign.To, assign.Value)}</ui:AssignOperation>"))}</scg:List></ui:MultipleAssign.AssignOperations></ui:MultipleAssign>";
+
+    private static string Sides(string type, string to, string value) =>
+        $"<{type}.To><OutArgument x:TypeArguments='x:Object'>[{to}]</OutArgument></{type}.To><{type}.Value><InArgument x:TypeArguments='x:Object'>[{value}]</InArgument></{type}.Value>";
+
     private static string Log(string name) => $"<ui:LogMessage DisplayName='{name}' {Id("LogMessage")} />";
+
+    private static string TurnedOff(string body) => $"<ui:CommentOut {Id("CommentOut")}><ui:CommentOut.Body>{body}</ui:CommentOut.Body></ui:CommentOut>";
 
     private static string Jump(string type) => $"<ui:{type} {Id(type)} />";
 
@@ -474,7 +614,13 @@ public class RetrofitTests
 
     private static IEnumerable<string> VariablesOf(XElement workflow) =>
         workflow.Descendants(Blocks + "ReparoProcess.Variables").Elements()
-            .Select(variable => $"{(string?)variable.Attribute("Name")}: {(string?)variable.Attribute(Xaml + "TypeArguments")}" + (variable.Attribute("Default") is { } first ? $" = {first.Value}" : ""));
+            .Select(variable => $"{(string?)variable.Attribute("Name")}: {(string?)variable.Attribute(Xaml + "TypeArguments")}" + DefaultOf(variable));
+
+    private static IEnumerable<string> VariablesInTasks(XElement workflow) =>
+        workflow.Descendants(Blocks + "ReparoTask").Descendants().Where(element => element.Name.LocalName == "Variable")
+            .Select(variable => $"{(string?)variable.Ancestors(Blocks + "ReparoTask").Single().Attribute("DisplayName")}: {(string?)variable.Attribute("Name")}" + DefaultOf(variable));
+
+    private static string DefaultOf(XElement variable) => variable.Attribute("Default") is { } first ? $" = {first.Value}" : "";
 
     private static IEnumerable<string> AssignsOf(XElement workflow) =>
         workflow.Descendants().Where(element => element.Name.LocalName == "Assign").Select(assign => string.Join(" = ", assign.Elements().Select(side => ArgumentIn(side))));

@@ -34,6 +34,9 @@ public class UiPathActivityAdaptersTests
   <uix:NClick />
   <ui:Click ClickType='CLICK_DOUBLE'><ui:Click.Target><ui:Target Selector=""&lt;wnd aaname='Decision' /&gt;&lt;ctrl name='Approve &amp;amp; close' /&gt;"" /></ui:Click.Target></ui:Click>
   <ui:Click ContinueOnError='True'><ui:Click.Target><ui:Target Selector='[selector]' /></ui:Click.Target></ui:Click>
+  <uix:NGetText TextString='[amount]'><uix:NGetText.Target><uix:TargetAnchorable FriendlyName='Amount' /></uix:NGetText.Target></uix:NGetText>
+  <uix:NGetText><uix:NGetText.Target><uix:TargetAnchorable FriendlyName='Amount' /></uix:NGetText.Target></uix:NGetText>
+  <ui:ExtractData DataTable='[requests]'><ui:ExtractData.Target><ui:Target Selector='[selector]' /></ui:ExtractData.Target></ui:ExtractData>
   <WriteLine Text='Over budget' />
 </Sequence>";
 

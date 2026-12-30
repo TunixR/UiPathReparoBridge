@@ -30,6 +30,18 @@ public static class Retrofit
             report.Add(RetrofitNote.ContinueOnError, careless.NameOf());
         }
 
+        var trial = new XElement(root);
+        var uses = new VariableUses(new Expressions(root));
+        var declared = AddBlocks(trial, fileName, new RetrofitReport(), holdsReparoProcess, uses, VariablePlan.Trial);
+        AddBlocks(root, fileName, report, holdsReparoProcess, uses, VariablePlan.After(BodyOf(trial)!, declared, root, uses));
+        ReportWhatIsLeft(BodyOf(root)!, root, uses, report);
+        return new(root, report.Lines);
+    }
+
+    internal static bool Refuses(XElement workflow) => Refusal(workflow, BodyOf(workflow)) is not null;
+
+    private static IReadOnlyList<DeclaredVariable> AddBlocks(XElement root, string fileName, RetrofitReport report, Func<string, bool> holdsReparoProcess, VariableUses uses, VariablePlan plan)
+    {
         var expressions = new Expressions(root);
         if (root.GetPrefixOfNamespace(Blocks) is null)
         {
@@ -37,17 +49,14 @@ public static class Retrofit
         }
 
         var ids = new IdRefs(root);
-        var variables = new MovedVariables(root, expressions, ids, report);
-        variables.MoveFrom(body!);
+        var variables = new MovedVariables(root, expressions, ids, report, uses, plan);
+        variables.MoveFrom(BodyOf(root)!);
         // Moving them may have put a Sequence around the body, to set them in.
-        BodyOf(root)!.ReplaceWith(new BlockBuilder(expressions, ids, report, holdsReparoProcess).ProcessOf(BodyOf(root)!, fileName, variables.Moved));
-        var process = BodyOf(root)!;
-
-        ReportWhatIsLeft(process, root, expressions, report);
-        return new(root, report.Lines);
+        var body = BodyOf(root)!;
+        body.ReplaceWith(new BlockBuilder(expressions, ids, report, new SavedReads(uses, MovedVariables.ArgumentNamesOf(root)), holdsReparoProcess).ProcessOf(body, fileName, variables.Moved));
+        variables.DeclareInTasks(BodyOf(root)!);
+        return variables.Declared;
     }
-
-    internal static bool Refuses(XElement workflow) => Refusal(workflow, BodyOf(workflow)) is not null;
 
     private static XElement? BodyOf(XElement root) => root.Elements().FirstOrDefault(element => !element.IsProperty() && element.Name.Namespace != Xaml);
 
@@ -58,17 +67,17 @@ public static class Retrofit
         : !body.WithAllSteps().Any(WrittenXaml.IsUi) ? RetrofitReport.Line(RetrofitNote.NoUiActivity)
         : null;
 
-    private static void ReportWhatIsLeft(XElement process, XElement root, Expressions expressions, RetrofitReport report)
+    private static void ReportWhatIsLeft(XElement process, XElement root, VariableUses variables, RetrofitReport report)
     {
         var tasks = process.Descendants(Blocks + "ReparoTask").ToList();
         foreach (var secure in process.Elements(process.Name + ".Variables").Elements().Where(variable => ((string?)variable.Attribute(TypeArguments))?.EndsWith(":SecureString", StringComparison.Ordinal) == true))
         {
             var name = (string)secure.Attribute("Name")!;
-            var uses = tasks.Where(task => Uses(task, expressions.Name(name))).Select(Quoted).ToList();
+            var uses = tasks.Where(task => variables.In(task, name).Any()).Select(Quoted).ToList();
             report.Add(RetrofitNote.SecureString, name, uses.Count == 0 ? "none does now" : string.Join(", ", uses));
         }
 
-        report.Add(RetrofitNote.Names, process.DescendantsAndSelf().Count(element => element.Name.Namespace == Blocks && BlockBuilder.IsMadeUp((string?)element.Attribute(DisplayName) ?? "")));
+        report.Add(RetrofitNote.Names, process.DescendantsAndSelf().Count(element => element.Name.Namespace == Blocks && element.IsMadeUp()));
         report.Add(RetrofitNote.Recoverable);
         var secret = tasks.Where(LooksSecret).Select(Quoted).ToList();
         report.Add(RetrofitNote.Secret, secret.Count == 0 ? "No name here looks like one." : $"Look at {string.Join(", ", secret)}.");
@@ -81,11 +90,6 @@ public static class Retrofit
         var counted = process.Descendants().Where(element => element.Name.Namespace == Blocks && !element.IsProperty()).GroupBy(block => block.TypeName()["Reparo".Length..]);
         report.Add(RetrofitNote.Blocks, process.NameOf(), string.Join(", ", counted.Select(blocks => $"{blocks.Count()} {blocks.Key}")));
     }
-
-    private static bool Uses(XElement task, VariableName variable) =>
-        task.Descendants().Any(element =>
-            element.Attributes().Any(attribute => (attribute.Name == "ExpressionText" || Expressions.IsBracketed(attribute.Value)) && variable.IsIn(attribute.Value))
-            || (!element.HasElements && (element.Name.Namespace == CSharp || Expressions.IsBracketed(element.Value.Trim())) && variable.IsIn(element.Value)));
 
     // The Bridge itself makes a Task that types secure text Secret.
     private static bool LooksSecret(XElement task) =>

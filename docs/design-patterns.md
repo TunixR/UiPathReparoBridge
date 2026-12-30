@@ -38,8 +38,9 @@ which of its properties are inputs. It reads a small interface with two adapters
 Activities) and a XAML element (in Core). The UI log, Secret Tasks, the `xaml` model, the validation, the
 designers and the retrofit all ask it.
 
-One test reads the same workflow through both adapters and expects the same answers. Only the live one can
-tell a read from an action, because XAML leaves out an Out argument that isn't set.
+One test reads the same workflow through both adapters and expects the same answers. They tell a read
+from an action in different ways: the live one looks for Out arguments, and the XAML one looks its type
+up in the catalogue's outputs, because XAML writes an output as it writes an input.
 
 ## Text that may hold a secret: Value Object
 

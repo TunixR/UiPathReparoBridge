@@ -14,7 +14,7 @@ internal sealed class IdRefs
 
     public IdRefs(XElement root)
     {
-        var written = root.DescendantsAndSelf().SelectMany(element => new[] { (string?)element.Attribute(IdRef), (string?)element.Element(IdRef) }).OfType<string>();
+        var written = root.DescendantsAndSelf().Select(WrittenXaml.Id).OfType<string>();
         foreach (var id in written.Select(id => Numbered.Match(id)).Where(id => id.Success))
         {
             var type = id.Groups["type"].Value;

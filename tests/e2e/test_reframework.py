@@ -20,10 +20,10 @@ from spending_reparo import BRINGS_APPROVE_BACK, SpendingReparo, brings_back
 pytestmark = pytest.mark.e2e
 
 OPEN = "Framework_x002F_Process-ReparoTask_3"
-APPROVE = "Framework_x002F_Process-ReparoTask_7"
+APPROVE = "Framework_x002F_Process-ReparoTask_6"
 NO_APPROVE_BUTTON = "--behind-search Approve"
 UP_TO_APPROVE = [
-    f"Framework_x002F_Process-ReparoTask_{number}" for number in range(1, 6)
+    f"Framework_x002F_Process-ReparoTask_{number}" for number in range(1, 5)
 ]
 REPAIR = [*BRINGS_APPROVE_BACK, Continue(APPROVE, [])]
 
@@ -205,7 +205,7 @@ async def test_a_ui_failure_reparo_recovers_ends_the_transaction_successful(
     assert payload["process_name"] == "Approve a spending request"
     assert payload["errored_act"]["task_id"] == APPROVE
     assert payload["errored_act"]["case_id"] == job.references[0]
-    assert payload["variables"] == {"request": "104", "amount": 300, "text": "300"}
+    assert payload["variables"] == {"request": "104", "amount": 300}
     assert [report.body for report in job.reparo.reports] == [{"success": True}]
 
 
