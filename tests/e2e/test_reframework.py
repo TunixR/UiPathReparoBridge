@@ -119,6 +119,8 @@ def write_project(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Callable[[str], Path]:
     def write_project(name: str) -> Path:
+        # The UiPath Robot runs the first package it gets of a name and version.
+        name = f"{name}_{source.supply_fixture}"
         project = tmp_path_factory.mktemp(name)
         create_from_template(uipath["StudioDir"], project, name)
         install_bridge(project / "project.json")

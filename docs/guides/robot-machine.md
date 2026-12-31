@@ -59,10 +59,12 @@ The value is `keys`, `unicode` or `paste`, in lowercase. Any other value is a
 
 ## What Reparo sees
 
-- **The whole monitor**, as it shows when Reparo asks: the monitor that holds the window in the foreground when
-  the Recovery starts, or the main one if no window is. Every window on it shows, other applications and
-  notifications included, and Reparo can click any of them. Close what Reparo shouldn't see, and turn notifications
-  off on the Robot machine.
+- **The whole monitor**: the one that holds the window in the foreground when the Recovery starts, or the main one if
+  no window is. Every window on it shows, other applications and notifications included, and Reparo can click any of
+  them. Close what Reparo shouldn't see, and turn notifications off on the Robot machine.
+- **The screen once it stops changing.** Each time Reparo asks, the Bridge waits 1 second, then looks every
+  250 ms until the screen shows the same twice in a row. A screen that never stops, such as one that plays a video, is
+  sent as it is after 5 seconds.
 - **One monitor.** Reparo sees only that monitor, and acts only on it, so a window on another monitor is out of its
   reach. On a machine with several, each Recovery logs a Warning that names the one Reparo sees:
 

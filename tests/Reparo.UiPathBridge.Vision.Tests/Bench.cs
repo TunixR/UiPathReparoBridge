@@ -10,13 +10,6 @@ using Reparo.UiPathBridge.Core.Vision;
 
 namespace Reparo.UiPathBridge.Vision.Tests;
 
-public enum BoxWay
-{
-    Point,
-    Rectangle,
-    Fractions,
-}
-
 /// <summary>
 /// A <see cref="Board"/> on its own thread, pinned to physical pixels, and a vision Modality started once it shows.
 /// The test thread keeps its default DPI awareness, so the Modality must pin its own.
@@ -80,37 +73,27 @@ internal sealed class Bench : IDisposable
         return target.RectangleToScreen(target.ClientRectangle);
     });
 
-    /// <summary>A box Reparo would send for the centre of <paramref name="target"/>, a rectangle on the screen.</summary>
-    public double[] BoxOn(Rectangle target, BoxWay way)
+    /// <summary>The Point Reparo would send for the centre of <paramref name="target"/>, a rectangle on the screen.</summary>
+    public object PointOn(Rectangle target)
     {
         var monitor = Monitor;
-        var left = target.Left - monitor.Left;
-        var top = target.Top - monitor.Top;
-        var x = left + (target.Width / 2);
-        var y = top + (target.Height / 2);
-        return way switch
-        {
-            BoxWay.Point => new double[] { x, y },
-            BoxWay.Rectangle => new double[] { left, top, left + target.Width - 1, top + target.Height - 1 },
-            BoxWay.Fractions => new[] { (x + 0.5) / monitor.Width, (y + 0.5) / monitor.Height },
-        };
+        return new { x = target.Left - monitor.Left + (target.Width / 2), y = target.Top - monitor.Top + (target.Height / 2) };
     }
 
-    /// <summary>A box on the pad whose centre is the pad's client pixel (<paramref name="x"/>, <paramref name="y"/>).</summary>
-    public double[] PadSpot(int x, int y, BoxWay way = BoxWay.Point)
+    /// <summary>The Point of the pad's client pixel (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public object PadSpot(int x, int y)
     {
         var pad = OnScreen(form => form.Pad);
-        return BoxOn(new Rectangle(pad.Left + x - 10, pad.Top + y - 10, 21, 21), way);
+        return PointOn(new Rectangle(pad.Left + x, pad.Top + y, 1, 1));
     }
 
-    public byte[] Screenshot() => Modality.Observe();
+    public byte[] Screenshot() => Modality.Observe().Jpeg ?? throw new InvalidOperationException("the screen could not be captured");
 
-    public ActionReply Act(string actionType, object? inputs = null, CancellationToken cancellation = default) =>
-        Modality.Act(actionType, JsonSerializer.SerializeToElement(inputs ?? new { }), cancellation);
+    public ActionReply Act(string actionType, object inputs) => Modality.Act(actionType, JsonSerializer.SerializeToElement(inputs));
 
     /// <summary>An action with inputs written as JSON with single quotes.</summary>
     public ActionReply ActJson(string actionType, string inputs) =>
-        Modality.Act(actionType, JsonDocument.Parse(inputs.Replace('\'', '"')).RootElement, default);
+        Modality.Act(actionType, JsonDocument.Parse(inputs.Replace('\'', '"')).RootElement);
 
     public string Clipboard
     {
@@ -131,7 +114,7 @@ internal sealed class Bench : IDisposable
     public void ClickInto(Func<Board, Control> control)
     {
         _ = Screenshot();
-        Assert.Equal(ActionReply.Done("left_single"), Act("left_single", new { start_box = BoxOn(OnScreen(control), BoxWay.Point) }));
+        Assert.Equal(ActionReply.Done("click"), Act("click", new { point = PointOn(OnScreen(control)) }));
         Eventually(() => On(form => control(form).Focused), "focus on the control clicked");
     }
 
@@ -153,12 +136,12 @@ internal sealed class Bench : IDisposable
         var mover = new VisionModality(TypeMethod.Keys, (_, _) => { });
         _ = mover.Observe();
         var spots = new[] { new Point(200, 300), new Point(260, 360) };
-        var boxes = spots.Select(spot => BoxOn(On(form => new Rectangle(form.PointToScreen(spot), new Size(1, 1))), BoxWay.Point)).ToArray();
+        var points = spots.Select(spot => PointOn(On(form => new Rectangle(form.PointToScreen(spot), new Size(1, 1))))).ToArray();
         var waited = Stopwatch.StartNew();
         for (var (turn, seenInARow) = (0, 0); seenInARow < spots.Length; turn++)
         {
             var spot = spots[turn % spots.Length];
-            var reply = mover.Act("hover", JsonSerializer.SerializeToElement(new { start_box = boxes[turn % spots.Length] }), default);
+            var reply = mover.Act("hover", JsonSerializer.SerializeToElement(new { point = points[turn % spots.Length] }));
             var sent = Stopwatch.StartNew();
             while (!Near(Board.LastMove, spot.X, spot.Y) && sent.Elapsed < TimeSpan.FromMilliseconds(300))
             {

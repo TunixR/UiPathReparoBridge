@@ -12,44 +12,38 @@ public sealed class MouseTests : IDisposable
         _ = bench.Screenshot();
     }
 
-    public static TheoryData<BoxWay> BoxWays => new() { BoxWay.Point, BoxWay.Rectangle, BoxWay.Fractions };
-
-    [Theory]
-    [MemberData(nameof(BoxWays))]
-    public void ALeftClickPressesTheButtonAimedAt(BoxWay way)
+    [Fact]
+    public void ALeftClickPressesTheButtonAimedAt()
     {
-        var reply = bench.Act("left_single", new { start_box = bench.BoxOn(bench.OnScreen(form => form.Approve), way) });
+        var reply = bench.Act("click", new { point = bench.PointOn(bench.OnScreen(form => form.Approve)) });
 
-        Assert.Equal(ActionReply.Done("left_single"), reply);
+        Assert.Equal(ActionReply.Done("click"), reply);
         Bench.Eventually(() => bench.Board.Approvals == 1, "the click on Approve");
     }
 
-    [Theory]
-    [MemberData(nameof(BoxWays))]
-    public void EachClickLandsOnThePixelAimedAt(BoxWay way)
+    [Fact]
+    public void EachClickLandsOnThePixelAimedAt()
     {
-        Assert.Equal(ActionReply.Done("left_double"), bench.Act("left_double", new { start_box = bench.PadSpot(120, 80, way) }));
-        Assert.Equal(ActionReply.Done("right_single"), bench.Act("right_single", new { start_box = bench.PadSpot(300, 350, way) }));
+        Assert.Equal(ActionReply.Done("double_click"), bench.Act("double_click", new { point = bench.PadSpot(120, 80) }));
+        Assert.Equal(ActionReply.Done("right_click"), bench.Act("right_click", new { point = bench.PadSpot(300, 350) }));
 
         Bench.Eventually(() => Seen("double Left ").Any(at => Bench.Near(at, 120, 80)), "the double click");
         Bench.Eventually(() => Seen("down Right ").Any(at => Bench.Near(at.Split(' ')[0], 300, 350)), "the right click");
     }
 
-    [Theory]
-    [MemberData(nameof(BoxWays))]
-    public void AHoverMovesThePointerOnly(BoxWay way)
+    [Fact]
+    public void AHoverMovesThePointerOnly()
     {
-        Assert.Equal(ActionReply.Done("hover"), bench.Act("hover", new { start_box = bench.PadSpot(200, 150, way) }));
+        Assert.Equal(ActionReply.Done("hover"), bench.Act("hover", new { point = bench.PadSpot(200, 150) }));
 
         Bench.Eventually(() => Bench.Near(bench.Board.Pad.LastMove, 200, 150), "the move");
         Assert.Empty(Seen("down "));
     }
 
-    [Theory]
-    [MemberData(nameof(BoxWays))]
-    public void ADragHoldsTheLeftButtonFromOneBoxToTheOther(BoxWay way)
+    [Fact]
+    public void ADragHoldsTheLeftButtonFromOnePointToTheOther()
     {
-        var reply = bench.Act("drag", new { start_box = bench.PadSpot(60, 60, way), end_box = bench.PadSpot(300, 320, way) });
+        var reply = bench.Act("drag", new { start = bench.PadSpot(60, 60), end = bench.PadSpot(300, 320) });
 
         Assert.Equal(ActionReply.Done("drag"), reply);
         Bench.Eventually(() => Seen("up Left ").Any(at => Bench.Near(at, 300, 320)), "the release at the end");
@@ -57,13 +51,13 @@ public sealed class MouseTests : IDisposable
     }
 
     [Theory]
-    [InlineData(BoxWay.Point, "down", "wheel -120")]
-    [InlineData(BoxWay.Rectangle, "up", "wheel 120")]
-    [InlineData(BoxWay.Fractions, "right", "hwheel 120")]
-    [InlineData(BoxWay.Point, "left", "hwheel -120")]
-    public void AScrollTurnsTheWheelThreeNotchesOverTheBox(BoxWay way, string direction, string notch)
+    [InlineData("down", "wheel -120")]
+    [InlineData("up", "wheel 120")]
+    [InlineData("right", "hwheel 120")]
+    [InlineData("left", "hwheel -120")]
+    public void AScrollTurnsTheWheelThreeNotchesOverThePoint(string direction, string notch)
     {
-        var reply = bench.Act("scroll", new { start_box = bench.PadSpot(200, 200, way), direction });
+        var reply = bench.Act("scroll", new { point = bench.PadSpot(200, 200), direction });
 
         Assert.Equal(ActionReply.Done("scroll"), reply);
         Bench.Eventually(() => bench.Board.Pad.Seen.Count(seen => seen == notch) == 3, $"three notches {direction}");

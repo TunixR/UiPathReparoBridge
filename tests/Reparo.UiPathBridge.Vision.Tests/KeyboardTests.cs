@@ -18,7 +18,7 @@ public sealed class KeyboardTests
         using var bench = new Bench(method);
         bench.ClickInto(form => form.Writing);
 
-        Assert.Equal(ActionReply.Done("type"), bench.Act("type", new { content = Text + "\n" }));
+        Assert.Equal(ActionReply.Done("type_text"), bench.Act("type_text", new { content = Text + "\n" }));
 
         Bench.Eventually(() => Written(bench) == Text + "\n", "the text", () => Written(bench));
     }
@@ -32,7 +32,7 @@ public sealed class KeyboardTests
         bench.Clipboard = before;
         bench.ClickInto(form => form.Writing);
 
-        Assert.Equal(ActionReply.Done("type"), bench.Act("type", new { content = "pasted" }));
+        Assert.Equal(ActionReply.Done("type_text"), bench.Act("type_text", new { content = "pasted" }));
 
         Bench.Eventually(() => Written(bench) == "pasted", "the pasted text", () => Written(bench));
         Assert.Equal(before, bench.Clipboard);
@@ -43,10 +43,10 @@ public sealed class KeyboardTests
     {
         using var bench = new Bench();
         bench.ClickInto(form => form.Writing);
-        _ = bench.Act("type", new { content = "draft" });
+        _ = bench.Act("type_text", new { content = "draft" });
 
-        Assert.Equal(ActionReply.Done("hotkey"), bench.Act("hotkey", new { hotkey = "ctrl a" }));
-        _ = bench.Act("type", new { content = "final" });
+        Assert.Equal(ActionReply.Done("hotkey"), bench.Act("hotkey", new { key = "ctrl a" }));
+        _ = bench.Act("type_text", new { content = "final" });
 
         // Ctrl+A selected "draft" for "final" to replace; an A alone would have left "draftafinal".
         Bench.Eventually(() => Written(bench) == "final", "the text replaced", () => Written(bench));
@@ -58,10 +58,10 @@ public sealed class KeyboardTests
         using var bench = new Bench();
         bench.ClickInto(form => form.Writing);
 
-        Assert.Equal(ActionReply.Done("keydown"), bench.Act("keydown", new { key = "shift" }));
-        _ = bench.Act("type", new { content = "quiet" });
-        _ = bench.Act("left_single", new { start_box = bench.PadSpot(50, 50) });
-        Assert.Equal(ActionReply.Done("keyup"), bench.Act("keyup", new { key = "shift" }));
+        Assert.Equal(ActionReply.Done("key_down"), bench.Act("key_down", new { key = "shift" }));
+        _ = bench.Act("type_text", new { content = "quiet" });
+        _ = bench.Act("click", new { point = bench.PadSpot(50, 50) });
+        Assert.Equal(ActionReply.Done("key_up"), bench.Act("key_up", new { key = "shift" }));
 
         Bench.Eventually(() => Written(bench) == "quiet", "the text", () => Written(bench));
         Bench.Eventually(() => bench.Board.Pad.Seen.Any(seen => seen.StartsWith("down Left ", StringComparison.Ordinal) && seen.EndsWith(" Shift", StringComparison.Ordinal)), "a shift-click");
@@ -72,7 +72,7 @@ public sealed class KeyboardTests
     {
         var bench = new Bench();
         bench.ClickInto(form => form.Writing);
-        _ = bench.Act("keydown", new { key = "ctrl" });
+        _ = bench.Act("key_down", new { key = "ctrl" });
         Bench.Eventually(() => IsDown(LeftControl), "Ctrl down");
 
         bench.Dispose();

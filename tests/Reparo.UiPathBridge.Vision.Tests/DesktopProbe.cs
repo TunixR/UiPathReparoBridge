@@ -12,7 +12,7 @@ public sealed class DesktopProbe
         using var bench = new Bench();
         _ = bench.Screenshot();
 
-        Assert.Equal(ActionReply.Done("left_single"), bench.Act("left_single", new { start_box = bench.BoxOn(bench.OnScreen(form => form.Approve), BoxWay.Point) }));
+        Assert.Equal(ActionReply.Done("click"), bench.Act("click", new { point = bench.PointOn(bench.OnScreen(form => form.Approve)) }));
 
         Bench.Eventually(() => bench.Board.Approvals == 1, "a click on the board");
     }

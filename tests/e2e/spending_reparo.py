@@ -18,7 +18,7 @@ class SpendingReparo(FakeReparo):
 
     app_process: int | None = None
 
-    def screenshot_size(self) -> tuple[int, int]:
+    def image_size(self) -> tuple[int, int]:
         return monitor_size()
 
     async def locate(self, target: DeferredPoint) -> list[float]:
@@ -29,10 +29,10 @@ class SpendingReparo(FakeReparo):
 
 def brings_back(action: str) -> list[Act]:
     return [
-        Act("left_single", Labelled("Find an action")),
-        Act("type", content=f"{action.lower()}\n"),
+        Act("click", point=Labelled("Find an action")),
+        Act("type_text", content=f"{action.lower()}\n"),
     ]
 
 
 BRINGS_APPROVE_BACK = brings_back("Approve")
-APPROVES_ITSELF = [*BRINGS_APPROVE_BACK, Act("left_single", Labelled("Approve"))]
+APPROVES_ITSELF = [*BRINGS_APPROVE_BACK, Act("click", point=Labelled("Approve"))]

@@ -4,7 +4,7 @@
     <Version>0.1.0-dev</Version>
     <Version Condition="'$(GITHUB_REF_TYPE)' == 'tag'">$(GITHUB_REF_NAME.TrimStart('v'))</Version>
     <Authors>TunixR</Authors>
-    <Description>The UiPath Bridge for Reparo: UiPath activities that let Reparo repair a run. Robot contract version 3.</Description>
+    <Description>The UiPath Bridge for Reparo: UiPath activities that let Reparo repair a run. Robot contract version 4.</Description>
     <RepositoryUrl>https://github.com/TunixR/UiPathReparoBridge</RepositoryUrl>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);PackCore</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>

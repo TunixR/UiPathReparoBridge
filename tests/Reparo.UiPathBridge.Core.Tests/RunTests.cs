@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
 namespace Reparo.UiPathBridge.Core.Tests;
@@ -346,6 +347,51 @@ public class RunTests
     }
 
     [Fact]
+    public async Task ReparoGetsTheDefinitionOfEachRecoveryAction()
+    {
+        vision.Actions = new RecoveryActionDefinition[]
+        {
+            new("scroll", "Scroll the list.", ActionInput.OneOf("direction", "Where to.", "up", "down"), ActionInput.Point("point", "A point in the list.")),
+            new("type_text", "Type text.", ActionInput.Text("content", "Text to type.")),
+        };
+        var run = NewRun();
+        run.EnterTask(Failed);
+
+        await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
+
+        var payload = JsonNode.Parse(Assert.Single(reparo.Payloads))!.AsObject();
+        Assert.False(payload.ContainsKey("capabilities"));
+        var expected = JsonNode.Parse("""
+            [
+              {
+                "name": "scroll",
+                "description": "Scroll the list.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "direction": { "type": "string", "enum": ["up", "down"], "description": "Where to." },
+                    "point": { "type": "object", "format": "point", "description": "A point in the list." }
+                  },
+                  "required": ["direction", "point"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "name": "type_text",
+                "description": "Type text.",
+                "input_schema": {
+                  "type": "object",
+                  "properties": { "content": { "type": "string", "description": "Text to type." } },
+                  "required": ["content"],
+                  "additionalProperties": false
+                }
+              }
+            ]
+            """);
+        Assert.True(JsonNode.DeepEquals(expected, payload["recovery_actions"]), payload["recovery_actions"]?.ToJsonString());
+    }
+
+    [Fact]
     public async Task ReparoGetsWhatFailedAndTheModelOfTheProcess()
     {
         var run = NewRun();
@@ -354,16 +400,13 @@ public class RunTests
         await run.RecoveryOf(Failed, ElementMissing, application: null)!(default);
 
         var payload = JsonDocument.Parse(Assert.Single(reparo.Payloads)).RootElement;
-        Assert.Equal(3, payload.GetProperty("contract_version").GetInt32());
+        Assert.Equal(4, payload.GetProperty("contract_version").GetInt32());
         Assert.Equal("Approve a spending request", payload.GetProperty("process_name").GetString());
         Assert.Equal("Approve the request", payload.GetProperty("recovery_task").GetString());
         var failed = payload.GetProperty("errored_act");
         Assert.Equal("Main-ReparoActivity_1", failed.GetProperty("activity_id").GetString());
         Assert.Equal("Confirm the approval", failed.GetProperty("event_name").GetString());
         Assert.Equal(Failed, failed.GetProperty("task_id").GetString());
-        var capabilities = payload.GetProperty("capabilities");
-        Assert.Equal(new[] { "vision" }, capabilities.GetProperty("modalities").EnumerateArray().Select(modality => modality.GetString()));
-        Assert.False(capabilities.GetProperty("ocr").GetBoolean());
         Assert.Equal(
             new[]
             {

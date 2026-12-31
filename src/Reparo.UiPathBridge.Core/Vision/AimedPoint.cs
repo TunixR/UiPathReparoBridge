@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Reparo.UiPathBridge.Core.Vision;
 
-/// <summary>A point on the virtual desktop, in physical pixels, that a box aimed at and that passed every check on its target.</summary>
+/// <summary>A point on the virtual desktop, in physical pixels, that Reparo aimed at and that passed every check on its target.</summary>
 internal readonly struct AimedPoint
 {
     private AimedPoint(int x, int y)
@@ -16,15 +16,15 @@ internal readonly struct AimedPoint
     public int Y { get; }
 
     /// <summary>
-    /// Aims the box in <paramref name="field"/> at <paramref name="screenshot"/>, the monitor as the last screenshot saw
-    /// it. Refuses it when there was no screenshot, when the monitor moved or changed size since, when the box isn't
-    /// one or aims outside, and when the window there runs elevated.
+    /// Aims at the Point in <paramref name="field"/> of <paramref name="screenshot"/>, the monitor as the last screenshot
+    /// saw it. Refuses it when there was no screenshot, when the monitor moved or changed size since, when it isn't a
+    /// Point or lies outside, and when the window there runs elevated.
     /// </summary>
     public static AimedPoint At(JsonElement inputs, string field, Display? screenshot)
     {
         if (screenshot is null)
         {
-            throw new ActionRefusedException("there is no screenshot to aim in yet");
+            throw new ActionRefusedException("there is no screenshot to aim in");
         }
 
         if (Display.Named(screenshot.Device) != screenshot)
@@ -32,7 +32,7 @@ internal readonly struct AimedPoint
             throw new ActionRefusedException("the screen changed since the screenshot");
         }
 
-        var (x, y) = Box.CentreIn(inputs, field, screenshot.Width, screenshot.Height);
+        var (x, y) = PointInput.In(inputs, field, screenshot.Width, screenshot.Height);
         var point = new AimedPoint(screenshot.Left + x, screenshot.Top + y);
         Elevation.CheckWindowAt(point.X, point.Y);
         return point;
